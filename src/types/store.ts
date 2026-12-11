@@ -111,6 +111,7 @@ export interface PurchaseRecord {
 
 export interface SearchFilters {
   category: 'all' | ProductCategory;
+  subCategory?: string;
   sortBy: 'relevance' | 'newest' | 'name';
   pricing: 'all' | 'free' | 'paid';
   format: string;

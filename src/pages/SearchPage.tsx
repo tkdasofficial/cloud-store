@@ -179,10 +179,10 @@ export const SearchPage: React.FC = () => {
               Search Cloud Store
             </label>
             <div
-              className={`flex h-[38px] items-center gap-2 rounded-full transition-all duration-200 ${
+              className={`flex h-[46px] items-center gap-2 rounded-full transition-all duration-200 ${
                 isExpandedSearch
-                  ? 'w-full bg-[#EFEFEF] px-3.5 dark:bg-[#222222]'
-                  : 'max-w-xl bg-[#F5F5F5] px-3.5 dark:bg-[#191919]'
+                  ? 'w-full bg-[#EFEFEF] px-4 dark:bg-[#222222]'
+                  : 'max-w-[636px] bg-[#F5F5F5] px-4 dark:bg-[#191919]'
               }`}
             >
               <Search className="h-[15px] w-[15px] shrink-0 text-[#888888]" strokeWidth={1.75} />

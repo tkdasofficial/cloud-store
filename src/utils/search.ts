@@ -1,11 +1,19 @@
 import type { Product, SearchFilters } from '../types/store';
 
+const SINGULAR_CATEGORY_MAP: Record<string, string> = {
+  app: 'apps',
+  game: 'games',
+  book: 'books',
+  asset: 'assets',
+};
+
 function scoreProductMatch(product: Product, normalizedQuery: string, tokens: string[]): number {
   if (!normalizedQuery) return 1;
   const name = product.name.toLowerCase();
   const dev = product.developerOrAuthor.toLowerCase();
   const subCat = product.subCategory.toLowerCase();
   const cat = product.category.toLowerCase();
+  const mappedCategoryQuery = SINGULAR_CATEGORY_MAP[normalizedQuery] ?? normalizedQuery;
   const formats = product.formats.map((f) => f.toLowerCase());
   const keywords = product.keywords.map((k) => k.toLowerCase());
   const desc = `${product.shortDescription} ${product.about}`.toLowerCase();
@@ -17,7 +25,7 @@ function scoreProductMatch(product: Product, normalizedQuery: string, tokens: st
   else if (name.includes(normalizedQuery)) score += 60;
 
   if (dev.includes(normalizedQuery)) score += 45;
-  if (cat === normalizedQuery || subCat.includes(normalizedQuery)) score += 35;
+  if (cat === mappedCategoryQuery || subCat.includes(normalizedQuery)) score += 35;
   if (formats.some((f) => f === normalizedQuery || f.includes(normalizedQuery))) score += 40;
   if (keywords.some((k) => k.includes(normalizedQuery))) score += 30;
   if (desc.includes(normalizedQuery)) score += 15;
@@ -25,7 +33,10 @@ function scoreProductMatch(product: Product, normalizedQuery: string, tokens: st
   // Token-level matching when multi-word queries are entered
   if (tokens.length > 1) {
     const haystack = `${name} ${dev} ${cat} ${subCat} ${formats.join(' ')} ${keywords.join(' ')} ${desc}`;
-    const matchedTokens = tokens.filter((token) => haystack.includes(token));
+    const matchedTokens = tokens.filter((token) => {
+      const mappedToken = SINGULAR_CATEGORY_MAP[token] ?? token;
+      return haystack.includes(token) || (mappedToken !== token && cat === mappedToken);
+    });
     if (matchedTokens.length === tokens.length) {
       score += 25;
     } else if (matchedTokens.length > 0 && score === 0) {
@@ -34,6 +45,20 @@ function scoreProductMatch(product: Product, normalizedQuery: string, tokens: st
   }
 
   return score;
+}
+
+export function getAvailableSubCategories(
+  products: Product[],
+  category: SearchFilters['category']
+): string[] {
+  const seen = new Set<string>();
+  products.forEach((product) => {
+    if (product.status !== 'published') return;
+    if (category !== 'all' && product.category !== category) return;
+    const clean = product.subCategory.trim();
+    if (clean) seen.add(clean);
+  });
+  return Array.from(seen).sort((a, b) => a.localeCompare(b));
 }
 
 export function searchProducts(
@@ -48,6 +73,13 @@ export function searchProducts(
 
   const filtered = published.filter((product) => {
     if (filters.category !== 'all' && product.category !== filters.category) {
+      return false;
+    }
+    if (
+      filters.subCategory &&
+      filters.subCategory !== 'all' &&
+      product.subCategory.toLowerCase() !== filters.subCategory.toLowerCase()
+    ) {
       return false;
     }
     if (filters.pricing === 'free' && product.priceCents !== 0) {

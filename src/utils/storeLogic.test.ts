@@ -5,7 +5,12 @@ import {
   shouldShowBottomNav,
   shouldShowGlobalHeader,
 } from './navigation';
-import { getLiveSuggestions, normalizeSearchHistory, searchProducts } from './search';
+import {
+  getAvailableSubCategories,
+  getLiveSuggestions,
+  normalizeSearchHistory,
+  searchProducts,
+} from './search';
 import {
   createOtpRecord,
   generateEightDigitOtp,
@@ -172,6 +177,28 @@ test('centralized search searches across all categories, ignores drafts, and fil
 
   assert.equal(getLiveSuggestions(sampleProducts, 'mono').length, 1);
   assert.deepEqual(normalizeSearchHistory(['GLB', 'Notes'], 'glb'), ['glb', 'Notes']);
+
+  assert.deepEqual(getAvailableSubCategories(sampleProducts, 'all'), ['3D Models', 'Productivity']);
+  assert.deepEqual(getAvailableSubCategories(sampleProducts, 'assets'), ['3D Models']);
+
+  const subCatFiltered = searchProducts(sampleProducts, '', {
+    category: 'all',
+    subCategory: 'Productivity',
+    sortBy: 'relevance',
+    pricing: 'all',
+    format: 'all',
+  });
+  assert.equal(subCatFiltered.length, 1);
+  assert.equal(subCatFiltered[0].id, 'app-1');
+
+  const singularAssetQuery = searchProducts(sampleProducts, 'asset', {
+    category: 'all',
+    sortBy: 'relevance',
+    pricing: 'all',
+    format: 'all',
+  });
+  assert.equal(singularAssetQuery.length, 1);
+  assert.equal(singularAssetQuery[0].id, 'asset-1');
 });
 
 test('8-digit OTP generation, hashing, expiration, and attempt limits', async () => {
