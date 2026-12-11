@@ -526,6 +526,45 @@ test('unified email templates enforce official logo, strict monochrome palette, 
     }
   }
 });
+import {
+  ADMIN_NAV_ITEMS,
+  getAdminPageTitle,
+  isAdminNavActive,
+} from '../pages/admin/adminNav';
 
+test('admin panel navigation defines all 12 routes and isolates marketplace chrome', () => {
+  assert.equal(ADMIN_NAV_ITEMS.length, 12);
 
+  const expectedPaths = [
+    '/admin/dashboard',
+    '/admin/products',
+    '/admin/categories',
+    '/admin/collections',
+    '/admin/files',
+    '/admin/versions',
+    '/admin/users',
+    '/admin/orders',
+    '/admin/analytics',
+    '/admin/reports',
+    '/admin/security',
+    '/admin/settings',
+  ];
+
+  const actualPaths = ADMIN_NAV_ITEMS.map((item) => item.path);
+  for (const path of expectedPaths) {
+    assert.equal(actualPaths.includes(path), true, `Missing admin route ${path}`);
+    assert.equal(shouldShowBottomNav(path, false, false), false, `BottomNav must be hidden on ${path}`);
+    assert.equal(shouldShowGlobalHeader(path), false, `GlobalHeader must be hidden on ${path}`);
+  }
+
+  assert.equal(shouldShowBottomNav('/admin/products/new', false, false), false);
+  assert.equal(shouldShowBottomNav('/admin/products/demo-id/edit', false, false), false);
+
+  const productsNav = ADMIN_NAV_ITEMS.find((i) => i.id === 'products')!;
+  assert.equal(isAdminNavActive(productsNav, '/admin/products/new'), true);
+  assert.equal(isAdminNavActive(productsNav, '/admin/products/demo-id/edit'), true);
+  assert.equal(getAdminPageTitle('/admin/products/new'), 'New Product');
+  assert.equal(getAdminPageTitle('/admin/products/demo-id/edit'), 'Edit Product');
+  assert.equal(getAdminPageTitle('/admin/settings'), 'Settings');
+});
 

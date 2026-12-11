@@ -531,5 +531,129 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  // Remaining actions require an already verified Admin 2FA session
+  const { data: activeVerified } = await supabaseAdmin
+    .from('admin_verified_sessions')
+    .select('session_id, expires_at, revoked_at')
+    .eq('user_id', user.id)
+    .eq('session_id', sessionId)
+    .maybeSingle();
+
+  const isSessionVerifiedNow = Boolean(
+    activeVerified &&
+      !activeVerified.revoked_at &&
+      new Date(activeVerified.expires_at).getTime() > nowMs
+  );
+
+  if (!isSessionVerifiedNow) {
+    return jsonResponse(req, 403, {
+      ok: false,
+      error: 'Active 2FA-verified Administrator session required.',
+    });
+  }
+
+  if (action === 'list_security_overview') {
+    const [{ data: sessions }, { data: challenges }] = await Promise.all([
+      supabaseAdmin
+        .from('admin_verified_sessions')
+        .select('session_id, verified_at, expires_at, revoked_at')
+        .eq('user_id', user.id)
+        .order('verified_at', { ascending: false })
+        .limit(20),
+      supabaseAdmin
+        .from('admin_otp_challenges')
+        .select('id, created_at, expires_at, attempts, max_attempts, used')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(15),
+    ]);
+
+    const safeSessions = (sessions ?? []).map((s) => ({
+      sessionRef: s.session_id.slice(0, 8),
+      isCurrent: s.session_id === sessionId,
+      verifiedAt: s.verified_at,
+      expiresAt: s.expires_at,
+      revokedAt: s.revoked_at,
+      active: !s.revoked_at && new Date(s.expires_at).getTime() > nowMs,
+    }));
+
+    const safeChallenges = (challenges ?? []).map((c) => ({
+      id: c.id,
+      createdAt: c.created_at,
+      expiresAt: c.expires_at,
+      attempts: c.attempts,
+      maxAttempts: c.max_attempts,
+      used: c.used,
+    }));
+
+    return jsonResponse(req, 200, {
+      ok: true,
+      account: {
+        email: profile.email,
+        role: profile.role,
+        admin2faRequired: true,
+        verified: true,
+      },
+      sessions: safeSessions,
+      challenges: safeChallenges,
+    });
+  }
+
+  if (action === 'revoke_other_sessions') {
+    await supabaseAdmin
+      .from('admin_verified_sessions')
+      .update({ revoked_at: new Date(nowMs).toISOString() })
+      .eq('user_id', user.id)
+      .neq('session_id', sessionId)
+      .is('revoked_at', null);
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${nowMs}-sec`,
+      actor_email: AUTHORIZED_ADMIN_EMAIL,
+      action: 'Revoked other Admin sessions',
+      target_name: 'All non-current sessions',
+      timestamp: new Date(nowMs).toISOString(),
+    });
+
+    return jsonResponse(req, 200, { ok: true });
+  }
+
+  if (action === 'revoke_session_by_ref') {
+    const ref = typeof body.code === 'string' ? body.code.trim() : '';
+    if (!ref || ref.length < 4) {
+      return jsonResponse(req, 400, { ok: false, error: 'Invalid session reference.' });
+    }
+    const { data: userSessions } = await supabaseAdmin
+      .from('admin_verified_sessions')
+      .select('session_id')
+      .eq('user_id', user.id)
+      .is('revoked_at', null);
+
+    const target = (userSessions ?? []).find(
+      (s) => s.session_id.startsWith(ref) && s.session_id !== sessionId
+    );
+    if (!target) {
+      return jsonResponse(req, 404, {
+        ok: false,
+        error: 'Session not found or cannot revoke current session here.',
+      });
+    }
+
+    await supabaseAdmin
+      .from('admin_verified_sessions')
+      .update({ revoked_at: new Date(nowMs).toISOString() })
+      .eq('session_id', target.session_id);
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${nowMs}-srev`,
+      actor_email: AUTHORIZED_ADMIN_EMAIL,
+      action: 'Revoked Admin session',
+      target_name: ref,
+      timestamp: new Date(nowMs).toISOString(),
+    });
+
+    return jsonResponse(req, 200, { ok: true });
+  }
+
   return jsonResponse(req, 400, { ok: false, error: 'Unsupported action' });
 });

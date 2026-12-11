@@ -190,6 +190,7 @@ interface StoreContextValue {
   syncProductJson: (productId: string) => Promise<DriveActionResult>;
   reconcileDrive: () => Promise<DriveActionResult>;
   upsertCollection: (collection: StoreCollection) => void;
+  refreshAdminLogs: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -499,11 +500,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const [prodRes, colRes, cfgRes, catRes] = await Promise.all([
         supabase.from('products').select('*').order('updated_at', { ascending: false }),
-        supabase.from('collections').select('*'),
+        supabase
+          .from('collections')
+          .select('*')
+          .order('display_order', { ascending: true }),
         supabase.from('store_config').select('value').eq('key', 'category_filters').maybeSingle(),
         supabase
           .from('product_categories')
-          .select('product_type, name')
+          .select('product_type, name, is_visible')
           .order('display_order', { ascending: true }),
       ]);
 
@@ -537,7 +541,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       if (!catRes.error && Array.isArray(catRes.data)) {
-        for (const row of catRes.data as Array<{ product_type: ProductCategory; name: string }>) {
+        for (const row of catRes.data as Array<{
+          product_type: ProductCategory;
+          name: string;
+          is_visible?: boolean;
+        }>) {
+          if (row.is_visible === false) continue;
           const list = mergedFilters[row.product_type];
           if (list && !list.some((item) => item.toLowerCase() === row.name.toLowerCase())) {
             list.push(row.name);
@@ -590,6 +599,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const userAccount = profileRow
           ? mapRowToUser(profileRow as ProfileRow)
           : buildFallbackUser(authUser);
+
+        if (userAccount.role !== 'admin' && userAccount.status === 'suspended') {
+          await supabase.auth.signOut();
+          setCurrentUser(null);
+          setAdminSessionVerified(false);
+          setPendingAdminSecurity(null);
+          showToast(
+            userAccount.statusReason
+              ? `Account suspended: ${userAccount.statusReason}`
+              : 'This account has been suspended by an administrator.'
+          );
+          return { isAdmin: false, verified: false };
+        }
 
         if (userAccount.role === 'admin') {
           const { data: sessionData } = await supabase.auth.getSession();
@@ -1927,6 +1949,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         syncProductJson,
         reconcileDrive,
         upsertCollection,
+        refreshAdminLogs,
       }}
     >
       {children}

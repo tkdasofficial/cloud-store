@@ -18,6 +18,7 @@ import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
+import { supabase } from '../../supabase/config/index.ts';
 
 interface ProductDetailsPageProps {
   productId: string;
@@ -272,9 +273,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     navigate('/search/results');
   };
 
-  const handleSubmitReport = (e: React.FormEvent) => {
+  const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reportText.trim()) return;
+    if (!reportText.trim() || !product) return;
+    const { error } = await supabase.from('product_reports').insert({
+      product_id: product.id,
+      product_name: product.name,
+      reporter_id: currentUser?.id ?? null,
+      reporter_email: currentUser?.email ?? 'guest',
+      reason: 'Listing report',
+      details: reportText.trim(),
+      status: 'open',
+    });
+    if (error) {
+      showToast('Could not submit report right now.');
+      return;
+    }
     setReportOpen(false);
     setReportText('');
     showToast('Report submitted.');

@@ -23,7 +23,7 @@ import {
 import { AccountPage } from './pages/AccountPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DownloadsPage, PurchasesPage, WishlistPage } from './pages/LibraryPages';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminRouter } from './pages/admin/AdminRouter';
 
 class StoreErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -112,7 +112,7 @@ const AdminRouteGuard: React.FC<{ pathname: string }> = ({ pathname }) => {
     );
   }
 
-  return <AdminDashboardPage />;
+  return <AdminRouter pathname={pathname} />;
 };
 
 const RouterView: React.FC = () => {

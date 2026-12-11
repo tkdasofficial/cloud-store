@@ -90,7 +90,11 @@ export interface StoreCollection {
   category?: ProductCategory | 'all';
   heroImageUrl: string;
   featured: boolean;
+  isVisible?: boolean;
+  displayOrder?: number;
 }
+
+export type AccountModerationStatus = 'active' | 'restricted' | 'suspended';
 
 export interface UserAccount {
   id: string;
@@ -100,6 +104,9 @@ export interface UserAccount {
   role: UserRole;
   verified: boolean;
   admin2faRequired?: boolean;
+  status?: AccountModerationStatus;
+  statusReason?: string | null;
+  statusUpdatedAt?: string | null;
   createdAt: string;
 }
 
@@ -135,6 +142,8 @@ export interface DownloadRecord {
   downloadedAt: string;
 }
 
+export type OrderPaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed';
+
 export interface PurchaseRecord {
   id: string;
   productId: string;
@@ -144,6 +153,11 @@ export interface PurchaseRecord {
   userId: string;
   purchasedAt: string;
   receiptCode: string;
+  paymentStatus?: OrderPaymentStatus;
+  paymentProvider?: string;
+  transactionRef?: string;
+  refundedAt?: string | null;
+  refundReason?: string | null;
 }
 
 export interface SearchFilters {
@@ -179,3 +193,178 @@ export interface DriveReconcileReport {
     types: Record<ProductCategory, string>;
   };
 }
+
+export interface AdminCategoryItem {
+  id: string;
+  product_type: ProductCategory;
+  name: string;
+  slug: string;
+  description: string;
+  drive_folder_id: string;
+  display_order: number;
+  is_visible: boolean;
+  status: 'active' | 'hidden';
+  created_at: string;
+  updated_at: string;
+  productCount: number;
+}
+
+export interface ProductVersionRecord {
+  id: string;
+  product_id: string;
+  version: string;
+  release_date: string;
+  release_notes: string;
+  file_name: string;
+  file_format: string;
+  file_size_bytes: number;
+  file_size_label: string;
+  sha256_checksum?: string | null;
+  drive_folder_id?: string | null;
+  drive_file_id?: string | null;
+  upload_status: UploadSyncStatus;
+  upload_error?: string | null;
+  is_current: boolean;
+  is_published: boolean;
+  status: 'published' | 'unpublished' | 'archived';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DriveAuditSnapshot {
+  id: string;
+  total_products: number;
+  repaired_count: number;
+  missing_binaries_count: number;
+  missing_media_count: number;
+  report: DriveReconcileReport;
+  actor_email: string;
+  created_at: string;
+}
+
+export interface AdminUserDirectoryItem {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  verified: boolean;
+  status: AccountModerationStatus;
+  statusReason: string | null;
+  statusUpdatedAt: string | null;
+  createdAt: string;
+  lastSignInAt: string | null;
+  downloadCount: number;
+  purchaseCount: number;
+  totalSpentCents: number;
+}
+
+export interface AdminOrderRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  category: ProductCategory;
+  priceCents: number;
+  userId: string;
+  buyerEmail: string;
+  buyerName: string;
+  purchasedAt: string;
+  receiptCode: string;
+  paymentStatus: OrderPaymentStatus;
+  paymentProvider: string;
+  transactionRef: string;
+  refundedAt: string | null;
+  refundReason: string | null;
+}
+
+export interface ProductReportItem {
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  productName: string;
+  reporter_id: string | null;
+  reporter_email: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
+  resolution_note: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductReviewItem {
+  id: string;
+  product_id: string;
+  productName: string;
+  user_id: string | null;
+  user_name: string;
+  user_email: string;
+  rating: number;
+  title: string;
+  body: string;
+  status: 'published' | 'hidden' | 'flagged';
+  admin_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminSecurityOverview {
+  account: {
+    email: string;
+    role: UserRole;
+    admin2faRequired: boolean;
+    verified: boolean;
+  };
+  sessions: Array<{
+    sessionRef: string;
+    isCurrent: boolean;
+    verifiedAt: string;
+    expiresAt: string;
+    revokedAt: string | null;
+    active: boolean;
+  }>;
+  challenges: Array<{
+    id: string;
+    createdAt: string;
+    expiresAt: string;
+    attempts: number;
+    maxAttempts: number;
+    used: boolean;
+  }>;
+}
+
+export interface StoreSystemConfig {
+  storeName: string;
+  storeTagline: string;
+  supportEmail: string;
+  allowGuestDownloads: boolean;
+  maintenanceMode: boolean;
+  defaultLicenseType: string;
+  featuredLimit: number;
+  showFeaturedCollections: boolean;
+  requireSignedInPaidDownloads: boolean;
+}
+
+export interface SystemHealthStatus {
+  supabase: {
+    connected: boolean;
+    productCount: number;
+    error: string | null;
+  };
+  googleDrive: {
+    connected: boolean;
+    accountEmail: string | null;
+    rootFolderId: string | null;
+    appFolderId: string | null;
+    error?: string;
+  };
+  email: {
+    configured: boolean;
+    senderName: string;
+    otpDigits: number;
+    authTemplatesSynced: boolean;
+  };
+  checkedAt: string;
+}
+

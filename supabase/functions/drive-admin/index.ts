@@ -18,6 +18,7 @@ import {
   syncProductJsonToDrive,
   verifyVerifiedAdminRequest,
 } from '../_shared/productSync.ts';
+import { handleAdminExtendedAction } from '../_shared/adminOps.ts';
 import {
   computeSha256Hex,
   formatBytesLabel,
@@ -1341,6 +1342,20 @@ Deno.serve(async (req: Request) => {
         summary[key] = children.map((c) => ({ id: c.id, name: c.name, mimeType: c.mimeType }));
       }
       return jsonResponse(req, 200, { ok: true, roots, typeChildren: summary });
+    }
+
+    const extendedResult = await handleAdminExtendedAction(action, body, {
+      supabaseAdmin,
+      supabaseUrl,
+      adminUserId: adminAuth.userId,
+      adminEmail: adminAuth.email,
+    });
+    if (extendedResult.handled) {
+      return jsonResponse(
+        req,
+        extendedResult.status ?? 200,
+        extendedResult.payload ?? { ok: true }
+      );
     }
 
     return jsonResponse(req, 400, { ok: false, error: `Unsupported action: ${action}` });

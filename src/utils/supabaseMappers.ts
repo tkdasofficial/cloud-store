@@ -87,6 +87,8 @@ export interface CollectionRow {
   category: ProductCategory | 'all' | null;
   hero_image_url: string;
   featured: boolean;
+  is_visible?: boolean;
+  display_order?: number;
 }
 
 export interface ProfileRow {
@@ -96,6 +98,9 @@ export interface ProfileRow {
   role: UserRole;
   verified: boolean;
   admin_2fa_required?: boolean;
+  status?: 'active' | 'restricted' | 'suspended';
+  status_reason?: string | null;
+  status_updated_at?: string | null;
   created_at: string;
 }
 
@@ -120,6 +125,11 @@ export interface PurchaseRow {
   category: ProductCategory;
   price_cents: number;
   receipt_code: string;
+  payment_status?: 'pending' | 'paid' | 'refunded' | 'failed';
+  payment_provider?: string;
+  transaction_ref?: string;
+  refunded_at?: string | null;
+  refund_reason?: string | null;
   purchased_at: string;
 }
 
@@ -218,6 +228,8 @@ export function mapRowToCollection(row: CollectionRow): StoreCollection {
     category: row.category ?? 'all',
     heroImageUrl: row.hero_image_url,
     featured: Boolean(row.featured),
+    isVisible: row.is_visible !== false,
+    displayOrder: Number(row.display_order ?? 0),
   };
 }
 
@@ -230,6 +242,8 @@ export function mapCollectionToRow(col: StoreCollection): CollectionRow {
     category: col.category ?? 'all',
     hero_image_url: col.heroImageUrl,
     featured: col.featured,
+    is_visible: col.isVisible !== false,
+    display_order: col.displayOrder ?? 0,
   };
 }
 
@@ -242,6 +256,9 @@ export function mapRowToUser(row: ProfileRow): UserAccount {
     role: row.role,
     verified: Boolean(row.verified),
     admin2faRequired: row.admin_2fa_required ?? true,
+    status: row.status ?? 'active',
+    statusReason: row.status_reason ?? null,
+    statusUpdatedAt: row.status_updated_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -271,6 +288,11 @@ export function mapRowToPurchase(row: PurchaseRow): PurchaseRecord {
     userId: row.user_id,
     purchasedAt: row.purchased_at,
     receiptCode: row.receipt_code,
+    paymentStatus: row.payment_status ?? 'paid',
+    paymentProvider: row.payment_provider ?? 'HEAVEN Checkout',
+    transactionRef: row.transaction_ref ?? row.receipt_code,
+    refundedAt: row.refunded_at ?? null,
+    refundReason: row.refund_reason ?? null,
   };
 }
 
