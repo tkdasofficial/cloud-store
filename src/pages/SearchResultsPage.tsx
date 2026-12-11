@@ -12,6 +12,7 @@ import { useStore } from '../context/StoreContext';
 import { getAvailableSubCategories, searchProducts } from '../utils/search';
 import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
+import { StoreFooter } from '../components/StoreFooter';
 import type { Product, ProductCategory } from '../types/store';
 
 const CATEGORY_LABELS: Record<ProductCategory, string> = {
@@ -36,6 +37,7 @@ export const SearchResultsPage: React.FC = () => {
     setSearchState,
     addRecentSearch,
     navigate,
+    goBack,
     downloads,
     purchases,
     activeDownloads,
@@ -378,7 +380,7 @@ export const SearchResultsPage: React.FC = () => {
         <div className="mx-auto flex h-[54px] max-w-6xl items-center gap-2 px-[18px] sm:px-5">
           <button
             type="button"
-            onClick={() => navigate('/search')}
+            onClick={() => goBack({ preferTarget: '/search' })}
             aria-label="Back to Search"
             className="flex h-[38px] w-[38px] min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
@@ -724,6 +726,8 @@ export const SearchResultsPage: React.FC = () => {
             )}
           </div>
         )}
+
+        <StoreFooter compact />
       </main>
     </div>
   );

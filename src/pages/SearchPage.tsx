@@ -18,6 +18,7 @@ import { useStore } from '../context/StoreContext';
 import { getLiveSuggestions } from '../utils/search';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { formatPrice } from '../utils/catalog';
+import { StoreFooter } from '../components/StoreFooter';
 
 export const SearchPage: React.FC = () => {
   const {
@@ -52,22 +53,14 @@ export const SearchPage: React.FC = () => {
         inputRef.current?.blur();
       }
     };
-    const onHashOrPop = () => {
-      setExpandedSearch(false);
-    };
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('popstate', onHashOrPop);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('popstate', onHashOrPop);
     };
   }, [isExpandedSearch, setExpandedSearch]);
 
   const enterExpandedMode = () => {
     if (!isExpandedSearch) {
-      if (!window.history.state?.expandedSearch) {
-        window.history.pushState({ expandedSearch: true }, '', '/search');
-      }
       setExpandedSearch(true);
     }
   };
@@ -76,9 +69,6 @@ export const SearchPage: React.FC = () => {
     setDraftQuery('');
     setExpandedSearch(false);
     inputRef.current?.blur();
-    if (window.history.state?.expandedSearch) {
-      window.history.back();
-    }
   };
 
   useEffect(() => {
@@ -552,6 +542,7 @@ export const SearchPage: React.FC = () => {
                 </div>
               </section>
             )}
+            <StoreFooter />
           </div>
         )}
       </main>

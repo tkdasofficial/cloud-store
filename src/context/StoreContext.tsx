@@ -20,7 +20,15 @@ import type {
 } from '../types/store';
 import { validateEmailFormat, validatePasswordStrength } from '../utils/auth';
 import { normalizeSearchHistory } from '../utils/search';
-import { normalizePathname } from '../utils/navigation';
+import {
+  createInitialHistory,
+  normalizePathname,
+  pushHistoryEntry,
+  replaceHistoryEntry,
+  resolveBackAction,
+  syncPopHistoryEntry,
+  type InAppHistoryState,
+} from '../utils/navigation';
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
 import { validateClientMediaFile, validateClientPackageFile } from '../utils/productFormats';
 import {
@@ -72,10 +80,17 @@ export interface DriveActionResult {
   roots?: DriveReconcileReport['roots'];
 }
 
+export interface GoBackOptions {
+  fallback?: string;
+  preferTarget?: string;
+}
+
+export type GoBackArg = GoBackOptions | string | React.SyntheticEvent;
+
 interface StoreContextValue {
   pathname: string;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
-  goBack: () => void;
+  goBack: (options?: GoBackArg) => void;
 
   // Theme & Settings
   settings: StoreSettings;
@@ -372,6 +387,9 @@ function parseFilenameFromDisposition(header: string | null): string | null {
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [pathname, setPathname] = useState<string>(() =>
     normalizePathname(window.location.pathname || '/')
+  );
+  const historyRef = useRef<InAppHistoryState>(
+    createInitialHistory(window.location.pathname || '/')
   );
   const [isExpandedSearch, setExpandedSearch] = useState(false);
   const [isFullscreenViewer, setFullscreenViewer] = useState(false);
@@ -747,7 +765,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recoveryModeRef.current = true;
         setRecoverySessionReady(true);
         syncUserSessionData(session?.user ?? null, { isRecovery: true });
-        window.history.replaceState({}, '', '/auth/reset-password');
+        historyRef.current = replaceHistoryEntry(historyRef.current, '/auth/reset-password');
+        window.history.replaceState(
+          { heavenIdx: historyRef.current.index },
+          '',
+          '/auth/reset-password'
+        );
         setPathname('/auth/reset-password');
         return;
       }
@@ -767,8 +790,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [loadCatalogFromSupabase, syncUserSessionData]);
 
   useEffect(() => {
-    const onPopState = () => {
+    const currentState = window.history.state as { heavenIdx?: number } | null;
+    if (typeof currentState?.heavenIdx === 'number' && currentState.heavenIdx > 0) {
+      const idx = currentState.heavenIdx;
+      const seededEntries = Array.from({ length: idx + 1 }, (_, i) =>
+        i === idx ? normalizePathname(window.location.pathname || '/') : '/'
+      );
+      historyRef.current = { entries: seededEntries, index: idx };
+    } else {
+      historyRef.current = createInitialHistory(window.location.pathname || '/');
+      window.history.replaceState(
+        { ...(currentState ?? {}), heavenIdx: 0 },
+        '',
+        window.location.pathname + window.location.search + window.location.hash
+      );
+    }
+
+    const onPopState = (event: PopStateEvent) => {
       const next = normalizePathname(window.location.pathname || '/');
+      const popState = event.state as { heavenIdx?: number } | null;
+      historyRef.current = syncPopHistoryEntry(
+        historyRef.current,
+        next,
+        typeof popState?.heavenIdx === 'number' ? popState.heavenIdx : undefined
+      );
       setPathname(next);
       setExpandedSearch(false);
       setFullscreenViewer(false);
@@ -787,9 +832,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       if (opts?.replace) {
-        window.history.replaceState({}, '', target);
+        historyRef.current = replaceHistoryEntry(historyRef.current, target);
+        window.history.replaceState({ heavenIdx: historyRef.current.index }, '', target);
       } else {
-        window.history.pushState({}, '', target);
+        const pushed = pushHistoryEntry(historyRef.current, target);
+        if (pushed.changed) {
+          historyRef.current = pushed.state;
+          window.history.pushState({ heavenIdx: pushed.state.index }, '', target);
+        }
       }
       setPathname(target);
       setExpandedSearch(false);
@@ -805,13 +855,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [pathname, searchState.scrollY]
   );
 
-  const goBack = useCallback(() => {
-    if (window.history.length > 1) {
-      window.history.back();
-    } else {
-      navigate('/');
-    }
-  }, [navigate]);
+  const goBack = useCallback(
+    (arg?: GoBackArg) => {
+      const opts: GoBackOptions | undefined =
+        typeof arg === 'string'
+          ? { fallback: arg }
+          : arg &&
+            typeof arg === 'object' &&
+            !('nativeEvent' in arg) &&
+            ('fallback' in arg || 'preferTarget' in arg)
+          ? arg
+          : undefined;
+
+      let productCategory: string | undefined;
+      if (pathname.startsWith('/product/')) {
+        const idOrSlug = pathname.replace('/product/', '');
+        productCategory = products.find(
+          (p) => p.id === idOrSlug || p.slug === idOrSlug
+        )?.category;
+      }
+
+      const action = resolveBackAction(historyRef.current, pathname, {
+        fallback: opts?.fallback,
+        preferTarget: opts?.preferTarget,
+        productCategory,
+      });
+
+      if (action.type === 'history-back') {
+        window.history.back();
+        return;
+      }
+
+      navigate(action.target, { replace: action.replace });
+    },
+    [navigate, pathname, products]
+  );
 
   const persistUserSettings = useCallback(
     (nextSettings: StoreSettings, nextSearches: string[]) => {

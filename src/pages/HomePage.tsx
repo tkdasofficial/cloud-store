@@ -4,6 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
+import { StoreFooter } from '../components/StoreFooter';
 import { chunkIntoTriples, formatPrice } from '../utils/catalog';
 import { computeProductRankScore, getProductReleaseTimestamp } from '../utils/catalogFilters';
 
@@ -322,6 +323,8 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
       )}
+
+      <StoreFooter />
     </main>
   );
 };

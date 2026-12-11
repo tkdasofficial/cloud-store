@@ -1,0 +1,15 @@
+# HEAVEN Cloud Store — Crawler Indexing Directives
+# Once your custom domain is connected, uncomment and update the Sitemap URL below:
+# Sitemap: https://YOUR_PRODUCTION_DOMAIN/sitemap.xml
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /auth
+Disallow: /auth/
+Disallow: /account
+Disallow: /settings
+Disallow: /downloads
+Disallow: /purchases
+Disallow: /wishlist

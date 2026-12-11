@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowLeft, Monitor, Moon, Sun } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import type { ThemePreference } from '../types/store';
-import { ModalDialog } from '../components/StorePrimitives';
 
 export const SettingsPage: React.FC = () => {
   const {
@@ -22,7 +21,6 @@ export const SettingsPage: React.FC = () => {
   const [newPwd, setNewPwd] = useState('');
   const [pwdErr, setPwdErr] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const [legalDoc, setLegalDoc] = useState<'privacy' | 'terms' | 'support' | null>(null);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,7 +228,7 @@ export const SettingsPage: React.FC = () => {
           <div className="mt-2.5 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             <button
               type="button"
-              onClick={() => setLegalDoc('privacy')}
+              onClick={() => navigate('/privacy-policy')}
               className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-sm font-semibold text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Privacy Policy</span>
@@ -288,7 +286,7 @@ export const SettingsPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setLegalDoc('terms')}
+              onClick={() => navigate('/terms-of-service')}
               className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Terms of Service</span>
@@ -298,7 +296,7 @@ export const SettingsPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setLegalDoc('support')}
+              onClick={() => navigate('/contact')}
               className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Contact &amp; Support</span>
@@ -309,27 +307,6 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
       </main>
-
-      {legalDoc && (
-        <ModalDialog
-          title={
-            legalDoc === 'privacy'
-              ? 'Privacy Policy'
-              : legalDoc === 'terms'
-              ? 'Terms of Service'
-              : 'Contact & Support'
-          }
-          onClose={() => setLegalDoc(null)}
-        >
-          <p className="text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
-            {legalDoc === 'privacy'
-              ? 'Cloud Store uses email-only authentication with minimal data retention. Signed-in accounts sync preferences, wishlists, purchases, and download history with your Cloud Store backend.'
-              : legalDoc === 'terms'
-              ? 'All digital products distributed through Cloud Store are subject to their respective publisher or asset licenses displayed on each product details page.'
-              : 'For publisher inquiries, licensing verification, or technical assistance, reach Cloud Store operations at support@heaven.cloud.'}
-          </p>
-        </ModalDialog>
-      )}
     </div>
   );
 };

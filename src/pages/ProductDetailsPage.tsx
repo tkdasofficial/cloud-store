@@ -18,6 +18,7 @@ import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
+import { StoreFooter } from '../components/StoreFooter';
 import { supabase } from '../../supabase/config/index.ts';
 
 interface ProductDetailsPageProps {
@@ -718,6 +719,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </div>
           </section>
         )}
+
+        <StoreFooter compact />
       </main>
 
       {/* Sticky Bottom Download Action (appears once scrolled past main Get CTA, always shows "Get") */}

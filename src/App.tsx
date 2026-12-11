@@ -2,6 +2,7 @@ import React from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { GlobalHeader } from './components/GlobalHeader';
 import { BottomNav } from './components/BottomNav';
+import { RouteSeoManager } from './components/RouteSeoManager';
 import { shouldShowGlobalHeader } from './utils/navigation';
 import { HomePage } from './pages/HomePage';
 import { AppsPage } from './pages/AppsPage';
@@ -23,6 +24,11 @@ import {
 import { AccountPage } from './pages/AccountPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DownloadsPage, PurchasesPage, WishlistPage } from './pages/LibraryPages';
+import {
+  ContactSupportPage,
+  PrivacyPolicyPage,
+  TermsOfServicePage,
+} from './pages/LegalPages';
 import { AdminRouter } from './pages/admin/AdminRouter';
 
 class StoreErrorBoundary extends React.Component<
@@ -136,6 +142,9 @@ const RouterView: React.FC = () => {
     if (pathname === '/downloads') return <DownloadsPage />;
     if (pathname === '/purchases') return <PurchasesPage />;
     if (pathname === '/wishlist') return <WishlistPage />;
+    if (pathname === '/privacy-policy') return <PrivacyPolicyPage />;
+    if (pathname === '/terms-of-service') return <TermsOfServicePage />;
+    if (pathname === '/contact') return <ContactSupportPage />;
     if (pathname === '/auth') return <AuthEntryPage />;
     if (pathname === '/auth/login') return <LoginPage />;
     if (pathname === '/auth/signup') return <SignupPage />;
@@ -165,6 +174,7 @@ const RouterView: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white text-[#090909] transition-colors duration-150 dark:bg-[#090909] dark:text-white">
+      <RouteSeoManager />
       {showHeader && <GlobalHeader />}
       {renderPage()}
       <BottomNav />

@@ -3,6 +3,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
+import { StoreFooter } from '../components/StoreFooter';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -112,6 +113,8 @@ export const AppsPage: React.FC = () => {
           </section>
         </>
       )}
+
+      <StoreFooter />
     </main>
   );
 };

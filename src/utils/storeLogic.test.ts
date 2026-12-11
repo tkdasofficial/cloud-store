@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createInitialHistory,
   getActiveNavTab,
+  getDefaultBackFallback,
+  pushHistoryEntry,
+  replaceHistoryEntry,
+  resolveBackAction,
   shouldShowBottomNav,
   shouldShowGlobalHeader,
+  syncPopHistoryEntry,
 } from './navigation';
 import {
   getAvailableSubCategories,
@@ -567,4 +573,177 @@ test('admin panel navigation defines all 12 routes and isolates marketplace chro
   assert.equal(getAdminPageTitle('/admin/products/demo-id/edit'), 'Edit Product');
   assert.equal(getAdminPageTitle('/admin/settings'), 'Settings');
 });
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  INDEXABLE_PUBLIC_PATHS,
+  resolveRouteSeo,
+  SITE_SEO_CONFIG,
+} from '../config/siteSeo';
+
+test('SEO metadata resolver provides unique metadata for public/legal routes and blocks indexing of private/admin/draft routes', () => {
+  assert.equal(SITE_SEO_CONFIG.websiteName, 'HEAVEN Cloud Store');
+  assert.equal(SITE_SEO_CONFIG.brandName, 'HEAVEN');
+
+  const seenTitles = new Set<string>();
+  const seenDescriptions = new Set<string>();
+
+  for (const routePath of INDEXABLE_PUBLIC_PATHS) {
+    const seo = resolveRouteSeo(routePath, { origin: 'https://preview.local' });
+    assert.equal(seo.robots, 'index, follow', `${routePath} must be indexable`);
+    assert.equal(
+      Boolean(seo.canonicalUrl),
+      true,
+      `${routePath} must include canonicalUrl when origin is active`
+    );
+    assert.equal(
+      seenTitles.has(seo.title),
+      false,
+      `Duplicate SEO title detected on ${routePath}: ${seo.title}`
+    );
+    assert.equal(
+      seenDescriptions.has(seo.description),
+      false,
+      `Duplicate SEO description detected on ${routePath}`
+    );
+    seenTitles.add(seo.title);
+    seenDescriptions.add(seo.description);
+    assert.ok(seo.schemaOrg, `${routePath} should include Schema.org structured data`);
+  }
+
+  // Published product metadata & Schema.org
+  const publishedSeo = resolveRouteSeo('/product/app-1', {
+    product: sampleProducts[0],
+    origin: 'https://preview.local',
+  });
+  assert.equal(publishedSeo.robots, 'index, follow');
+  assert.equal(publishedSeo.ogType, 'product');
+  assert.equal(publishedSeo.title.includes('Cadence Notes'), true);
+  assert.equal(publishedSeo.schemaOrg?.['@type'], 'SoftwareApplication');
+
+  const assetSeo = resolveRouteSeo('/product/asset-1', {
+    product: sampleProducts[1],
+    origin: 'https://preview.local',
+  });
+  assert.equal(assetSeo.schemaOrg?.['@type'], 'CreativeWork');
+
+  // Draft and unknown products must NOT be indexed or leak Schema.org data
+  const draftSeo = resolveRouteSeo('/product/book-draft', {
+    product: sampleProducts[2],
+    origin: 'https://preview.local',
+  });
+  assert.equal(draftSeo.robots, 'noindex, nofollow');
+  assert.equal(draftSeo.canonicalUrl, '');
+  assert.equal(draftSeo.schemaOrg, null);
+
+  // Admin, auth, and private routes must strictly disallow indexing
+  const privateRoutes = [
+    '/admin',
+    '/admin/dashboard',
+    '/admin/products',
+    '/auth',
+    '/auth/login',
+    '/auth/security',
+    '/account',
+    '/settings',
+    '/downloads',
+    '/purchases',
+    '/wishlist',
+  ];
+  for (const route of privateRoutes) {
+    const seo = resolveRouteSeo(route, { origin: 'https://preview.local' });
+    assert.equal(seo.robots, 'noindex, nofollow', `${route} must emit noindex, nofollow`);
+    assert.equal(seo.canonicalUrl, '', `${route} must omit canonical URL`);
+    assert.equal(seo.schemaOrg, null, `${route} must not emit JSON-LD`);
+  }
+
+  // Legal pages hide marketplace header/bottom bar
+  for (const legalPath of ['/privacy-policy', '/terms-of-service', '/contact']) {
+    assert.equal(shouldShowBottomNav(legalPath, false, false), false);
+    assert.equal(shouldShowGlobalHeader(legalPath), false);
+  }
+
+  // Verify robots.txt and sitemap.xml rules
+  const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/robots.txt'), 'utf8');
+  assert.equal(robotsTxt.includes('Disallow: /admin'), true);
+  assert.equal(robotsTxt.includes('Disallow: /auth'), true);
+  assert.equal(robotsTxt.includes('Disallow: /account'), true);
+
+  const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
+  for (const pub of INDEXABLE_PUBLIC_PATHS) {
+    assert.equal(sitemapXml.includes(`<loc>${pub}</loc>`), true, `sitemap.xml missing ${pub}`);
+  }
+  assert.equal(sitemapXml.includes('/admin'), false);
+  assert.equal(sitemapXml.includes('/auth'), false);
+  assert.equal(sitemapXml.includes('/account'), false);
+  assert.equal(sitemapXml.includes('/settings'), false);
+  assert.equal(sitemapXml.includes('/downloads'), false);
+  assert.equal(sitemapXml.includes('/purchases'), false);
+  assert.equal(sitemapXml.includes('/wishlist'), false);
+});
+
+test('smart in-app back navigation handles direct entries, fallbacks, preferTarget, and auth loops cleanly', () => {
+  // 1. Direct entry on deep routes never calls external window.history.back
+  const directProduct = createInitialHistory('/product/app-1');
+  assert.deepEqual(
+    resolveBackAction(directProduct, '/product/app-1', { productCategory: 'apps' }),
+    { type: 'navigate', target: '/apps', replace: true }
+  );
+
+  const directSettings = createInitialHistory('/settings');
+  assert.deepEqual(resolveBackAction(directSettings, '/settings'), {
+    type: 'navigate',
+    target: '/account',
+    replace: true,
+  });
+
+  const directLegal = createInitialHistory('/privacy-policy');
+  assert.deepEqual(resolveBackAction(directLegal, '/privacy-policy'), {
+    type: 'navigate',
+    target: '/',
+    replace: true,
+  });
+
+  // 2. Normal in-app navigation uses history-back to exact previous page
+  let hist = createInitialHistory('/games');
+  hist = pushHistoryEntry(hist, '/product/game-1').state;
+  assert.deepEqual(
+    resolveBackAction(hist, '/product/game-1', { productCategory: 'games' }),
+    { type: 'history-back', target: '/games', replace: false }
+  );
+
+  // 3. preferTarget uses history-back when parent matches, otherwise replace-navigates without looping
+  let searchHist = createInitialHistory('/search');
+  searchHist = pushHistoryEntry(searchHist, '/search/results').state;
+  assert.deepEqual(
+    resolveBackAction(searchHist, '/search/results', { preferTarget: '/search' }),
+    { type: 'history-back', target: '/search', replace: false }
+  );
+  assert.deepEqual(
+    resolveBackAction(createInitialHistory('/search/results'), '/search/results', {
+      preferTarget: '/search',
+    }),
+    { type: 'navigate', target: '/search', replace: true }
+  );
+
+  // 4. Leaving /account after signing in skips /auth instead of bouncing back into login form
+  let authFlow = createInitialHistory('/apps');
+  authFlow = pushHistoryEntry(authFlow, '/account').state;
+  authFlow = pushHistoryEntry(authFlow, '/auth').state;
+  authFlow = pushHistoryEntry(authFlow, '/auth/login').state;
+  authFlow = replaceHistoryEntry(authFlow, '/account');
+  assert.deepEqual(resolveBackAction(authFlow, '/account'), {
+    type: 'navigate',
+    target: '/apps',
+    replace: true,
+  });
+
+  // 5. Pop synchronization restores exact stack index
+  const popped = syncPopHistoryEntry(searchHist, '/search', 0);
+  assert.equal(popped.index, 0);
+  assert.equal(getDefaultBackFallback('/admin/products/123/edit'), '/admin/products');
+});
+
+
 

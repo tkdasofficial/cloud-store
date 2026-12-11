@@ -24,7 +24,6 @@ export const AuthEntryPage: React.FC = () => {
     <AuthShell
       title="Continue with Email"
       subtitle="Enter your email address to sign in or create a Cloud Store account."
-      backTo="/account"
     >
       <form onSubmit={handleContinue} className="space-y-4">
         <div>

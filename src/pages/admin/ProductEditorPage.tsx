@@ -84,6 +84,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     collections,
     categoryConfig,
     navigate,
+    goBack,
     upsertProduct,
     setProductStatus,
     createCategoryWithDrive,
@@ -499,7 +500,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() => navigate('/admin/products')}
+            onClick={() => goBack({ preferTarget: '/admin/products' })}
             aria-label="Back to Products"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#121212] dark:text-white"
           >

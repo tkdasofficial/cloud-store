@@ -18,7 +18,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
   onBackClick,
   children,
 }) => {
-  const { goBack, navigate } = useStore();
+  const { goBack } = useStore();
   return (
     <div className="min-h-screen bg-white px-4 py-6 dark:bg-[#090909] sm:px-6">
       <div className="mx-auto max-w-md">
@@ -29,7 +29,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
               if (onBackClick) {
                 onBackClick();
               } else if (backTo) {
-                navigate(backTo);
+                goBack({ preferTarget: backTo });
               } else {
                 goBack();
               }
