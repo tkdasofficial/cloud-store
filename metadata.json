@@ -1,0 +1,8 @@
+{
+  "name": "Cloud Store",
+  "description": "An independent monochrome digital marketplace for apps, games, books, and digital assets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
