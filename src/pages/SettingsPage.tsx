@@ -251,7 +251,7 @@ export const SettingsPage: React.FC = () => {
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-[#888888]">
-                      Confirm permanent removal of your local account profile?
+                      Confirm permanent removal of your account and synced library data?
                     </p>
                     <div className="flex gap-2">
                       <button
@@ -323,7 +323,7 @@ export const SettingsPage: React.FC = () => {
         >
           <p className="text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
             {legalDoc === 'privacy'
-              ? 'Cloud Store operates with email-only authentication and minimal data retention. In this frontend-only build, preferences, search history, and session records remain strictly inside your browser storage.'
+              ? 'Cloud Store uses email-only authentication with minimal data retention. Signed-in accounts sync preferences, wishlists, purchases, and download history with your Cloud Store backend.'
               : legalDoc === 'terms'
               ? 'All digital products distributed through Cloud Store are subject to their respective publisher or asset licenses displayed on each product details page.'
               : 'For publisher inquiries, licensing verification, or technical assistance, reach Cloud Store operations at support@heaven.cloud.'}

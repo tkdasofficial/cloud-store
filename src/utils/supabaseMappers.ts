@@ -1,0 +1,279 @@
+import type {
+  AdminActivityLog,
+  DownloadRecord,
+  Product,
+  ProductCategory,
+  ProductVersion,
+  PublishStatus,
+  PurchaseRecord,
+  StoreCollection,
+  StoreSettings,
+  ThemePreference,
+  UserAccount,
+  UserRole,
+} from '../types/store';
+
+export interface ProductRow {
+  id: string;
+  slug: string;
+  name: string;
+  category: ProductCategory;
+  sub_category: string;
+  developer_or_author: string;
+  publisher_info: string;
+  short_description: string;
+  about: string;
+  whats_new: string;
+  features: string[];
+  requirements: string[];
+  permissions: string[] | null;
+  privacy_policy_summary: string | null;
+  license_info: string | null;
+  polygon_count: string | null;
+  page_count: number | null;
+  reading_preview: string[] | null;
+  formats: string[];
+  platforms: string[];
+  version: string;
+  version_history: ProductVersion[];
+  download_size: string;
+  file_name: string;
+  file_data_url: string | null;
+  price_cents: number;
+  artwork_url: string;
+  artwork_variant: Product['artworkVariant'];
+  screenshots: string[];
+  keywords: string[];
+  featured: boolean;
+  popular: boolean;
+  collection_ids: string[];
+  status: PublishStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CollectionRow {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  category: ProductCategory | 'all' | null;
+  hero_image_url: string;
+  featured: boolean;
+}
+
+export interface ProfileRow {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  verified: boolean;
+  admin_2fa_required?: boolean;
+  created_at: string;
+}
+
+export interface DownloadRow {
+  id: string;
+  user_id: string;
+  product_id: string;
+  product_name: string;
+  category: ProductCategory;
+  version: string;
+  file_size: string;
+  file_name: string;
+  status: DownloadRecord['status'];
+  downloaded_at: string;
+}
+
+export interface PurchaseRow {
+  id: string;
+  user_id: string;
+  product_id: string;
+  product_name: string;
+  category: ProductCategory;
+  price_cents: number;
+  receipt_code: string;
+  purchased_at: string;
+}
+
+export interface AdminLogRow {
+  id: string;
+  actor_email: string;
+  action: string;
+  target_name: string;
+  timestamp: string;
+}
+
+export interface UserSettingsRow {
+  user_id: string;
+  theme: ThemePreference;
+  wifi_only_hint: boolean;
+  auto_check_updates: boolean;
+  recent_searches: string[];
+  updated_at: string;
+}
+
+export function mapRowToProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    category: row.category,
+    subCategory: row.sub_category,
+    developerOrAuthor: row.developer_or_author,
+    publisherInfo: row.publisher_info,
+    shortDescription: row.short_description,
+    about: row.about,
+    whatsNew: row.whats_new ?? '',
+    features: Array.isArray(row.features) ? row.features : [],
+    requirements: Array.isArray(row.requirements) ? row.requirements : [],
+    permissions: Array.isArray(row.permissions) ? row.permissions : undefined,
+    privacyPolicySummary: row.privacy_policy_summary ?? undefined,
+    licenseInfo: row.license_info ?? undefined,
+    polygonCount: row.polygon_count ?? undefined,
+    pageCount: row.page_count ?? undefined,
+    readingPreview: Array.isArray(row.reading_preview) ? row.reading_preview : undefined,
+    formats: Array.isArray(row.formats) ? row.formats : [],
+    platforms: Array.isArray(row.platforms) ? row.platforms : [],
+    version: row.version,
+    versionHistory: Array.isArray(row.version_history) ? row.version_history : [],
+    downloadSize: row.download_size,
+    fileName: row.file_name,
+    fileDataUrl: row.file_data_url ?? undefined,
+    priceCents: row.price_cents ?? 0,
+    artworkUrl: row.artwork_url ?? '',
+    artworkVariant: row.artwork_variant ?? 'image',
+    screenshots: Array.isArray(row.screenshots) ? row.screenshots : [],
+    keywords: Array.isArray(row.keywords) ? row.keywords : [],
+    featured: Boolean(row.featured),
+    popular: Boolean(row.popular),
+    collectionIds: Array.isArray(row.collection_ids) ? row.collection_ids : [],
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapProductToRow(product: Product): ProductRow {
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    category: product.category,
+    sub_category: product.subCategory,
+    developer_or_author: product.developerOrAuthor,
+    publisher_info: product.publisherInfo,
+    short_description: product.shortDescription,
+    about: product.about,
+    whats_new: product.whatsNew,
+    features: product.features,
+    requirements: product.requirements,
+    permissions: product.permissions ?? null,
+    privacy_policy_summary: product.privacyPolicySummary ?? null,
+    license_info: product.licenseInfo ?? null,
+    polygon_count: product.polygonCount ?? null,
+    page_count: product.pageCount ?? null,
+    reading_preview: product.readingPreview ?? null,
+    formats: product.formats,
+    platforms: product.platforms,
+    version: product.version,
+    version_history: product.versionHistory,
+    download_size: product.downloadSize,
+    file_name: product.fileName,
+    file_data_url: product.fileDataUrl ?? null,
+    price_cents: product.priceCents,
+    artwork_url: product.artworkUrl,
+    artwork_variant: product.artworkVariant,
+    screenshots: product.screenshots,
+    keywords: product.keywords,
+    featured: product.featured,
+    popular: product.popular,
+    collection_ids: product.collectionIds,
+    status: product.status,
+    created_at: product.createdAt,
+    updated_at: product.updatedAt,
+  };
+}
+
+export function mapRowToCollection(row: CollectionRow): StoreCollection {
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle,
+    description: row.description,
+    category: row.category ?? 'all',
+    heroImageUrl: row.hero_image_url,
+    featured: Boolean(row.featured),
+  };
+}
+
+export function mapCollectionToRow(col: StoreCollection): CollectionRow {
+  return {
+    id: col.id,
+    title: col.title,
+    subtitle: col.subtitle,
+    description: col.description,
+    category: col.category ?? 'all',
+    hero_image_url: col.heroImageUrl,
+    featured: col.featured,
+  };
+}
+
+export function mapRowToUser(row: ProfileRow): UserAccount {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    passwordHash: '',
+    role: row.role,
+    verified: Boolean(row.verified),
+    admin2faRequired: row.admin_2fa_required ?? true,
+    createdAt: row.created_at,
+  };
+}
+
+export function mapRowToDownload(row: DownloadRow): DownloadRecord {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    productName: row.product_name,
+    category: row.category,
+    version: row.version,
+    fileSize: row.file_size,
+    fileName: row.file_name,
+    userId: row.user_id,
+    status: row.status,
+    downloadedAt: row.downloaded_at,
+  };
+}
+
+export function mapRowToPurchase(row: PurchaseRow): PurchaseRecord {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    productName: row.product_name,
+    category: row.category,
+    priceCents: row.price_cents,
+    userId: row.user_id,
+    purchasedAt: row.purchased_at,
+    receiptCode: row.receipt_code,
+  };
+}
+
+export function mapRowToAdminLog(row: AdminLogRow): AdminActivityLog {
+  return {
+    id: row.id,
+    actorEmail: row.actor_email,
+    action: row.action,
+    targetName: row.target_name,
+    timestamp: row.timestamp,
+  };
+}
+
+export function mapRowToSettings(row: UserSettingsRow): StoreSettings {
+  return {
+    theme: row.theme,
+    wifiOnlyHint: Boolean(row.wifi_only_hint),
+    autoCheckUpdates: Boolean(row.auto_check_updates),
+  };
+}

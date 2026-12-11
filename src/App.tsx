@@ -15,6 +15,8 @@ import {
   AuthEntryPage,
   ForgotPasswordPage,
   LoginPage,
+  ResetPasswordPage,
+  SecurityPage,
   SignupPage,
   VerifyOtpPage,
 } from './pages/AuthPages';
@@ -58,6 +60,61 @@ class StoreErrorBoundary extends React.Component<
   }
 }
 
+const AdminRouteGuard: React.FC<{ pathname: string }> = ({ pathname }) => {
+  const {
+    authLoading,
+    currentUser,
+    adminSessionVerified,
+    pendingAdminSecurity,
+    navigate,
+    showToast,
+  } = useStore();
+
+  React.useEffect(() => {
+    if (authLoading) return;
+    if (pendingAdminSecurity) {
+      navigate('/auth/security', { replace: true });
+      return;
+    }
+    if (!currentUser) {
+      navigate('/auth', { replace: true });
+      return;
+    }
+    if (currentUser.role !== 'admin' || !adminSessionVerified) {
+      showToast('Administrator verification required.');
+      navigate('/', { replace: true });
+      return;
+    }
+    if (pathname === '/admin') {
+      navigate('/admin/dashboard', { replace: true });
+    }
+  }, [
+    authLoading,
+    currentUser,
+    adminSessionVerified,
+    pendingAdminSecurity,
+    pathname,
+    navigate,
+    showToast,
+  ]);
+
+  if (
+    authLoading ||
+    pendingAdminSecurity ||
+    !currentUser ||
+    currentUser.role !== 'admin' ||
+    !adminSessionVerified
+  ) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#090909]">
+        <div className="h-6 w-6 animate-spin rounded-full bg-[#090909]/20 dark:bg-white/20" />
+      </div>
+    );
+  }
+
+  return <AdminDashboardPage />;
+};
+
 const RouterView: React.FC = () => {
   const { pathname, toastMessage, navigate } = useStore();
   const showHeader = shouldShowGlobalHeader(pathname);
@@ -84,7 +141,11 @@ const RouterView: React.FC = () => {
     if (pathname === '/auth/signup') return <SignupPage />;
     if (pathname === '/auth/verify') return <VerifyOtpPage />;
     if (pathname === '/auth/forgot-password') return <ForgotPasswordPage />;
-    if (pathname === '/admin') return <AdminDashboardPage />;
+    if (pathname === '/auth/reset-password') return <ResetPasswordPage />;
+    if (pathname === '/auth/security') return <SecurityPage />;
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      return <AdminRouteGuard pathname={pathname} />;
+    }
 
     return (
       <main className="mx-auto max-w-lg px-4 py-20 text-center">

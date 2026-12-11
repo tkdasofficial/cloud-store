@@ -15,6 +15,7 @@ import { useStore } from '../context/StoreContext';
 export const AccountPage: React.FC = () => {
   const {
     currentUser,
+    adminSessionVerified,
     navigate,
     goBack,
     signOut,
@@ -92,7 +93,7 @@ export const AccountPage: React.FC = () => {
               <div className="mt-5 flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/auth/login')}
+                  onClick={() => navigate('/auth')}
                   className="min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-[12px] font-medium text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                 >
                   Sign In
@@ -161,26 +162,26 @@ export const AccountPage: React.FC = () => {
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => navigate('/admin')}
-            className="flex min-h-[60px] w-full items-center justify-between px-5 py-3.5 text-left transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#141414]"
-          >
-            <div className="flex items-center gap-3.5">
-              <Shield className="h-4 w-4 text-[#090909] dark:text-white" strokeWidth={1.75} />
-              <div>
-                <span className="block text-[14px] font-medium text-[#090909] dark:text-white">
-                  Admin Publishing Dashboard
-                </span>
-                <span className="block text-[11px] text-[#888888]">
-                  {currentUser?.role === 'admin'
-                    ? 'Authorized administrator access'
-                    : 'Administrator role required'}
-                </span>
+          {currentUser?.role === 'admin' && adminSessionVerified && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin/dashboard')}
+              className="flex min-h-[60px] w-full items-center justify-between px-5 py-3.5 text-left transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#141414]"
+            >
+              <div className="flex items-center gap-3.5">
+                <Shield className="h-4 w-4 text-[#090909] dark:text-white" strokeWidth={1.75} />
+                <div>
+                  <span className="block text-[14px] font-medium text-[#090909] dark:text-white">
+                    Admin Publishing Dashboard
+                  </span>
+                  <span className="block text-[11px] text-[#888888]">
+                    2FA-verified administrator access
+                  </span>
+                </div>
               </div>
-            </div>
-            <ChevronRight className="h-4 w-4 text-[#888888]" />
-          </button>
+              <ChevronRight className="h-4 w-4 text-[#888888]" />
+            </button>
+          )}
         </section>
       </main>
     </div>

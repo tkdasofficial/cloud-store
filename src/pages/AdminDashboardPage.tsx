@@ -43,8 +43,10 @@ const EMPTY_FORM: Partial<Product> = {
 export const AdminDashboardPage: React.FC = () => {
   const {
     currentUser,
+    adminSessionVerified,
     goBack,
     navigate,
+    signOut,
     products,
     users,
     downloads,
@@ -89,8 +91,8 @@ export const AdminDashboardPage: React.FC = () => {
     [products, users, downloads, purchases]
   );
 
-  // Role-based access gate
-  if (!currentUser || currentUser.role !== 'admin') {
+  // Role + mandatory 2FA access gate
+  if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) {
     return (
       <div className="min-h-screen bg-white px-4 py-8 dark:bg-[#090909] sm:px-6">
         <div className="mx-auto max-w-lg">
@@ -109,16 +111,13 @@ export const AdminDashboardPage: React.FC = () => {
               Administrator Access Required
             </h1>
             <p className="mt-2 text-sm text-[#888888]">
-              Publishing controls and catalog management are restricted to authorized HEAVEN
+              Publishing controls and catalog management are restricted to 2FA-verified HEAVEN
               administrators.
-            </p>
-            <p className="mt-3 font-mono-tabular text-xs text-[#888888]">
-              Admin credential: admin@heaven.cloud / HeavenAdmin2026
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/auth/login')}
+                onClick={() => navigate('/auth')}
                 className="min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]"
               >
                 Sign In as Admin
@@ -323,14 +322,23 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={startCreate}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#090909] px-4 py-2 text-[12px] font-medium text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>New Product</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={signOut}
+              className="inline-flex min-h-[40px] items-center rounded-full bg-[#EFEFEF] px-4 py-2 text-[12px] font-medium text-[#090909] hover:bg-[#E5E5E5] dark:bg-[#1F1F1F] dark:text-white dark:hover:bg-[#2A2A2A]"
+            >
+              Sign Out
+            </button>
+            <button
+              type="button"
+              onClick={startCreate}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#090909] px-4 py-2 text-[12px] font-medium text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Product</span>
+            </button>
+          </div>
         </div>
       </header>
 

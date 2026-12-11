@@ -71,7 +71,16 @@ export interface UserAccount {
   passwordHash: string;
   role: UserRole;
   verified: boolean;
+  admin2faRequired?: boolean;
   createdAt: string;
+}
+
+export interface AdminSecurityChallenge {
+  email: string;
+  expiresAt: number;
+  resendAvailableAt: number;
+  attemptsRemaining: number;
+  initialError?: string | null;
 }
 
 export interface OtpRecord {

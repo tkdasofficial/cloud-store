@@ -1,4 +1,4 @@
-import type { Product, StoreCollection, UserAccount } from '../types/store';
+import type { Product, StoreCollection } from '../types/store';
 
 export const SEED_COLLECTIONS: StoreCollection[] = [
   {
@@ -635,27 +635,5 @@ export const SEED_PRODUCTS: Product[] = [
     status: 'published',
     createdAt: '2026-09-29T10:00:00Z',
     updatedAt: '2026-11-15T10:00:00Z',
-  },
-];
-
-// Pre-seeded accounts for instant verification in frontend-only mode (SHA-256 of "HeavenAdmin2026" and "HeavenUser2026")
-export const SEED_USERS_RAW: Array<Omit<UserAccount, 'passwordHash'> & { plainPassword: string }> = [
-  {
-    id: 'usr-admin-1',
-    fullName: 'HEAVEN Curator',
-    email: 'admin@heaven.cloud',
-    plainPassword: 'HeavenAdmin2026',
-    role: 'admin',
-    verified: true,
-    createdAt: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: 'usr-member-1',
-    fullName: 'Alex Mercer',
-    email: 'member@heaven.cloud',
-    plainPassword: 'HeavenUser2026',
-    role: 'user',
-    verified: true,
-    createdAt: '2026-06-15T00:00:00Z',
   },
 ];
