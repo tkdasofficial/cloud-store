@@ -71,7 +71,7 @@ export const AppsPage: React.FC = () => {
       ) : (
         <>
           {activeFilter === 'For You' && featuredApps.length > 0 && (
-            <section className="border-b border-[#E5E5E5] py-4 dark:border-[#252525] sm:py-5">
+            <section className="py-4 sm:py-5">
               <SectionHeader title="Spotlight" />
               <div
                 className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
@@ -98,7 +98,7 @@ export const AppsPage: React.FC = () => {
                 onAction={() => setCategoryFilter('apps', 'For You')}
               />
             ) : (
-              <div className="mt-2.5 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+              <div className="mt-2.5">
                 {displayedApps.map((app, idx) => (
                   <ProductCard
                     key={app.id}

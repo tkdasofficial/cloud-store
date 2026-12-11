@@ -71,7 +71,7 @@ export const BooksPage: React.FC = () => {
       ) : (
         <>
           {activeCategory === 'For You' && featuredBooks.length > 0 && (
-            <section className="border-b border-[#E5E5E5] py-4 dark:border-[#252525] sm:py-5">
+            <section className="py-4 sm:py-5">
               <SectionHeader title="Featured reads" />
               <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 no-scrollbar md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-4">
                 {featuredBooks.map((book) => (
@@ -94,7 +94,7 @@ export const BooksPage: React.FC = () => {
                 onAction={() => setCategoryFilter('books', 'For You')}
               />
             ) : activeCategory === 'Popular' ? (
-              <div className="mt-2.5 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+              <div className="mt-2.5">
                 {filteredBooks.map((book, idx) => (
                   <ProductCard key={book.id} product={book} variant="ranked" rank={idx + 1} />
                 ))}

@@ -113,9 +113,9 @@ export const HomePage: React.FC = () => {
   return (
     <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-3.5 sm:px-5 sm:pt-4">
       {/* Hero Spotlight Banner + Integrated Product Lockup */}
-      <section className="border-b border-[#E5E5E5] pb-5 dark:border-[#252525]">
+      <section className="pb-5">
         {heroCollection && (
-          <div className="overflow-hidden rounded-3xl border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#252525] dark:bg-[#121212]">
+          <div className="overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             <div className="lg:grid lg:grid-cols-12 lg:items-stretch">
               <div className="relative aspect-[16/9] lg:col-span-7 lg:aspect-auto lg:min-h-[276px]">
                 <img
@@ -149,13 +149,13 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 {heroSpotlightProduct && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-3 dark:border-[#252525] dark:bg-[#191919]">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 dark:bg-[#191919]">
                     <button
                       type="button"
                       onClick={() => navigate(`/product/${heroSpotlightProduct.id}`)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
                     >
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#E5E5E5] dark:border-[#252525]">
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
                         <ProductArtwork
                           product={heroSpotlightProduct}
                           aspect="square"
@@ -193,7 +193,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Recommended for you — 3 vertical rows (Up/Down) per column, horizontal scrolling between columns */}
-      <section className="border-b border-[#E5E5E5] py-5 dark:border-[#252525]">
+      <section className="py-5">
         <SectionHeader
           title="Recommended for you"
           rightSlot={
@@ -202,7 +202,7 @@ export const HomePage: React.FC = () => {
                 type="button"
                 onClick={() => scrollRecommendations(-1)}
                 aria-label="Previous recommendations"
-                className="hidden h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#191919] sm:flex"
+                className="hidden h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525] sm:flex"
               >
                 <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
               </button>
@@ -210,7 +210,7 @@ export const HomePage: React.FC = () => {
                 type="button"
                 onClick={() => scrollRecommendations(1)}
                 aria-label="Next recommendations"
-                className="flex h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#191919]"
+                className="flex h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
               >
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </button>
@@ -227,7 +227,7 @@ export const HomePage: React.FC = () => {
             <div
               key={`rec-col-${colIdx}`}
               data-testid="recommended-column"
-              className="w-[88%] shrink-0 snap-start divide-y divide-[#E5E5E5] dark:divide-[#252525] sm:w-[47%] lg:w-[44%]"
+              className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[44%]"
             >
               {col.map((item) => (
                 <ProductCard key={item.id} product={item} variant="app-row" />
@@ -239,7 +239,7 @@ export const HomePage: React.FC = () => {
 
       {/* Featured Spotlight */}
       {spotlightCards.length > 0 && (
-        <section className="border-b border-[#E5E5E5] py-5 dark:border-[#252525]">
+        <section className="py-5">
           <SectionHeader
             title="Spotlight"
             actionLabel="Explore featured releases"
@@ -261,7 +261,7 @@ export const HomePage: React.FC = () => {
       )}
 
       {/* Top Charts Ranked Showcase */}
-      <section className="border-b border-[#E5E5E5] py-5 dark:border-[#252525]">
+      <section className="py-5">
         <SectionHeader
           title="Top charts"
           actionLabel={showAllCharts ? 'Show compact top charts' : 'Show all top charts'}
@@ -269,7 +269,7 @@ export const HomePage: React.FC = () => {
           actionRotated={showAllCharts}
         />
 
-        <div className="mt-2 grid grid-cols-1 gap-x-8 divide-y divide-[#E5E5E5] dark:divide-[#252525] md:grid-cols-2 md:divide-y-0">
+        <div className="mt-2 grid grid-cols-1 gap-x-8 md:grid-cols-2">
           {topCharts.map((item, idx) => (
             <ProductCard key={item.id} product={item} variant="ranked" rank={idx + 1} />
           ))}
@@ -278,7 +278,7 @@ export const HomePage: React.FC = () => {
 
       {/* Books Shelf */}
       {curatedBooks.length > 0 && (
-        <section className="border-b border-[#E5E5E5] py-5 dark:border-[#252525]">
+        <section className="py-5">
           <SectionHeader
             title="Books & monographs"
             actionLabel="Browse all books"

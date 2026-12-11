@@ -78,7 +78,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {rank}
             </span>
           )}
-          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#252525] dark:bg-[#141414]">
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#FAFAFA] dark:bg-[#141414]">
             <ProductArtwork product={product} aspect="square" className="h-full w-full" />
           </div>
           <div className="min-w-0 flex-1">
@@ -112,7 +112,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   // Spotlight Editorial Card (16:9 visual banner + bottom product lockup + Get CTA)
   if (variant === 'spotlight') {
     return (
-      <article className="group flex flex-col overflow-hidden rounded-3xl border border-[#E5E5E5] bg-[#FAFAFA] transition-transform duration-200 hover:-translate-y-0.5 dark:border-[#252525] dark:bg-[#121212]">
+      <article className="group flex flex-col overflow-hidden rounded-3xl bg-[#FAFAFA] transition-transform duration-200 hover:-translate-y-0.5 dark:bg-[#121212]">
         <button
           type="button"
           onClick={() => navigate(`/product/${product.id}`)}
@@ -136,7 +136,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             onClick={() => navigate(`/product/${product.id}`)}
             className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
           >
-            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#E5E5E5] dark:border-[#252525]">
+            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
               <ProductArtwork product={product} aspect="square" className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
@@ -160,7 +160,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     variant === 'book' ? 'portrait' : variant === 'game' ? 'wide' : 'landscape';
 
   return (
-    <article className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white transition-transform duration-200 hover:-translate-y-0.5 dark:border-[#252525] dark:bg-[#121212]">
+    <article className="group flex flex-col justify-between overflow-hidden rounded-2xl bg-[#FAFAFA] transition-transform duration-200 hover:-translate-y-0.5 dark:bg-[#121212]">
       <button
         type="button"
         onClick={() => navigate(`/product/${product.id}`)}

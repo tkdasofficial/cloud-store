@@ -98,12 +98,12 @@ export const AdminDashboardPage: React.FC = () => {
             type="button"
             onClick={goBack}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] dark:border-[#252525] dark:text-white"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
 
-          <div className="mt-8 rounded-3xl border border-[#E5E5E5] bg-[#FAFAFA] p-8 text-center dark:border-[#252525] dark:bg-[#121212]">
+          <div className="mt-8 rounded-3xl bg-[#FAFAFA] p-8 text-center dark:bg-[#121212]">
             <ShieldAlert className="mx-auto h-8 w-8 text-[#090909] dark:text-white" />
             <h1 className="mt-3 text-[22px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
               Administrator Access Required
@@ -126,7 +126,7 @@ export const AdminDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/')}
-                className="min-h-[44px] rounded-full border border-[#E5E5E5] px-6 py-2.5 text-xs font-semibold dark:border-[#252525]"
+                className="min-h-[44px] rounded-full bg-[#EFEFEF] px-6 py-2.5 text-xs font-semibold dark:bg-[#1F1F1F]"
               >
                 Return to Store
               </button>
@@ -304,14 +304,14 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={goBack}
               aria-label="Back"
-              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -347,7 +347,7 @@ export const AdminDashboardPage: React.FC = () => {
           ].map((m) => (
             <div
               key={m.label}
-              className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#252525] dark:bg-[#121212]"
+              className="rounded-2xl bg-[#FAFAFA] p-4 dark:bg-[#121212]"
             >
               <p className="text-[11px] text-[#888888]">{m.label}</p>
               <p className="font-mono-tabular mt-1 text-[22px] font-semibold text-[#090909] dark:text-white">
@@ -360,7 +360,7 @@ export const AdminDashboardPage: React.FC = () => {
         {/* Tabs */}
         <div
           role="tablist"
-          className="mt-6 flex gap-2 border-b border-[#E5E5E5] pb-4 dark:border-[#252525]"
+          className="mt-6 flex gap-2 pb-2"
         >
           {(
             [
@@ -388,8 +388,8 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Product Editor Drawer/Form */}
         {editingId && (
-          <section className="mt-6 rounded-3xl border border-[#090909] bg-[#FAFAFA] p-6 dark:border-white dark:bg-[#121212]">
-            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-4 dark:border-[#252525]">
+          <section className="mt-6 rounded-3xl bg-[#FAFAFA] p-6 dark:bg-[#121212]">
+            <div className="flex items-center justify-between pb-2">
               <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
                 {editingId === 'new' ? 'Create New Product' : `Edit ${form.name}`}
               </h2>
@@ -405,7 +405,7 @@ export const AdminDashboardPage: React.FC = () => {
             {formErrors.length > 0 && (
               <div
                 role="alert"
-                className="mt-4 rounded-2xl border border-[#090909] p-4 text-xs dark:border-white"
+                className="mt-4 rounded-2xl bg-[#EFEFEF] p-4 text-xs dark:bg-[#1F1F1F]"
               >
                 {formErrors.map((err) => (
                   <p key={err}>· {err}</p>
@@ -423,7 +423,7 @@ export const AdminDashboardPage: React.FC = () => {
                   type="text"
                   value={form.name ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -437,7 +437,7 @@ export const AdminDashboardPage: React.FC = () => {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, category: e.target.value as ProductCategory }))
                   }
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 >
                   <option value="apps">Apps</option>
                   <option value="games">Games</option>
@@ -455,7 +455,7 @@ export const AdminDashboardPage: React.FC = () => {
                   type="text"
                   value={form.subCategory ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, subCategory: e.target.value }))}
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -468,7 +468,7 @@ export const AdminDashboardPage: React.FC = () => {
                   type="text"
                   value={form.developerOrAuthor ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, developerOrAuthor: e.target.value }))}
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -481,7 +481,7 @@ export const AdminDashboardPage: React.FC = () => {
                   type="text"
                   value={form.version ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
-                  className="font-mono-tabular mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="font-mono-tabular mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -497,7 +497,7 @@ export const AdminDashboardPage: React.FC = () => {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, priceCents: Math.max(0, Number(e.target.value)) }))
                   }
-                  className="font-mono-tabular mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="font-mono-tabular mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -518,7 +518,7 @@ export const AdminDashboardPage: React.FC = () => {
                         .filter(Boolean),
                     }))
                   }
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -533,7 +533,7 @@ export const AdminDashboardPage: React.FC = () => {
                     value={form.fileName ?? ''}
                     onChange={(e) => setForm((f) => ({ ...f, fileName: e.target.value }))}
                     placeholder="package.zip"
-                    className="h-11 flex-1 rounded-xl border border-[#E5E5E5] bg-white px-3 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                    className="h-11 flex-1 rounded-xl bg-white px-3 text-sm focus:outline-none dark:bg-[#191919]"
                   />
                   <input
                     aria-label="Download size"
@@ -541,7 +541,7 @@ export const AdminDashboardPage: React.FC = () => {
                     value={form.downloadSize ?? ''}
                     onChange={(e) => setForm((f) => ({ ...f, downloadSize: e.target.value }))}
                     placeholder="24 MB"
-                    className="h-11 w-28 rounded-xl border border-[#E5E5E5] bg-white px-3 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                    className="h-11 w-28 rounded-xl bg-white px-3 text-sm focus:outline-none dark:bg-[#191919]"
                   />
                 </div>
               </div>
@@ -555,7 +555,7 @@ export const AdminDashboardPage: React.FC = () => {
                   type="text"
                   value={form.shortDescription ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))}
-                  className="mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-white px-3.5 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 h-11 w-full rounded-xl bg-white px-3.5 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
@@ -568,14 +568,14 @@ export const AdminDashboardPage: React.FC = () => {
                   rows={3}
                   value={form.about ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, about: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[#E5E5E5] bg-white p-3 text-sm dark:border-[#252525] dark:bg-[#191919]"
+                  className="mt-1 w-full rounded-xl bg-white p-3 text-sm focus:outline-none dark:bg-[#191919]"
                 />
               </div>
 
               {/* File uploads */}
               <div>
                 <label className="block text-xs font-semibold">Upload Artwork Image</label>
-                <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#888888] px-3.5 text-xs font-medium">
+                <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 text-xs font-medium hover:bg-[#F0F0F0] dark:bg-[#191919] dark:hover:bg-[#222222]">
                   <Upload className="h-4 w-4" />
                   <span>{form.artworkUrl ? 'Artwork Attached (Replace)' : 'Choose Image'}</span>
                   <input
@@ -589,7 +589,7 @@ export const AdminDashboardPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold">Upload Downloadable Package</label>
-                <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#888888] px-3.5 text-xs font-medium">
+                <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 text-xs font-medium hover:bg-[#F0F0F0] dark:bg-[#191919] dark:hover:bg-[#222222]">
                   <Upload className="h-4 w-4" />
                   <span>{form.fileDataUrl ? `Attached: ${form.fileName}` : 'Choose File'}</span>
                   <input
@@ -626,14 +626,14 @@ export const AdminDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => saveProductForm('draft')}
-                className="min-h-[42px] rounded-full border border-[#E5E5E5] px-5 py-2 text-xs font-semibold dark:border-[#252525]"
+                className="min-h-[42px] rounded-full bg-[#EFEFEF] px-5 py-2 text-xs font-semibold dark:bg-[#1F1F1F]"
               >
                 Save Draft
               </button>
               <button
                 type="button"
                 onClick={() => saveProductForm('review')}
-                className="min-h-[42px] rounded-full border border-[#E5E5E5] px-5 py-2 text-xs font-semibold dark:border-[#252525]"
+                className="min-h-[42px] rounded-full bg-[#EFEFEF] px-5 py-2 text-xs font-semibold dark:bg-[#1F1F1F]"
               >
                 Submit for Review
               </button>
@@ -650,7 +650,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Tab Content */}
         {tab === 'products' && (
-          <section className="mt-6 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <section className="mt-6 rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             {products.map((product) => (
               <div
                 key={product.id}
@@ -675,7 +675,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => startEdit(product)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5E5E5] px-3.5 text-xs font-semibold dark:border-[#252525]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#EFEFEF] px-3.5 text-xs font-semibold dark:bg-[#1F1F1F]"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     <span>Edit</span>
@@ -690,7 +690,7 @@ export const AdminDashboardPage: React.FC = () => {
                       setNextSize(product.downloadSize);
                       setNextFile(product.fileName);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5E5E5] px-3.5 text-xs font-semibold dark:border-[#252525]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#EFEFEF] px-3.5 text-xs font-semibold dark:bg-[#1F1F1F]"
                   >
                     <Layers className="h-3.5 w-3.5" />
                     <span>New Version</span>
@@ -709,7 +709,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handlePublishStatusQuick(product, 'unpublished')}
-                      className="min-h-[36px] rounded-full border border-[#E5E5E5] px-3.5 text-xs font-semibold dark:border-[#252525]"
+                      className="min-h-[36px] rounded-full bg-[#EFEFEF] px-3.5 text-xs font-semibold dark:bg-[#1F1F1F]"
                     >
                       Unpublish
                     </button>
@@ -732,7 +732,7 @@ export const AdminDashboardPage: React.FC = () => {
                       type="button"
                       onClick={() => setDeleteConfirmId(product.id)}
                       aria-label={`Delete ${product.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E5E5] text-[#888888] hover:text-[#090909] dark:border-[#252525] dark:hover:text-white"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EFEFEF] text-[#888888] hover:text-[#090909] dark:bg-[#1F1F1F] dark:hover:text-white"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -749,7 +749,7 @@ export const AdminDashboardPage: React.FC = () => {
               {collections.map((col) => (
                 <div
                   key={col.id}
-                  className="rounded-3xl border border-[#E5E5E5] p-5 dark:border-[#252525]"
+                  className="rounded-3xl bg-[#FAFAFA] p-5 dark:bg-[#121212]"
                 >
                   <p className="text-xs text-[#888888]">{col.subtitle}</p>
                   <h3 className="mt-1 text-[17px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
@@ -762,7 +762,7 @@ export const AdminDashboardPage: React.FC = () => {
               ))}
             </section>
 
-            <section className="rounded-3xl border border-[#E5E5E5] p-5 dark:border-[#252525]">
+            <section className="rounded-3xl bg-[#FAFAFA] p-5 dark:bg-[#121212]">
               <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-[#090909] dark:text-white">
                 Category Filter Configuration
               </h3>
@@ -773,7 +773,7 @@ export const AdminDashboardPage: React.FC = () => {
                 {(['apps', 'games', 'books', 'assets'] as const).map((cat) => (
                   <div
                     key={cat}
-                    className="rounded-2xl border border-[#E5E5E5] p-4 dark:border-[#252525]"
+                    className="rounded-2xl bg-white p-4 dark:bg-[#191919]"
                   >
                     <p className="text-[13px] font-semibold capitalize text-[#090909] dark:text-white">
                       {cat}
@@ -803,7 +803,7 @@ export const AdminDashboardPage: React.FC = () => {
                         onChange={(e) =>
                           setNewCategoryInputs((prev) => ({ ...prev, [cat]: e.target.value }))
                         }
-                        className="h-9 flex-1 rounded-full border border-[#E5E5E5] bg-white px-3 text-xs dark:border-[#252525] dark:bg-[#191919]"
+                        className="h-9 flex-1 rounded-full bg-[#F5F5F5] px-3 text-xs focus:outline-none dark:bg-[#222222]"
                       />
                       <button
                         type="submit"
@@ -820,7 +820,7 @@ export const AdminDashboardPage: React.FC = () => {
         )}
 
         {tab === 'logs' && (
-          <section className="mt-6 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <section className="mt-6 rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             {adminLogs.length === 0 ? (
               <p className="p-8 text-center text-xs text-[#888888]">
                 No administrative actions recorded in this session yet.
@@ -858,7 +858,7 @@ export const AdminDashboardPage: React.FC = () => {
                 required
                 value={nextVersion}
                 onChange={(e) => setNextVersion(e.target.value)}
-                className="font-mono-tabular mt-1 h-11 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] dark:border-[#252525] dark:bg-[#191919]"
+                className="font-mono-tabular mt-1 h-11 w-full rounded-xl bg-[#F5F5F5] px-3.5 text-[14px] focus:outline-none dark:bg-[#191919]"
               />
             </div>
             <div>
@@ -872,7 +872,7 @@ export const AdminDashboardPage: React.FC = () => {
                 value={nextNotes}
                 onChange={(e) => setNextNotes(e.target.value)}
                 placeholder="Describe changes in this release..."
-                className="mt-1 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[14px] dark:border-[#252525] dark:bg-[#191919]"
+                className="mt-1 w-full rounded-xl bg-[#F5F5F5] p-3 text-[14px] focus:outline-none dark:bg-[#191919]"
               />
             </div>
             <div className="flex gap-2">
@@ -881,21 +881,21 @@ export const AdminDashboardPage: React.FC = () => {
                 type="text"
                 value={nextSize}
                 onChange={(e) => setNextSize(e.target.value)}
-                className="h-11 w-28 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[14px] dark:border-[#252525] dark:bg-[#191919]"
+                className="h-11 w-28 rounded-xl bg-[#F5F5F5] px-3 text-[14px] focus:outline-none dark:bg-[#191919]"
               />
               <input
                 aria-label="Package filename"
                 type="text"
                 value={nextFile}
                 onChange={(e) => setNextFile(e.target.value)}
-                className="h-11 flex-1 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[14px] dark:border-[#252525] dark:bg-[#191919]"
+                className="h-11 flex-1 rounded-xl bg-[#F5F5F5] px-3 text-[14px] focus:outline-none dark:bg-[#191919]"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setVersionModalId(null)}
-                className="min-h-[40px] rounded-full border border-[#E5E5E5] px-4 text-[12px] font-medium dark:border-[#252525]"
+                className="min-h-[40px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-medium dark:bg-[#191919]"
               >
                 Cancel
               </button>

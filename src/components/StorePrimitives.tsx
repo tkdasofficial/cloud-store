@@ -27,7 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
         type="button"
         onClick={onAction}
         aria-label={actionLabel}
-        className="flex h-9 w-9 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#191919]"
+        className="flex h-9 w-9 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
       >
         <ArrowRight
           className={`h-4 w-4 transition-transform ${actionRotated ? 'rotate-90' : ''}`}
@@ -61,8 +61,8 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
     aria-label={ariaLabel ?? title}
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
   >
-    <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#E5E5E5] bg-white p-6 dark:border-[#252525] dark:bg-[#121212]">
-      <div className="flex items-start justify-between gap-4 border-b border-[#E5E5E5] pb-4 dark:border-[#252525]">
+    <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-xl dark:bg-[#121212]">
+      <div className="flex items-start justify-between gap-4 pb-2">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
             {title}
@@ -73,7 +73,7 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#1F1F1F]"
+          className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#1F1F1F] dark:text-white dark:hover:bg-[#2A2A2A]"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
@@ -104,7 +104,7 @@ export const CatalogStatePlaceholder: React.FC<CatalogStatePlaceholderProps> = (
         {[1, 2, 3].map((row) => (
           <div
             key={row}
-            className="h-[72px] animate-pulse rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#252525] dark:bg-[#141414]"
+            className="h-[72px] animate-pulse rounded-2xl bg-[#FAFAFA] dark:bg-[#141414]"
           />
         ))}
       </div>
@@ -114,7 +114,7 @@ export const CatalogStatePlaceholder: React.FC<CatalogStatePlaceholderProps> = (
   return (
     <div
       role={mode === 'error' ? 'alert' : 'status'}
-      className="mt-4 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-5 py-9 text-center dark:border-[#252525] dark:bg-[#121212]"
+      className="mt-4 rounded-2xl bg-[#FAFAFA] px-5 py-9 text-center dark:bg-[#121212]"
     >
       <p className="text-[15px] font-medium tracking-[-0.01em] text-[#090909] dark:text-white">
         {title}

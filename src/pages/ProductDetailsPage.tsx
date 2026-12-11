@@ -321,7 +321,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   return (
     <div className="min-h-screen bg-white pb-24 dark:bg-[#090909]">
       {/* Compact Sticky Top Bar with 1-tap Wishlist, Share & More */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6">
           <button
             type="button"
@@ -367,7 +367,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             {moreOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white shadow-lg dark:border-[#252525] dark:bg-[#141414]"
+                className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl bg-white shadow-lg dark:bg-[#141414]"
               >
                 <button
                   type="button"
@@ -389,7 +389,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                     setMoreOpen(false);
                     setReportOpen(true);
                   }}
-                  className="flex w-full items-center gap-2.5 border-t border-[#E5E5E5] px-4 py-3 text-left text-xs font-medium text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                  className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-xs font-medium text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
                 >
                   <Flag className="h-4 w-4" />
                   <span>Report Listing</span>
@@ -404,7 +404,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         {/* Product Header: Icon + Name + Developer */}
         <section className="flex items-center gap-4">
           <div
-            className={`shrink-0 overflow-hidden border border-[#E5E5E5] dark:border-[#252525] ${
+            className={`shrink-0 overflow-hidden ${
               product.category === 'books'
                 ? 'w-20 rounded-xl sm:w-24'
                 : 'h-20 w-20 rounded-[22px] sm:h-24 sm:w-24'
@@ -437,15 +437,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         {/* 4-Column Statistics Row: Downloads | Size | Rating | Devices */}
         <section
           aria-label="Product statistics"
-          className="mt-4 border-y border-[#E5E5E5] py-3 dark:border-[#252525]"
+          className="mt-4 rounded-2xl bg-[#FAFAFA] py-3 dark:bg-[#121212]"
         >
           <div className="grid grid-cols-4 items-center">
-            {statsItems.map((stat, idx) => (
+            {statsItems.map((stat) => (
               <div
                 key={stat.label}
-                className={`flex flex-col items-center justify-center px-1.5 sm:px-4 text-center ${
-                  idx > 0 ? 'border-l border-[#E5E5E5] dark:border-[#252525]' : ''
-                }`}
+                className="flex flex-col items-center justify-center px-1.5 text-center sm:px-4"
               >
                 <span className="font-mono-tabular max-w-full truncate text-[13px] sm:text-sm font-semibold text-[#090909] dark:text-white">
                   {stat.value}
@@ -482,7 +480,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               <button
                 type="button"
                 onClick={() => setReadingPreviewOpen(true)}
-                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E5E5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#191919]"
+                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#F5F5F5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Reading Preview</span>
@@ -493,7 +491,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             <button
               type="button"
               onClick={() => setAsset3dMode(true)}
-              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E5E5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#191919]"
+              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#F5F5F5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
             >
               <Box className="h-4 w-4" />
               <span>3D Wireframe Viewer</span>
@@ -503,7 +501,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
         {/* Screenshots */}
         {product.screenshots.length > 0 && (
-          <section className="mt-6 border-b border-[#E5E5E5] pb-6 dark:border-[#252525]">
+          <section className="mt-6 pb-6">
             <SectionHeader title="Screenshots" />
             <div className="mt-3.5 flex gap-3.5 overflow-x-auto pb-1 no-scrollbar">
               {product.screenshots.map((src, idx) => (
@@ -512,7 +510,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   type="button"
                   onClick={() => setViewerImage(src)}
                   aria-label={`Open screenshot ${idx + 1} fullscreen`}
-                  className="group relative aspect-[16/9] w-[270px] shrink-0 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#121212] sm:w-[360px] dark:border-[#252525]"
+                  className="group relative aspect-[16/9] w-[270px] shrink-0 overflow-hidden rounded-2xl bg-[#121212] sm:w-[360px]"
                 >
                   <img
                     src={src}
@@ -530,7 +528,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         )}
 
         {/* About */}
-        <section className="border-b border-[#E5E5E5] py-6 dark:border-[#252525]">
+        <section className="py-5">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
               {aboutHeading}
@@ -563,8 +561,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         </section>
 
         {/* What's New Editorial Card + Key Features */}
-        <section className="grid grid-cols-1 gap-6 border-b border-[#E5E5E5] py-6 dark:border-[#252525] md:grid-cols-2">
-          <div className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4.5 dark:border-[#252525] dark:bg-[#121212]">
+        <section className="grid grid-cols-1 gap-6 py-5 md:grid-cols-2">
+          <div className="rounded-2xl bg-[#FAFAFA] p-4.5 dark:bg-[#121212]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
                 What&apos;s New
@@ -597,7 +595,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         </section>
 
         {/* Compatibility, Permissions, Developer Info, Version History, Privacy */}
-        <section className="grid grid-cols-1 gap-6 border-b border-[#E5E5E5] py-6 dark:border-[#252525] md:grid-cols-2">
+        <section className="grid grid-cols-1 gap-6 py-5 md:grid-cols-2">
           <div className="space-y-5">
             <div>
               <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
@@ -665,7 +663,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
                 Version history
               </h2>
-              <div className="mt-2 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+              <div className="mt-2">
                 {product.versionHistory.map((ver) => (
                   <div key={ver.version} className="py-3">
                     <div className="flex items-center justify-between">
@@ -698,7 +696,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               actionLabel="Explore related releases"
               onAction={handleDeveloperClick}
             />
-            <div className="mt-3 grid grid-cols-1 gap-x-8 divide-y divide-[#E5E5E5] dark:divide-[#252525] md:grid-cols-2 md:divide-y-0">
+            <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
               {relatedProducts.map((rel) => (
                 <ProductCard key={rel.id} product={rel} variant="app-row" />
               ))}
@@ -709,7 +707,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
       {/* Sticky Bottom Download Action (appears once scrolled past main Get CTA, always shows "Get") */}
       {showStickyBar && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E5E5] bg-white/95 px-4 py-3 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pb-safe">
+        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 px-4 py-3 backdrop-blur-md dark:bg-[#090909]/95 pb-safe">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
             <div className="hidden min-w-0 sm:block">
               <p className="truncate text-[14px] font-semibold text-[#090909] dark:text-white">
@@ -755,7 +753,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               type="button"
               onClick={() => setViewerImage(null)}
               aria-label="Close fullscreen viewer"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#252525] bg-[#141414] text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white"
             >
               <X className="h-5 w-5" />
             </button>
@@ -779,7 +777,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           aria-label="3D Asset Wireframe Inspector"
           className="fixed inset-0 z-50 flex flex-col bg-[#090909] text-white"
         >
-          <div className="flex items-center justify-between border-b border-[#252525] p-4">
+          <div className="flex items-center justify-between p-4">
             <div>
               <p className="font-display text-sm font-semibold">{product.name}</p>
               <p className="font-mono-tabular text-xs text-[#888888]">
@@ -790,7 +788,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               type="button"
               onClick={() => setAsset3dMode(false)}
               aria-label="Close 3D viewer"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#252525] bg-[#141414] text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white"
             >
               <X className="h-5 w-5" />
             </button>
@@ -800,7 +798,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               ref={canvasRef}
               width={720}
               height={480}
-              className="max-h-full max-w-full cursor-grab rounded-2xl border border-[#252525]"
+              className="max-h-full max-w-full cursor-grab rounded-2xl"
             />
           </div>
         </div>
@@ -836,7 +834,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           closeLabel="Close checkout dialog"
           onClose={() => setCheckoutNoticeOpen(false)}
         >
-          <div className="rounded-2xl border border-[#E5E5E5] p-4 dark:border-[#252525]">
+          <div className="rounded-2xl bg-[#FAFAFA] p-4 dark:bg-[#191919]">
             <div className="flex items-center justify-between text-[14px]">
               <span className="font-medium text-[#090909] dark:text-white">{product.name}</span>
               <span className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
@@ -882,13 +880,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               value={reportText}
               onChange={(e) => setReportText(e.target.value)}
               placeholder="Provide details..."
-              className="w-full rounded-2xl border border-[#E5E5E5] bg-white p-3 text-[14px] text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#191919] dark:text-white dark:focus:border-white"
+              className="w-full rounded-2xl bg-[#F5F5F5] p-3 text-[14px] text-[#090909] focus:outline-none dark:bg-[#191919] dark:text-white"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReportOpen(false)}
-                className="min-h-[40px] rounded-full border border-[#E5E5E5] px-4 py-2 text-[12px] font-medium text-[#090909] dark:border-[#252525] dark:text-white"
+                className="min-h-[40px] rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] font-medium text-[#090909] dark:bg-[#191919] dark:text-white"
               >
                 Cancel
               </button>

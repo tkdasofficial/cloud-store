@@ -11,13 +11,13 @@ const SubPageShell: React.FC<{ title: string; children: React.ReactNode }> = ({
   const { goBack } = useStore();
   return (
     <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={goBack}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -37,7 +37,7 @@ export const DownloadsPage: React.FC = () => {
   return (
     <SubPageShell title="My Downloads">
       {!currentUser && (
-        <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#252525] dark:bg-[#141414] sm:flex-row sm:items-center">
+        <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAFAFA] p-4 dark:bg-[#141414] sm:flex-row sm:items-center">
           <p className="text-xs text-[#888888]">
             Showing downloads from this browser session. Sign in to sync history across sessions.
           </p>
@@ -52,7 +52,7 @@ export const DownloadsPage: React.FC = () => {
       )}
 
       {downloads.length === 0 ? (
-        <div className="rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
           <Download className="mx-auto h-7 w-7 text-[#888888]" />
           <h2 className="mt-3 font-display text-lg font-semibold text-[#090909] dark:text-white">
             No downloads yet
@@ -69,7 +69,7 @@ export const DownloadsPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
           {downloads.map((rec) => (
             <div
               key={rec.id}
@@ -111,7 +111,7 @@ export const PurchasesPage: React.FC = () => {
   return (
     <SubPageShell title="My Purchases">
       {!currentUser ? (
-        <div className="rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
           <ShoppingBag className="mx-auto h-7 w-7 text-[#888888]" />
           <h2 className="mt-3 font-display text-lg font-semibold text-[#090909] dark:text-white">
             Sign in to view purchases
@@ -128,7 +128,7 @@ export const PurchasesPage: React.FC = () => {
           </button>
         </div>
       ) : purchases.length === 0 ? (
-        <div className="rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
           <ShoppingBag className="mx-auto h-7 w-7 text-[#888888]" />
           <h2 className="mt-3 font-display text-lg font-semibold text-[#090909] dark:text-white">
             No purchases recorded
@@ -138,7 +138,7 @@ export const PurchasesPage: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
           {purchases.map((p) => (
             <div key={p.id} className="flex items-center justify-between p-5">
               <div>
@@ -168,7 +168,7 @@ export const WishlistPage: React.FC = () => {
   return (
     <SubPageShell title="Wishlist">
       {!currentUser ? (
-        <div className="rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
           <Bookmark className="mx-auto h-7 w-7 text-[#888888]" />
           <h2 className="mt-3 font-display text-lg font-semibold text-[#090909] dark:text-white">
             Sign in to sync your Wishlist
@@ -185,7 +185,7 @@ export const WishlistPage: React.FC = () => {
           </button>
         </div>
       ) : savedProducts.length === 0 ? (
-        <div className="rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
           <Bookmark className="mx-auto h-7 w-7 text-[#888888]" />
           <h2 className="mt-3 font-display text-lg font-semibold text-[#090909] dark:text-white">
             Your wishlist is empty
@@ -202,7 +202,7 @@ export const WishlistPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+        <div className="rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
           {savedProducts.map((item) => (
             <div key={item.id} className="flex items-center justify-between gap-4 p-4 sm:px-6">
               <button
@@ -210,7 +210,7 @@ export const WishlistPage: React.FC = () => {
                 onClick={() => navigate(`/product/${item.id}`)}
                 className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
               >
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#E5E5E5] dark:border-[#252525]">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl">
                   <ProductArtwork product={item} aspect="square" className="h-full w-full" />
                 </div>
                 <div className="min-w-0">
@@ -225,7 +225,7 @@ export const WishlistPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => toggleWishlist(item.id)}
-                className="min-h-[38px] rounded-full border border-[#E5E5E5] px-4 py-1.5 text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                className="min-h-[38px] rounded-full bg-[#EFEFEF] px-4 py-1.5 text-xs font-semibold text-[#090909] hover:bg-[#E5E5E5] dark:bg-[#1F1F1F] dark:text-white dark:hover:bg-[#2A2A2A]"
               >
                 Remove
               </button>

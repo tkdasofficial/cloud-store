@@ -72,7 +72,7 @@ export const GamesPage: React.FC = () => {
       ) : (
         <>
           {activeGenre === 'For You' && featuredGames.length > 0 && (
-            <section className="border-b border-[#E5E5E5] py-4 dark:border-[#252525] sm:py-5">
+            <section className="py-4 sm:py-5">
               <SectionHeader title="Spotlight" />
               <div
                 className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
@@ -89,9 +89,9 @@ export const GamesPage: React.FC = () => {
           )}
 
           {activeGenre === 'For You' && popularGames.length > 0 && (
-            <section className="border-b border-[#E5E5E5] py-4 dark:border-[#252525] sm:py-5">
+            <section className="py-4 sm:py-5">
               <SectionHeader title="Recommended" />
-              <div className="mt-2 grid grid-cols-1 gap-x-8 divide-y divide-[#E5E5E5] dark:divide-[#252525] md:grid-cols-2 md:divide-y-0">
+              <div className="mt-2 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {popularGames.map((game) => (
                   <ProductCard key={game.id} product={game} variant="app-row" />
                 ))}
@@ -110,7 +110,7 @@ export const GamesPage: React.FC = () => {
                 onAction={() => setCategoryFilter('games', 'For You')}
               />
             ) : activeGenre === 'Top Charts' ? (
-              <div className="mt-2.5 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+              <div className="mt-2.5">
                 {filteredGames.map((game, idx) => (
                   <ProductCard key={game.id} product={game} variant="ranked" rank={idx + 1} />
                 ))}

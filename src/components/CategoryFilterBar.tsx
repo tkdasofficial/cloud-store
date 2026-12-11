@@ -34,7 +34,7 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
   }, [activeFilter]);
 
   return (
-    <div className="border-b border-[#E5E5E5] pb-3 pt-1 dark:border-[#252525]">
+    <div className="pb-2 pt-1">
       <div
         role="tablist"
         aria-label={ariaLabel}
@@ -56,10 +56,10 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelect(id)}
-              className={`inline-flex h-[34px] shrink-0 items-center justify-center rounded-full border px-3 text-[13px] font-medium leading-none tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
+              className={`inline-flex h-[34px] shrink-0 items-center justify-center rounded-full px-3 text-[13px] font-medium leading-none tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
                 isSelected
-                  ? 'border-[#090909] bg-[#090909] text-white dark:border-white dark:bg-white dark:text-[#090909]'
-                  : 'border-[#E5E5E5] bg-[#F5F5F5] text-[#555555] hover:border-[#CCCCCC] hover:text-[#090909] dark:border-[#252525] dark:bg-[#161616] dark:text-[#888888] dark:hover:border-[#3A3A3A] dark:hover:text-white'
+                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                  : 'bg-[#F5F5F5] text-[#555555] hover:bg-[#EAEAEA] hover:text-[#090909] dark:bg-[#161616] dark:text-[#888888] dark:hover:bg-[#222222] dark:hover:text-white'
               }`}
             >
               {label}

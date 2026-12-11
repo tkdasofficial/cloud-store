@@ -161,16 +161,16 @@ export const SearchPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-[#090909]">
       {/* Search Header: Pill Search + Profile in default; Circle Back + Full-width Search in expanded */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-[18px] sm:px-5">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
+        <div className="mx-auto flex h-[54px] max-w-6xl items-center gap-2.5 px-[18px] sm:px-5">
           {isExpandedSearch && (
             <button
               type="button"
               onClick={exitExpandedMode}
               aria-label="Return to main search view"
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-[38px] w-[38px] min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
             >
-              <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+              <ArrowLeft className="h-[15px] w-[15px]" strokeWidth={1.75} />
             </button>
           )}
 
@@ -179,13 +179,13 @@ export const SearchPage: React.FC = () => {
               Search Cloud Store
             </label>
             <div
-              className={`flex h-11 items-center gap-2.5 rounded-full border transition-all duration-200 ${
+              className={`flex h-[38px] items-center gap-2 rounded-full transition-all duration-200 ${
                 isExpandedSearch
-                  ? 'w-full border-[#090909] bg-[#F5F5F5] px-4 dark:border-white dark:bg-[#191919]'
-                  : 'max-w-xl border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#252525] dark:bg-[#191919]'
+                  ? 'w-full bg-[#EFEFEF] px-3.5 dark:bg-[#222222]'
+                  : 'max-w-xl bg-[#F5F5F5] px-3.5 dark:bg-[#191919]'
               }`}
             >
-              <Search className="h-4 w-4 shrink-0 text-[#888888]" strokeWidth={1.75} />
+              <Search className="h-[15px] w-[15px] shrink-0 text-[#888888]" strokeWidth={1.75} />
               <input
                 ref={inputRef}
                 id="heaven-central-search"
@@ -196,7 +196,7 @@ export const SearchPage: React.FC = () => {
                 onChange={(e) => setDraftQuery(e.target.value)}
                 placeholder="Search apps, games, books & assets"
                 autoComplete="off"
-                className="w-full bg-transparent text-sm text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
+                className="w-full bg-transparent text-[13px] text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
               />
             </div>
           </form>
@@ -206,10 +206,10 @@ export const SearchPage: React.FC = () => {
               type="button"
               onClick={() => navigate('/account')}
               aria-label={currentUser ? `Account: ${currentUser.fullName}` : 'Account and Sign In'}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#E5E5E5] dark:border-[#252525] dark:bg-[#1C1C1C] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-[38px] w-[38px] min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#1C1C1C] dark:text-white dark:hover:bg-[#252525]"
             >
               {currentUser ? (
-                <span className="text-[13px] font-semibold">
+                <span className="text-[12px] font-semibold">
                   {currentUser.fullName
                     .split(' ')
                     .map((n) => n[0])
@@ -218,7 +218,7 @@ export const SearchPage: React.FC = () => {
                     .toUpperCase()}
                 </span>
               ) : (
-                <User className="h-[19px] w-[19px]" strokeWidth={1.75} />
+                <User className="h-4 w-4" strokeWidth={1.75} />
               )}
             </button>
           )}
@@ -251,7 +251,7 @@ export const SearchPage: React.FC = () => {
                           key={term}
                           type="button"
                           onClick={() => submitSearch(term)}
-                          className="min-h-[38px] rounded-full border border-[#E5E5E5] px-4 py-1.5 text-xs font-medium text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                          className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 py-1.5 text-xs font-medium text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
                         >
                           {term}
                         </button>
@@ -288,7 +288,7 @@ export const SearchPage: React.FC = () => {
                 ))}
               </div>
             ) : suggestions.length === 0 ? (
-              <div className="rounded-2xl border border-[#E5E5E5] p-10 text-center dark:border-[#252525]">
+              <div className="rounded-2xl bg-[#FAFAFA] p-10 text-center dark:bg-[#141414]">
                 <p className="font-display text-base font-semibold text-[#090909] dark:text-white">
                   No matching items for &ldquo;{draftQuery}&rdquo;
                 </p>
@@ -310,7 +310,7 @@ export const SearchPage: React.FC = () => {
                     View all results
                   </button>
                 </div>
-                <div className="divide-y divide-[#E5E5E5] rounded-2xl border border-[#E5E5E5] px-4 dark:divide-[#252525] dark:border-[#252525]">
+                <div className="rounded-2xl bg-[#FAFAFA] px-4 dark:bg-[#141414]">
                   {suggestions.map((item) => (
                     <button
                       key={item.id}
@@ -323,7 +323,7 @@ export const SearchPage: React.FC = () => {
                       className="flex w-full items-center justify-between gap-3 py-3 text-left transition-opacity hover:opacity-80"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#E5E5E5] dark:border-[#252525]">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
                           <ProductArtwork product={item} aspect="square" className="h-full w-full" />
                         </div>
                         <div className="min-w-0">
@@ -357,7 +357,7 @@ export const SearchPage: React.FC = () => {
                     key={topic.label}
                     type="button"
                     onClick={() => submitSearch(topic.query)}
-                    className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-full border border-[#E5E5E5] bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:border-[#252525] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
+                    className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-full bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
                   >
                     <span className="truncate text-[13px] font-medium text-[#090909] dark:text-white">
                       {topic.label}
@@ -378,7 +378,7 @@ export const SearchPage: React.FC = () => {
                   Trending searches
                 </h2>
               </div>
-              <div className="mt-3 divide-y divide-[#E5E5E5] overflow-hidden rounded-3xl border border-[#E5E5E5] bg-[#FAFAFA] dark:divide-[#252525] dark:border-[#252525] dark:bg-[#141414]">
+              <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#141414]">
                 {trendingItems.map((trend) => (
                   <button
                     key={trend.term}
@@ -392,11 +392,11 @@ export const SearchPage: React.FC = () => {
                       </p>
                       <p className="mt-0.5 truncate text-[12px] text-[#888888]">{trend.subtitle}</p>
                     </div>
-                    <div className="flex shrink-0 -space-x-2">
+                    <div className="flex shrink-0 gap-1.5">
                       {trend.products.map((prod) => (
                         <div
                           key={prod.id}
-                          className="h-10 w-10 overflow-hidden rounded-xl border border-white bg-[#141414] dark:border-[#090909]"
+                          className="h-10 w-10 overflow-hidden rounded-xl bg-[#141414]"
                         >
                           <ProductArtwork
                             product={prod}
@@ -475,7 +475,7 @@ export const SearchPage: React.FC = () => {
                       key={cat.label}
                       type="button"
                       onClick={cat.onClick}
-                      className="flex min-h-[54px] items-center justify-between gap-2 rounded-full border border-[#E5E5E5] bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:border-[#252525] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
+                      className="flex min-h-[54px] items-center justify-between gap-2 rounded-full bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
                     >
                       <div className="min-w-0">
                         <span className="block truncate text-[14px] font-medium text-[#090909] dark:text-white">
@@ -518,7 +518,7 @@ export const SearchPage: React.FC = () => {
                       key={term}
                       type="button"
                       onClick={() => submitSearch(term)}
-                      className="min-h-[38px] rounded-full border border-[#E5E5E5] px-4 py-1.5 text-xs font-medium text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                      className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 py-1.5 text-xs font-medium text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
                     >
                       {term}
                     </button>

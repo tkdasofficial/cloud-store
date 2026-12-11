@@ -25,13 +25,13 @@ export const AccountPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={goBack}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -43,7 +43,7 @@ export const AccountPage: React.FC = () => {
 
       <main className="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
         {/* Profile Card */}
-        <section className="rounded-3xl border border-[#E5E5E5] bg-[#FAFAFA] p-6 dark:border-[#252525] dark:bg-[#121212]">
+        <section className="rounded-3xl bg-[#FAFAFA] p-6 dark:bg-[#121212]">
           {currentUser ? (
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
@@ -68,7 +68,7 @@ export const AccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={signOut}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border border-[#E5E5E5] px-4 py-2 text-[12px] font-medium text-[#090909] hover:bg-[#E5E5E5]/60 dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-[#EFEFEF] px-4 py-2 text-[12px] font-medium text-[#090909] hover:bg-[#E5E5E5] dark:bg-[#1F1F1F] dark:text-white dark:hover:bg-[#2A2A2A]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Sign Out</span>
@@ -77,7 +77,7 @@ export const AccountPage: React.FC = () => {
           ) : (
             <div>
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E5E5E5] bg-white dark:border-[#252525] dark:bg-[#191919]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-[#191919]">
                   <User className="h-5 w-5 text-[#090909] dark:text-white" strokeWidth={1.75} />
                 </div>
                 <div>
@@ -100,7 +100,7 @@ export const AccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/auth/signup')}
-                  className="min-h-[44px] rounded-full border border-[#E5E5E5] px-6 py-2.5 text-[12px] font-medium text-[#090909] hover:bg-[#E5E5E5]/60 dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+                  className="min-h-[44px] rounded-full bg-[#EFEFEF] px-6 py-2.5 text-[12px] font-medium text-[#090909] hover:bg-[#E5E5E5] dark:bg-[#1F1F1F] dark:text-white dark:hover:bg-[#2A2A2A]"
                 >
                   Create Account
                 </button>
@@ -110,7 +110,7 @@ export const AccountPage: React.FC = () => {
         </section>
 
         {/* Navigation Links */}
-        <section className="mt-6 divide-y divide-[#E5E5E5] overflow-hidden rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+        <section className="mt-6 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
           {(
             [
               {

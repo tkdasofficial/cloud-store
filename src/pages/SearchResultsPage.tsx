@@ -46,30 +46,30 @@ export const SearchResultsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-[#090909]">
       {/* Sticky Secondary Header (Bottom Nav is hidden on Search Results) */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-[18px] sm:px-5">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
+        <div className="mx-auto flex h-[54px] max-w-6xl items-center gap-2.5 px-[18px] sm:px-5">
           <button
             type="button"
             onClick={() => navigate('/search')}
             aria-label="Back to Search"
-            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-[38px] w-[38px] min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-[15px] w-[15px]" />
           </button>
 
           <form onSubmit={handleSearchSubmit} className="flex-1" role="search">
             <label htmlFor="search-results-input" className="sr-only">
               Refine search query
             </label>
-            <div className="flex h-11 items-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#252525] dark:bg-[#191919]">
-              <Search className="h-4 w-4 shrink-0 text-[#888888]" />
+            <div className="flex h-[38px] items-center gap-2 rounded-full bg-[#F5F5F5] px-3.5 dark:bg-[#191919]">
+              <Search className="h-[15px] w-[15px] shrink-0 text-[#888888]" />
               <input
                 id="search-results-input"
                 type="search"
                 value={localInput}
                 onChange={(e) => setLocalInput(e.target.value)}
                 placeholder="Search across all categories..."
-                className="w-full bg-transparent text-sm text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
+                className="w-full bg-transparent text-[13px] text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
               />
             </div>
           </form>
@@ -77,7 +77,7 @@ export const SearchResultsPage: React.FC = () => {
       </header>
 
       <main className="mx-auto max-w-6xl px-[18px] pb-16 pt-4 sm:px-5">
-        <div className="flex flex-col gap-3 border-b border-[#E5E5E5] pb-4 dark:border-[#252525]">
+        <div className="flex flex-col gap-3 pb-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white sm:text-[22px]">
               {searchState.query ? `Results for "${searchState.query}"` : 'All Results'}
@@ -127,7 +127,7 @@ export const SearchResultsPage: React.FC = () => {
                     },
                   }))
                 }
-                className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:text-white"
+                className="min-h-[38px] rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium text-[#090909] dark:bg-[#161616] dark:text-white"
               >
                 <option value="relevance">Relevance</option>
                 <option value="newest">Newest</option>
@@ -151,7 +151,7 @@ export const SearchResultsPage: React.FC = () => {
                     },
                   }))
                 }
-                className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:text-white"
+                className="min-h-[38px] rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium text-[#090909] dark:bg-[#161616] dark:text-white"
               >
                 <option value="all">All Prices</option>
                 <option value="free">Free</option>
@@ -175,7 +175,7 @@ export const SearchResultsPage: React.FC = () => {
                     },
                   }))
                 }
-                className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:text-white"
+                className="min-h-[38px] rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium text-[#090909] dark:bg-[#161616] dark:text-white"
               >
                 {availableFormats.map((fmt) => (
                   <option key={fmt} value={fmt}>
@@ -189,7 +189,7 @@ export const SearchResultsPage: React.FC = () => {
 
         {/* Results */}
         {results.length === 0 ? (
-          <div className="mt-10 rounded-3xl border border-[#E5E5E5] p-12 text-center dark:border-[#252525]">
+          <div className="mt-10 rounded-3xl bg-[#FAFAFA] p-12 text-center dark:bg-[#121212]">
             <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
               No results found
             </h2>

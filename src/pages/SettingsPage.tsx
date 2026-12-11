@@ -39,13 +39,13 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#252525] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
           <button
             type="button"
             onClick={goBack}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -75,10 +75,10 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTheme(opt.id)}
-                  className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     active
-                      ? 'border-[#090909] bg-[#090909] text-white dark:border-white dark:bg-white dark:text-[#090909]'
-                      : 'border-[#E5E5E5] bg-[#FAFAFA] text-[#090909] hover:bg-[#F0F0F0] dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]'
+                      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                      : 'bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -92,7 +92,7 @@ export const SettingsPage: React.FC = () => {
         {/* Account */}
         <section>
           <h2 className="text-[13px] font-medium text-[#888888]">Account</h2>
-          <div className="mt-3 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             {currentUser ? (
               <>
                 <div className="flex items-center justify-between px-5 py-4">
@@ -124,7 +124,7 @@ export const SettingsPage: React.FC = () => {
                         value={curPwd}
                         onChange={(e) => setCurPwd(e.target.value)}
                         placeholder="Current password"
-                        className="h-11 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-sm text-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:text-white"
+                        className="h-11 w-full rounded-xl bg-white px-3.5 text-sm text-[#090909] focus:outline-none dark:bg-[#191919] dark:text-white"
                       />
                       <label htmlFor="nxt-pwd" className="sr-only">
                         New Password
@@ -136,7 +136,7 @@ export const SettingsPage: React.FC = () => {
                         value={newPwd}
                         onChange={(e) => setNewPwd(e.target.value)}
                         placeholder="New password (8+ chars, letter + number)"
-                        className="h-11 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-sm text-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:text-white"
+                        className="h-11 w-full rounded-xl bg-white px-3.5 text-sm text-[#090909] focus:outline-none dark:bg-[#191919] dark:text-white"
                       />
                       {pwdErr && <p className="text-xs text-[#090909] dark:text-white">{pwdErr}</p>}
                       <button
@@ -176,7 +176,7 @@ export const SettingsPage: React.FC = () => {
         {/* Downloads */}
         <section>
           <h2 className="text-[13px] font-medium text-[#888888]">Downloads</h2>
-          <div className="mt-3 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             <label className="flex cursor-pointer items-center justify-between px-5 py-4">
               <div>
                 <p className="text-sm font-semibold text-[#090909] dark:text-white">
@@ -212,10 +212,10 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/downloads')}
-              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-sm font-semibold text-[#090909] hover:bg-[#FAFAFA] dark:text-white dark:hover:bg-[#141414]"
+              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-sm font-semibold text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>View Download History</span>
-              <span className="rounded-full border border-[#E5E5E5] px-3 py-1 text-xs font-medium text-[#888888] dark:border-[#252525]">
+              <span className="rounded-full bg-[#EFEFEF] px-3 py-1 text-xs font-medium text-[#666666] dark:bg-[#1F1F1F] dark:text-[#AAAAAA]">
                 Open
               </span>
             </button>
@@ -227,14 +227,14 @@ export const SettingsPage: React.FC = () => {
           <h2 className="text-[13px] font-medium text-[#888888]">
             Privacy and Security
           </h2>
-          <div className="mt-2.5 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <div className="mt-2.5 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             <button
               type="button"
               onClick={() => setLegalDoc('privacy')}
-              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-sm font-semibold text-[#090909] hover:bg-[#FAFAFA] dark:text-white dark:hover:bg-[#141414]"
+              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-sm font-semibold text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Privacy Policy</span>
-              <span className="rounded-full border border-[#E5E5E5] px-3 py-1 text-xs font-medium text-[#888888] dark:border-[#252525]">
+              <span className="rounded-full bg-[#EFEFEF] px-3 py-1 text-xs font-medium text-[#666666] dark:bg-[#1F1F1F] dark:text-[#AAAAAA]">
                 Read
               </span>
             </button>
@@ -264,7 +264,7 @@ export const SettingsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(false)}
-                        className="min-h-[38px] rounded-full border border-[#E5E5E5] px-4 py-1.5 text-xs font-semibold dark:border-[#252525]"
+                        className="min-h-[38px] rounded-full bg-[#EFEFEF] px-4 py-1.5 text-xs font-semibold dark:bg-[#1F1F1F]"
                       >
                         Cancel
                       </button>
@@ -279,7 +279,7 @@ export const SettingsPage: React.FC = () => {
         {/* About */}
         <section>
           <h2 className="text-[13px] font-medium text-[#888888]">About</h2>
-          <div className="mt-3 divide-y divide-[#E5E5E5] rounded-3xl border border-[#E5E5E5] dark:divide-[#252525] dark:border-[#252525]">
+          <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
             <div className="flex items-center justify-between px-5 py-4">
               <span className="text-[14px] font-medium text-[#090909] dark:text-white">
                 Cloud Store
@@ -289,20 +289,20 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setLegalDoc('terms')}
-              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#FAFAFA] dark:text-white dark:hover:bg-[#141414]"
+              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Terms of Service</span>
-              <span className="rounded-full border border-[#E5E5E5] px-3 py-1 text-[12px] font-medium text-[#888888] dark:border-[#252525]">
+              <span className="rounded-full bg-[#EFEFEF] px-3 py-1 text-[12px] font-medium text-[#666666] dark:bg-[#1F1F1F] dark:text-[#AAAAAA]">
                 Read
               </span>
             </button>
             <button
               type="button"
               onClick={() => setLegalDoc('support')}
-              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#FAFAFA] dark:text-white dark:hover:bg-[#141414]"
+              className="flex min-h-[52px] w-full items-center justify-between px-5 py-3 text-left text-[14px] font-medium text-[#090909] hover:bg-[#F0F0F0] dark:text-white dark:hover:bg-[#191919]"
             >
               <span>Contact &amp; Support</span>
-              <span className="rounded-full border border-[#E5E5E5] px-3 py-1 text-[12px] font-medium text-[#888888] dark:border-[#252525]">
+              <span className="rounded-full bg-[#EFEFEF] px-3 py-1 text-[12px] font-medium text-[#666666] dark:bg-[#1F1F1F] dark:text-[#AAAAAA]">
                 View
               </span>
             </button>

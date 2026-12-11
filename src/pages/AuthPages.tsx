@@ -25,7 +25,7 @@ const AuthShell: React.FC<AuthHeaderProps & { children: React.ReactNode }> = ({
             type="button"
             onClick={() => (backTo ? navigate(backTo) : goBack())}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E5E5E5] text-[#090909] hover:bg-[#F5F5F5] dark:border-[#252525] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -79,7 +79,7 @@ export const AuthEntryPage: React.FC = () => {
           >
             Email Address
           </label>
-          <div className="mt-1.5 flex h-12 items-center gap-2.5 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 focus-within:border-[#090909] dark:border-[#252525] dark:bg-[#141414] dark:focus-within:border-white">
+          <div className="mt-1.5 flex h-12 items-center gap-2.5 rounded-2xl bg-[#F5F5F5] px-4 dark:bg-[#141414]">
             <Mail className="h-4 w-4 text-[#888888]" />
             <input
               id="auth-entry-email"
@@ -107,7 +107,7 @@ export const AuthEntryPage: React.FC = () => {
           Continue
         </button>
 
-        <div className="border-t border-[#E5E5E5] pt-5 dark:border-[#252525]">
+        <div className="pt-3">
           <p className="text-xs leading-relaxed text-[#888888]">
             Cloud Store uses email-only authentication. No third-party social trackers.
           </p>
@@ -159,7 +159,7 @@ export const LoginPage: React.FC = () => {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
@@ -186,12 +186,12 @@ export const LoginPage: React.FC = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter password"
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-[#252525] px-3 py-2 text-xs font-medium text-[#090909] dark:text-white">
+          <p role="alert" className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-xs font-medium text-[#090909] dark:bg-[#191919] dark:text-white">
             {error}
           </p>
         )}
@@ -259,7 +259,7 @@ export const SignupPage: React.FC = () => {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Alex Mercer"
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
@@ -277,7 +277,7 @@ export const SignupPage: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@domain.com"
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
@@ -295,12 +295,12 @@ export const SignupPage: React.FC = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters with letters & numbers"
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-[#252525] px-3 py-2 text-xs font-medium text-[#090909] dark:text-white">
+          <p role="alert" className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-xs font-medium text-[#090909] dark:bg-[#191919] dark:text-white">
             {error}
           </p>
         )}
@@ -366,7 +366,7 @@ export const ForgotPasswordPage: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@domain.com"
-            className="mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-sm text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
@@ -465,7 +465,7 @@ export const VerifyOtpPage: React.FC = () => {
     >
       {/* Frontend-only simulated email delivery preview so user can test real OTP flow */}
       {simulatedInboxOtp && (
-        <div className="mb-5 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-4 dark:border-[#252525] dark:bg-[#141414]">
+        <div className="mb-5 rounded-2xl bg-[#F5F5F5] p-4 dark:bg-[#141414]">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#090909] dark:text-white">
             <ShieldCheck className="h-4 w-4" />
             <span>Frontend Preview Inbox</span>
@@ -504,7 +504,7 @@ export const VerifyOtpPage: React.FC = () => {
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
             placeholder="00000000"
-            className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-center text-lg font-semibold tracking-[0.24em] text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#252525] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-semibold tracking-[0.24em] text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
 
@@ -516,7 +516,7 @@ export const VerifyOtpPage: React.FC = () => {
             >
               New Password
             </label>
-            <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 dark:border-[#252525] dark:bg-[#141414]">
+            <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl bg-[#F5F5F5] px-4 dark:bg-[#141414]">
               <KeyRound className="h-4 w-4 text-[#888888]" />
               <input
                 id="otp-new-password"
@@ -532,7 +532,7 @@ export const VerifyOtpPage: React.FC = () => {
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl border border-[#252525] px-3 py-2 text-xs font-medium text-[#090909] dark:text-white">
+          <p role="alert" className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-xs font-medium text-[#090909] dark:bg-[#191919] dark:text-white">
             {error}
           </p>
         )}

@@ -112,7 +112,7 @@ const RouterView: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#252525] bg-[#090909] px-5 py-2.5 text-xs font-medium text-white shadow-lg dark:border-[#E5E5E5] dark:bg-white dark:text-[#090909]"
+          className="fixed bottom-[70px] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#090909] px-5 py-2.5 text-xs font-medium text-white shadow-lg dark:bg-white dark:text-[#090909]"
         >
           {toastMessage}
         </div>

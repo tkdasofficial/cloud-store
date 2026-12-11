@@ -67,8 +67,8 @@ export const AssetsPage: React.FC = () => {
       ) : (
         <>
           {activeType === 'For You' && assetCollection && (
-            <section className="border-b border-[#E5E5E5] py-4 dark:border-[#252525] sm:py-5">
-              <div className="overflow-hidden rounded-3xl border border-[#E5E5E5] bg-[#111111] text-white dark:border-[#252525] md:grid md:grid-cols-12">
+            <section className="py-4 sm:py-5">
+              <div className="overflow-hidden rounded-3xl bg-[#111111] text-white md:grid md:grid-cols-12">
                 <div className="aspect-[16/9] md:col-span-6 md:aspect-auto md:min-h-[228px]">
                   <img
                     src={assetCollection.heroImageUrl}
