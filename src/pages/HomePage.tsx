@@ -177,12 +177,19 @@ export const HomePage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={heroDownloading}
+                      disabled={
+                        heroDownloading ||
+                        (heroSpotlightProduct.priceCents <= 0 &&
+                          heroSpotlightProduct.downloadAvailable === false)
+                      }
                       onClick={handleHeroGet}
                       aria-label={`Get ${heroSpotlightProduct.name}`}
-                      className="min-h-[36px] min-w-[66px] shrink-0 rounded-full bg-[#090909] px-4 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                      className="min-h-[36px] min-w-[66px] shrink-0 rounded-full bg-[#090909] px-4 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                     >
-                      Get
+                      {heroSpotlightProduct.priceCents <= 0 &&
+                      heroSpotlightProduct.downloadAvailable === false
+                        ? 'Unavailable'
+                        : 'Get'}
                     </button>
                   </div>
                 )}

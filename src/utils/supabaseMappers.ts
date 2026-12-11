@@ -3,12 +3,14 @@ import type {
   DownloadRecord,
   Product,
   ProductCategory,
+  ProductMediaItem,
   ProductVersion,
   PublishStatus,
   PurchaseRecord,
   StoreCollection,
   StoreSettings,
   ThemePreference,
+  UploadSyncStatus,
   UserAccount,
   UserRole,
 } from '../types/store';
@@ -18,6 +20,7 @@ export interface ProductRow {
   slug: string;
   name: string;
   category: ProductCategory;
+  category_id?: string | null;
   sub_category: string;
   developer_or_author: string;
   publisher_info: string;
@@ -29,16 +32,26 @@ export interface ProductRow {
   permissions: string[] | null;
   privacy_policy_summary: string | null;
   license_info: string | null;
+  license_type?: string | null;
   polygon_count: string | null;
   page_count: number | null;
   reading_preview: string[] | null;
   formats: string[];
   platforms: string[];
+  languages?: string[] | null;
+  tags?: string[] | null;
   version: string;
   version_history: ProductVersion[];
   download_size: string;
   file_name: string;
-  file_data_url: string | null;
+  download_available?: boolean;
+  upload_status?: UploadSyncStatus;
+  upload_error?: string | null;
+  drive_folder_id?: string | null;
+  drive_versions_folder_id?: string | null;
+  drive_public_folder_id?: string | null;
+  drive_json_file_id?: string | null;
+  last_synced_at?: string | null;
   price_cents: number;
   artwork_url: string;
   artwork_variant: Product['artworkVariant'];
@@ -50,6 +63,20 @@ export interface ProductRow {
   status: PublishStatus;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProductMediaRow {
+  id: string;
+  product_id: string | null;
+  collection_id: string | null;
+  media_type: ProductMediaItem['mediaType'];
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  drive_folder_id: string | null;
+  drive_file_id: string;
+  sort_order: number;
+  created_at: string;
 }
 
 export interface CollectionRow {
@@ -119,6 +146,7 @@ export function mapRowToProduct(row: ProductRow): Product {
     slug: row.slug,
     name: row.name,
     category: row.category,
+    categoryId: row.category_id ?? undefined,
     subCategory: row.sub_category,
     developerOrAuthor: row.developer_or_author,
     publisherInfo: row.publisher_info,
@@ -130,16 +158,26 @@ export function mapRowToProduct(row: ProductRow): Product {
     permissions: Array.isArray(row.permissions) ? row.permissions : undefined,
     privacyPolicySummary: row.privacy_policy_summary ?? undefined,
     licenseInfo: row.license_info ?? undefined,
+    licenseType: row.license_type ?? undefined,
     polygonCount: row.polygon_count ?? undefined,
     pageCount: row.page_count ?? undefined,
     readingPreview: Array.isArray(row.reading_preview) ? row.reading_preview : undefined,
     formats: Array.isArray(row.formats) ? row.formats : [],
     platforms: Array.isArray(row.platforms) ? row.platforms : [],
+    languages: Array.isArray(row.languages) ? row.languages : ['English'],
+    tags: Array.isArray(row.tags) ? row.tags : [],
     version: row.version,
     versionHistory: Array.isArray(row.version_history) ? row.version_history : [],
     downloadSize: row.download_size,
     fileName: row.file_name,
-    fileDataUrl: row.file_data_url ?? undefined,
+    downloadAvailable: Boolean(row.download_available),
+    uploadStatus: row.upload_status ?? (row.download_available ? 'ready' : 'missing_binary'),
+    uploadError: row.upload_error ?? undefined,
+    driveFolderId: row.drive_folder_id ?? undefined,
+    driveVersionsFolderId: row.drive_versions_folder_id ?? undefined,
+    drivePublicFolderId: row.drive_public_folder_id ?? undefined,
+    driveJsonFileId: row.drive_json_file_id ?? undefined,
+    lastSyncedAt: row.last_synced_at ?? undefined,
     priceCents: row.price_cents ?? 0,
     artworkUrl: row.artwork_url ?? '',
     artworkVariant: row.artwork_variant ?? 'image',
@@ -154,44 +192,20 @@ export function mapRowToProduct(row: ProductRow): Product {
   };
 }
 
-export function mapProductToRow(product: Product): ProductRow {
+export function mapRowToProductMedia(row: ProductMediaRow, supabaseUrl: string): ProductMediaItem {
   return {
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    category: product.category,
-    sub_category: product.subCategory,
-    developer_or_author: product.developerOrAuthor,
-    publisher_info: product.publisherInfo,
-    short_description: product.shortDescription,
-    about: product.about,
-    whats_new: product.whatsNew,
-    features: product.features,
-    requirements: product.requirements,
-    permissions: product.permissions ?? null,
-    privacy_policy_summary: product.privacyPolicySummary ?? null,
-    license_info: product.licenseInfo ?? null,
-    polygon_count: product.polygonCount ?? null,
-    page_count: product.pageCount ?? null,
-    reading_preview: product.readingPreview ?? null,
-    formats: product.formats,
-    platforms: product.platforms,
-    version: product.version,
-    version_history: product.versionHistory,
-    download_size: product.downloadSize,
-    file_name: product.fileName,
-    file_data_url: product.fileDataUrl ?? null,
-    price_cents: product.priceCents,
-    artwork_url: product.artworkUrl,
-    artwork_variant: product.artworkVariant,
-    screenshots: product.screenshots,
-    keywords: product.keywords,
-    featured: product.featured,
-    popular: product.popular,
-    collection_ids: product.collectionIds,
-    status: product.status,
-    created_at: product.createdAt,
-    updated_at: product.updatedAt,
+    id: row.id,
+    productId: row.product_id,
+    collectionId: row.collection_id,
+    mediaType: row.media_type,
+    fileName: row.file_name,
+    mimeType: row.mime_type,
+    fileSizeBytes: Number(row.file_size_bytes ?? 0),
+    driveFolderId: row.drive_folder_id ?? undefined,
+    driveFileId: row.drive_file_id,
+    sortOrder: Number(row.sort_order ?? 0),
+    url: `${supabaseUrl}/functions/v1/drive-media?id=${row.id}`,
+    createdAt: row.created_at,
   };
 }
 

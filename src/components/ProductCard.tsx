@@ -27,6 +27,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   );
   const isDownloading = actionState === 'DOWNLOADING';
   const isPaidLocked = actionState === 'PURCHASE';
+  const isUnavailable = actionState === 'UNAVAILABLE';
 
   const handleAction = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -38,22 +39,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       navigate(`/product/${product.id}`);
       return;
     }
+    if (isUnavailable) {
+      navigate(`/product/${product.id}`);
+      return;
+    }
     triggerDownload(product);
   };
 
   const renderGetButton = (size: 'compact' | 'normal' = 'normal') => (
     <button
       type="button"
-      disabled={isDownloading}
+      disabled={isDownloading || isUnavailable}
       onClick={handleAction}
-      aria-label={`Get ${product.name}`}
-      className={`relative overflow-hidden shrink-0 rounded-full bg-[#090909] font-medium tracking-[-0.01em] text-white transition-all duration-150 hover:bg-[#252525] active:scale-[0.97] disabled:opacity-80 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] whitespace-nowrap ${
+      aria-label={isUnavailable ? `${product.name} unavailable` : `Get ${product.name}`}
+      className={`relative overflow-hidden shrink-0 rounded-full bg-[#090909] font-medium tracking-[-0.01em] text-white transition-all duration-150 hover:bg-[#252525] active:scale-[0.97] disabled:opacity-55 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] whitespace-nowrap ${
         size === 'compact'
           ? 'min-h-[36px] min-w-[66px] px-4 py-1.5 text-[12px]'
           : 'min-h-[38px] min-w-[72px] px-4 py-1.5 text-[12px]'
       }`}
     >
-      <span className="relative z-10">Get</span>
+      <span className="relative z-10">{isUnavailable ? 'Unavailable' : 'Get'}</span>
       {isDownloading && (
         <span
           aria-hidden="true"

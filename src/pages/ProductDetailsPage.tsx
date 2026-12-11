@@ -220,6 +220,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     progress !== undefined
   );
   const isDownloading = actionState === 'DOWNLOADING';
+  const isUnavailable = actionState === 'UNAVAILABLE';
   const inWishlist = wishlistIds.includes(product.id);
 
   const handleShare = async () => {
@@ -460,11 +461,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         <section ref={primaryCtaRef} className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <button
             type="button"
-            disabled={isDownloading}
+            disabled={isDownloading || isUnavailable}
             onClick={handlePrimaryAction}
-            className="relative flex min-h-[46px] w-full items-center justify-center overflow-hidden rounded-full bg-[#090909] px-8 py-2.5 text-sm font-semibold tracking-wide text-white transition-all hover:bg-[#252525] active:scale-[0.99] disabled:opacity-80 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:flex-1"
+            className="relative flex min-h-[46px] w-full items-center justify-center overflow-hidden rounded-full bg-[#090909] px-8 py-2.5 text-sm font-semibold tracking-wide text-white transition-all hover:bg-[#252525] active:scale-[0.99] disabled:opacity-55 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:flex-1"
           >
-            <span className="relative z-10">Get</span>
+            <span className="relative z-10">{isUnavailable ? 'Unavailable' : 'Get'}</span>
             {isDownloading && (
               <span
                 aria-hidden="true"
@@ -721,12 +722,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
             <button
               type="button"
-              disabled={isDownloading}
+              disabled={isDownloading || isUnavailable}
               onClick={handlePrimaryAction}
-              className="relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[#090909] px-8 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-80 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:w-auto sm:min-w-[180px]"
+              className="relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[#090909] px-8 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-55 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:w-auto sm:min-w-[180px]"
             >
               <Download className="relative z-10 h-4 w-4" />
-              <span className="relative z-10">Get</span>
+              <span className="relative z-10">{isUnavailable ? 'Unavailable' : 'Get'}</span>
               {isDownloading && (
                 <span
                   aria-hidden="true"
@@ -846,8 +847,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </p>
           </div>
           <p className="mt-4 text-[13px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
-            Paid product access requires server-side payment verification. Payment provider
-            credentials are not configured in this frontend-only build.
+            Paid product access requires server-verified purchase completion before the Google Drive
+            package download unlocks for your account.
           </p>
           <div className="mt-5 flex justify-end">
             <button

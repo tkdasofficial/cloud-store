@@ -19,23 +19,6 @@ import { getLiveSuggestions } from '../utils/search';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { formatPrice } from '../utils/catalog';
 
-const POPULAR_SEARCHES = [
-  'Monolith',
-  'GLB',
-  'Void Horizon',
-  'EPUB',
-  'UI Kits',
-  'Racing',
-  'PDF',
-];
-
-const QUICK_TOPICS = [
-  { label: 'Productivity apps', query: 'Productivity' },
-  { label: 'Racing & strategy', query: 'Racing' },
-  { label: '3D & GLB meshes', query: 'GLB' },
-  { label: 'Architecture monographs', query: 'EPUB' },
-];
-
 export const SearchPage: React.FC = () => {
   const {
     navigate,
@@ -113,27 +96,82 @@ export const SearchPage: React.FC = () => {
     [publishedProducts, draftQuery]
   );
 
-  const trendingItems = useMemo(
-    () =>
-      [
-        {
-          term: 'Monolith',
-          subtitle: 'Productivity & offline knowledge vaults',
-          products: publishedProducts.filter((p) => p.category === 'apps').slice(0, 2),
-        },
-        {
-          term: 'Void Horizon',
-          subtitle: 'Action, racing & monochrome worlds',
-          products: publishedProducts.filter((p) => p.category === 'games').slice(0, 2),
-        },
-        {
-          term: 'GLB',
-          subtitle: 'Spatial 3D models & design systems',
-          products: publishedProducts.filter((p) => p.category === 'assets').slice(0, 2),
-        },
-      ],
-    [publishedProducts]
-  );
+  const popularSearches = useMemo(() => {
+    const terms: string[] = [];
+    const seen = new Set<string>();
+    const add = (val: string) => {
+      const clean = val.trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      terms.push(clean);
+    };
+
+    for (const p of publishedProducts) {
+      if (p.featured || p.popular) add(p.name);
+      if (terms.length >= 3) break;
+    }
+    for (const p of publishedProducts) {
+      add(p.subCategory);
+      if (terms.length >= 6) break;
+    }
+    for (const p of publishedProducts) {
+      for (const fmt of p.formats) {
+        add(fmt);
+        if (terms.length >= 8) break;
+      }
+      if (terms.length >= 8) break;
+    }
+    return terms.slice(0, 8);
+  }, [publishedProducts]);
+
+  const quickTopics = useMemo(() => {
+    const seen = new Set<string>();
+    const topics: Array<{ label: string; query: string }> = [];
+    for (const p of publishedProducts) {
+      const sub = p.subCategory.trim();
+      if (!sub || seen.has(sub.toLowerCase())) continue;
+      seen.add(sub.toLowerCase());
+      topics.push({
+        label: sub,
+        query: sub,
+      });
+      if (topics.length >= 4) break;
+    }
+    return topics;
+  }, [publishedProducts]);
+
+  const trendingItems = useMemo(() => {
+    const groups: Array<{
+      term: string;
+      subtitle: string;
+      products: typeof publishedProducts;
+    }> = [];
+
+    const categoryMeta: Array<{
+      category: 'apps' | 'games' | 'assets' | 'books';
+      subtitle: string;
+    }> = [
+      { category: 'apps', subtitle: 'Featured & popular software releases' },
+      { category: 'games', subtitle: 'Interactive worlds & releases' },
+      { category: 'assets', subtitle: '3D meshes, textures & UI systems' },
+      { category: 'books', subtitle: 'Monographs, guides & manuals' },
+    ];
+
+    for (const meta of categoryMeta) {
+      const matches = publishedProducts
+        .filter((p) => p.category === meta.category)
+        .sort((a, b) => Number(b.popular) - Number(a.popular) || Number(b.featured) - Number(a.featured));
+      if (matches.length === 0) continue;
+      const lead = matches[0];
+      groups.push({
+        term: lead.subCategory || lead.name,
+        subtitle: meta.subtitle,
+        products: matches.slice(0, 2),
+      });
+      if (groups.length >= 3) break;
+    }
+    return groups;
+  }, [publishedProducts]);
 
   const submitSearch = (queryToSubmit: string) => {
     const clean = queryToSubmit.trim();
@@ -260,23 +298,25 @@ export const SearchPage: React.FC = () => {
                   </div>
                 )}
 
-                <div>
-                  <h2 className="font-display text-sm font-semibold text-[#090909] dark:text-white">
-                    Popular Searches
-                  </h2>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {POPULAR_SEARCHES.map((term) => (
-                      <button
-                        key={term}
-                        type="button"
-                        onClick={() => submitSearch(term)}
-                        className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 py-1.5 text-xs font-medium text-[#252525] hover:bg-[#E5E5E5] dark:bg-[#191919] dark:text-[#E5E5E5] dark:hover:bg-[#252525]"
-                      >
-                        {term}
-                      </button>
-                    ))}
+                {popularSearches.length > 0 && (
+                  <div>
+                    <h2 className="font-display text-sm font-semibold text-[#090909] dark:text-white">
+                      Popular Searches
+                    </h2>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {popularSearches.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => submitSearch(term)}
+                          className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 py-1.5 text-xs font-medium text-[#252525] hover:bg-[#E5E5E5] dark:bg-[#191919] dark:text-[#E5E5E5] dark:hover:bg-[#252525]"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             ) : isSuggesting ? (
               <div className="space-y-3" aria-busy="true">
@@ -347,69 +387,73 @@ export const SearchPage: React.FC = () => {
         ) : (
           <div className="space-y-6">
             {/* What are you looking for? — Capsule quick-topic actions */}
-            <section>
-              <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[20px]">
-                What are you looking for?
-              </h1>
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                {QUICK_TOPICS.map((topic) => (
-                  <button
-                    key={topic.label}
-                    type="button"
-                    onClick={() => submitSearch(topic.query)}
-                    className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-full bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
-                  >
-                    <span className="truncate text-[13px] font-medium text-[#090909] dark:text-white">
-                      {topic.label}
-                    </span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] text-[#090909] dark:bg-[#222222] dark:text-white">
-                      <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            {quickTopics.length > 0 && (
+              <section>
+                <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[20px]">
+                  What are you looking for?
+                </h1>
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {quickTopics.map((topic) => (
+                    <button
+                      key={topic.label}
+                      type="button"
+                      onClick={() => submitSearch(topic.query)}
+                      className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-full bg-[#FAFAFA] pl-4 pr-2.5 py-2 text-left transition-colors hover:bg-[#F0F0F0] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
+                    >
+                      <span className="truncate text-[13px] font-medium text-[#090909] dark:text-white">
+                        {topic.label}
+                      </span>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] text-[#090909] dark:bg-[#222222] dark:text-white">
+                        <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Trending Searches (with miniature artwork stack on right) */}
-            <section>
-              <div className="flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-[#888888]" strokeWidth={1.75} />
-                <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[20px]">
-                  Trending searches
-                </h2>
-              </div>
-              <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#141414]">
-                {trendingItems.map((trend) => (
-                  <button
-                    key={trend.term}
-                    type="button"
-                    onClick={() => submitSearch(trend.term)}
-                    className="flex min-h-[60px] w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[#F0F0F0] dark:hover:bg-[#1D1D1D]"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-semibold tracking-[-0.01em] text-[#090909] dark:text-white">
-                        {trend.term}
-                      </p>
-                      <p className="mt-0.5 truncate text-[12px] text-[#888888]">{trend.subtitle}</p>
-                    </div>
-                    <div className="flex shrink-0 gap-1.5">
-                      {trend.products.map((prod) => (
-                        <div
-                          key={prod.id}
-                          className="h-10 w-10 overflow-hidden rounded-xl bg-[#141414]"
-                        >
-                          <ProductArtwork
-                            product={prod}
-                            aspect="square"
-                            className="h-full w-full"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
+            {trendingItems.length > 0 && (
+              <section>
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-[#888888]" strokeWidth={1.75} />
+                  <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[20px]">
+                    Trending searches
+                  </h2>
+                </div>
+                <div className="mt-3 overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#141414]">
+                  {trendingItems.map((trend) => (
+                    <button
+                      key={trend.term}
+                      type="button"
+                      onClick={() => submitSearch(trend.term)}
+                      className="flex min-h-[60px] w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[#F0F0F0] dark:hover:bg-[#1D1D1D]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold tracking-[-0.01em] text-[#090909] dark:text-white">
+                          {trend.term}
+                        </p>
+                        <p className="mt-0.5 truncate text-[12px] text-[#888888]">{trend.subtitle}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        {trend.products.map((prod) => (
+                          <div
+                            key={prod.id}
+                            className="h-10 w-10 overflow-hidden rounded-xl bg-[#141414]"
+                          >
+                            <ProductArtwork
+                              product={prod}
+                              aspect="square"
+                              className="h-full w-full"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Explore Categories Grid — Capsule actions with circular icon badges */}
             <section>
@@ -417,58 +461,40 @@ export const SearchPage: React.FC = () => {
                 Explore categories
               </h2>
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {(
-                  [
-                    {
-                      label: 'Apps',
-                      count: publishedProducts.filter((p) => p.category === 'apps').length,
-                      icon: LayoutGrid,
-                      onClick: () => navigate('/apps'),
-                    },
-                    {
-                      label: 'Games',
-                      count: publishedProducts.filter((p) => p.category === 'games').length,
-                      icon: Gamepad2,
-                      onClick: () => navigate('/games'),
-                    },
-                    {
-                      label: 'Books',
-                      count: publishedProducts.filter((p) => p.category === 'books').length,
-                      icon: BookOpen,
-                      onClick: () => navigate('/books'),
-                    },
-                    {
-                      label: 'Assets',
-                      count: publishedProducts.filter((p) => p.category === 'assets').length,
-                      icon: Box,
-                      onClick: () => navigate('/assets'),
-                    },
-                    {
-                      label: 'Productivity',
-                      count: null,
-                      icon: Cpu,
-                      onClick: () => submitSearch('Productivity'),
-                    },
-                    {
-                      label: 'Adventure',
-                      count: null,
-                      icon: Compass,
-                      onClick: () => submitSearch('Adventure'),
-                    },
-                    {
-                      label: 'UI Kits',
-                      count: null,
-                      icon: Layers,
-                      onClick: () => submitSearch('UI Kits'),
-                    },
-                    {
-                      label: '3D Models',
-                      count: null,
-                      icon: Sparkles,
-                      onClick: () => submitSearch('3D Models'),
-                    },
-                  ] as const
-                ).map((cat) => {
+                {[
+                  {
+                    label: 'Apps',
+                    count: publishedProducts.filter((p) => p.category === 'apps').length,
+                    icon: LayoutGrid,
+                    onClick: () => navigate('/apps'),
+                  },
+                  {
+                    label: 'Games',
+                    count: publishedProducts.filter((p) => p.category === 'games').length,
+                    icon: Gamepad2,
+                    onClick: () => navigate('/games'),
+                  },
+                  {
+                    label: 'Books',
+                    count: publishedProducts.filter((p) => p.category === 'books').length,
+                    icon: BookOpen,
+                    onClick: () => navigate('/books'),
+                  },
+                  {
+                    label: 'Assets',
+                    count: publishedProducts.filter((p) => p.category === 'assets').length,
+                    icon: Box,
+                    onClick: () => navigate('/assets'),
+                  },
+                  ...quickTopics.map((topic, idx) => ({
+                    label: topic.label,
+                    count: publishedProducts.filter(
+                      (p) => p.subCategory.toLowerCase() === topic.label.toLowerCase()
+                    ).length,
+                    icon: [Cpu, Compass, Layers, Sparkles][idx % 4],
+                    onClick: () => submitSearch(topic.query),
+                  })),
+                ].map((cat) => {
                   const Icon = cat.icon;
                   return (
                     <button

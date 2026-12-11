@@ -5,9 +5,11 @@ import type {
   AdminActivityLog,
   AdminSecurityChallenge,
   DownloadRecord,
+  DriveReconcileReport,
   OtpRecord,
   Product,
   ProductCategory,
+  ProductMediaItem,
   PublishStatus,
   PurchaseRecord,
   SearchFilters,
@@ -16,24 +18,25 @@ import type {
   ThemePreference,
   UserAccount,
 } from '../types/store';
-import { SEED_COLLECTIONS, SEED_PRODUCTS } from '../data/seedCatalog';
 import { validateEmailFormat, validatePasswordStrength } from '../utils/auth';
 import { normalizeSearchHistory } from '../utils/search';
 import { normalizePathname } from '../utils/navigation';
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
+import { validateClientMediaFile, validateClientPackageFile } from '../utils/productFormats';
 import {
   mapCollectionToRow,
-  mapProductToRow,
   mapRowToAdminLog,
   mapRowToCollection,
   mapRowToDownload,
   mapRowToProduct,
+  mapRowToProductMedia,
   mapRowToPurchase,
   mapRowToSettings,
   mapRowToUser,
   type AdminLogRow,
   type CollectionRow,
   type DownloadRow,
+  type ProductMediaRow,
   type ProductRow,
   type ProfileRow,
   type PurchaseRow,
@@ -56,6 +59,17 @@ interface PendingSignupPayload {
   fullName: string;
   email: string;
   password: string;
+}
+
+export interface DriveActionResult {
+  ok: boolean;
+  error?: string;
+  product?: Product;
+  mediaUrl?: string;
+  mediaId?: string;
+  report?: DriveReconcileReport;
+  accountEmail?: string | null;
+  roots?: DriveReconcileReport['roots'];
 }
 
 interface StoreContextValue {
@@ -98,7 +112,7 @@ interface StoreContextValue {
   // Downloads, Purchases, Wishlist
   downloads: DownloadRecord[];
   activeDownloads: Record<string, number>;
-  triggerDownload: (product: Product) => void;
+  triggerDownload: (product: Product, versionOverride?: string) => void;
   retryDownload: (record: DownloadRecord) => void;
   purchases: PurchaseRecord[];
   wishlistIds: string[];
@@ -149,18 +163,32 @@ interface StoreContextValue {
   changePassword: (currentPwd: string, nextPwd: string) => Promise<{ ok: boolean; error?: string }>;
   deleteCurrentAccount: () => void;
 
-  // Admin
+  // Admin + Google Drive Backend Controls
   adminLogs: AdminActivityLog[];
-  upsertProduct: (product: Product) => void;
-  deleteProduct: (id: string) => void;
-  setProductStatus: (id: string, status: PublishStatus) => void;
-  bumpProductVersion: (
-    id: string,
+  verifyDriveConnection: () => Promise<DriveActionResult>;
+  createCategoryWithDrive: (
+    productType: ProductCategory,
+    name: string
+  ) => Promise<DriveActionResult>;
+  upsertProduct: (product: Partial<Product>) => Promise<DriveActionResult>;
+  deleteProduct: (id: string) => Promise<DriveActionResult>;
+  setProductStatus: (id: string, status: PublishStatus) => Promise<DriveActionResult>;
+  uploadProductMedia: (
+    productId: string,
+    mediaType: 'icon' | 'screenshot' | 'preview' | 'promotional',
+    file: File
+  ) => Promise<DriveActionResult>;
+  deleteProductMedia: (mediaId: string, productId: string) => Promise<DriveActionResult>;
+  fetchProductMedia: (productId: string) => Promise<ProductMediaItem[]>;
+  uploadProductPackage: (
+    productId: string,
     version: string,
     releaseNotes: string,
-    fileSize: string,
-    fileName: string
-  ) => void;
+    file: File,
+    onProgress?: (pct: number) => void
+  ) => Promise<DriveActionResult>;
+  syncProductJson: (productId: string) => Promise<DriveActionResult>;
+  reconcileDrive: () => Promise<DriveActionResult>;
   upsertCollection: (collection: StoreCollection) => void;
 }
 
@@ -246,6 +274,100 @@ async function callAdminOtpEndpoint(
   }
 }
 
+async function callDriveAdminJson<T extends Record<string, unknown>>(
+  accessToken: string,
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+  try {
+    const res = await fetch(`${SUPABASE_LINK_CONFIG.url}/functions/v1/drive-admin`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_LINK_CONFIG.anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const parsed = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
+    return {
+      ok: Boolean(res.ok && parsed.ok !== false),
+      status: res.status,
+      data: parsed,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: { error: 'Unable to reach Google Drive backend service.' } as T & { error?: string },
+    };
+  }
+}
+
+async function callDriveAdminMultipart<T extends Record<string, unknown>>(
+  accessToken: string,
+  formData: FormData
+): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+  try {
+    const res = await fetch(`${SUPABASE_LINK_CONFIG.url}/functions/v1/drive-admin`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_LINK_CONFIG.anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: formData,
+    });
+    const parsed = (await res.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
+    return {
+      ok: Boolean(res.ok && parsed.ok !== false),
+      status: res.status,
+      data: parsed,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: { error: 'Network interruption while uploading to backend storage.' } as T & {
+        error?: string;
+      },
+    };
+  }
+}
+
+async function computeFileSha256(file: File): Promise<string | undefined> {
+  try {
+    if (file.size > 120 * 1024 * 1024 || !crypto?.subtle) return undefined;
+    const buf = await file.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return undefined;
+  }
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function parseFilenameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const utf8Match = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const simpleMatch = header.match(/filename="?([^"]+)"?/i);
+  return simpleMatch?.[1]?.trim() || null;
+}
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [pathname, setPathname] = useState<string>(() =>
     normalizePathname(window.location.pathname || '/')
@@ -293,9 +415,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     writeJson(LOCAL_STORAGE_KEYS.settings, settings);
   }, [settings]);
 
-  // Catalog & Collections (hydrated from Supabase)
-  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [collections, setCollections] = useState<StoreCollection[]>(SEED_COLLECTIONS);
+  // Real Supabase-backed Catalog & Collections (zero hardcoded mock items)
+  const [products, setProducts] = useState<Product[]>([]);
+  const [collections, setCollections] = useState<StoreCollection[]>([]);
   const [categoryConfig, setCategoryConfig] =
     useState<CategoryFilterConfigMap>(DEFAULT_CATEGORY_FILTERS);
   const [categoryFilters, setCategoryFilters] = useState<Record<ProductCategory, string>>({
@@ -307,7 +429,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
-  // User & Auth state (Supabase Auth + public.profiles + Admin 2FA)
+  // User & Auth state
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [adminSessionVerified, setAdminSessionVerified] = useState(false);
@@ -319,7 +441,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [adminLogs, setAdminLogs] = useState<AdminActivityLog[]>([]);
 
-  // User library state
+  // User library state (no hardcoded fake search terms)
   const [guestDownloads, setGuestDownloads] = useState<DownloadRecord[]>(() =>
     readJson<DownloadRecord[]>(LOCAL_STORAGE_KEYS.guestDownloads, [])
   );
@@ -327,12 +449,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>(() =>
-    readJson<string[]>(LOCAL_STORAGE_KEYS.recentSearches, [
-      'Monolith',
-      'GLB',
-      'Void Horizon',
-      'EPUB',
-    ])
+    readJson<string[]>(LOCAL_STORAGE_KEYS.recentSearches, [])
   );
   const [activeDownloads, setActiveDownloads] = useState<Record<string, number>>({});
 
@@ -349,7 +466,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [currentUser, userDownloads, guestDownloads]
   );
 
-  // Search preserved state
   const [searchState, setSearchState] = useState<SavedSearchState>({
     query: '',
     filters: {
@@ -361,7 +477,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     scrollY: 0,
   });
 
-  // Auth workflow transient state
   const [pendingAuthEmail, setPendingAuthEmail] = useState('');
   const [pendingSignup, setPendingSignup] = useState<PendingSignupPayload | null>(null);
   const [otpPurpose, setOtpPurpose] = useState<'signup' | 'reset'>('signup');
@@ -374,7 +489,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = window.setTimeout(() => setToastMessage(null), 3200);
+    const t = window.setTimeout(() => setToastMessage(null), 3600);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
 
@@ -382,27 +497,59 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const [prodRes, colRes, cfgRes] = await Promise.all([
+      const [prodRes, colRes, cfgRes, catRes] = await Promise.all([
         supabase.from('products').select('*').order('updated_at', { ascending: false }),
         supabase.from('collections').select('*'),
         supabase.from('store_config').select('value').eq('key', 'category_filters').maybeSingle(),
+        supabase
+          .from('product_categories')
+          .select('product_type, name')
+          .order('display_order', { ascending: true }),
       ]);
 
       if (prodRes.error) {
         setCatalogError(prodRes.error.message);
-      } else if (Array.isArray(prodRes.data) && prodRes.data.length > 0) {
-        setProducts((prodRes.data as ProductRow[]).map(mapRowToProduct));
+        setProducts([]);
+      } else {
+        setProducts(((prodRes.data ?? []) as ProductRow[]).map(mapRowToProduct));
       }
 
-      if (!colRes.error && Array.isArray(colRes.data) && colRes.data.length > 0) {
+      if (!colRes.error && Array.isArray(colRes.data)) {
         setCollections((colRes.data as CollectionRow[]).map(mapRowToCollection));
+      } else if (colRes.error) {
+        setCollections([]);
       }
+
+      const mergedFilters: CategoryFilterConfigMap = {
+        apps: [...DEFAULT_CATEGORY_FILTERS.apps],
+        games: [...DEFAULT_CATEGORY_FILTERS.games],
+        books: [...DEFAULT_CATEGORY_FILTERS.books],
+        assets: [...DEFAULT_CATEGORY_FILTERS.assets],
+      };
 
       if (!cfgRes.error && cfgRes.data?.value) {
-        setCategoryConfig(cfgRes.data.value as CategoryFilterConfigMap);
+        const stored = cfgRes.data.value as Partial<CategoryFilterConfigMap>;
+        (['apps', 'games', 'books', 'assets'] as const).forEach((type) => {
+          if (Array.isArray(stored[type]) && stored[type]!.length > 0) {
+            mergedFilters[type] = [...stored[type]!];
+          }
+        });
       }
+
+      if (!catRes.error && Array.isArray(catRes.data)) {
+        for (const row of catRes.data as Array<{ product_type: ProductCategory; name: string }>) {
+          const list = mergedFilters[row.product_type];
+          if (list && !list.some((item) => item.toLowerCase() === row.name.toLowerCase())) {
+            list.push(row.name);
+          }
+        }
+      }
+
+      setCategoryConfig(mergedFilters);
     } catch {
-      setCatalogError('Unable to reach backend catalog.');
+      setCatalogError('Unable to reach Cloud Store catalog.');
+      setProducts([]);
+      setCollections([]);
     } finally {
       setCatalogLoading(false);
     }
@@ -452,7 +599,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : { ok: false, status: 401, isAdmin: false, verified: false };
 
           if (!statusRes.ok || !statusRes.isAdmin || !statusRes.verified) {
-            // Password-only session: withhold Admin privileges until 8-digit 2FA OTP succeeds
             setCurrentUser(null);
             setAdminSessionVerified(false);
             setUsers([]);
@@ -554,7 +700,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [loadCatalogFromSupabase]
   );
 
-  // Initial Supabase load & auth subscription
   useEffect(() => {
     let active = true;
     loadCatalogFromSupabase();
@@ -599,7 +744,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [loadCatalogFromSupabase, syncUserSessionData]);
 
-  // History navigation
   useEffect(() => {
     const onPopState = () => {
       const next = normalizePathname(window.location.pathname || '/');
@@ -750,117 +894,172 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     persistUserSettings(settings, []);
   }, [persistUserSettings, settings]);
 
-  // Real client-side file download generation
-  const performClientFileDownload = useCallback((product: Product) => {
-    if (product.fileDataUrl) {
-      const a = document.createElement('a');
-      a.href = product.fileDataUrl;
-      a.download = product.fileName || `${product.slug}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      return;
-    }
-    const manifestContent = [
-      `CLOUD STORE — DIGITAL DISTRIBUTION MANIFEST`,
-      `===========================================`,
-      `Product: ${product.name}`,
-      `Category: ${product.category.toUpperCase()} (${product.subCategory})`,
-      `Publisher: ${product.developerOrAuthor}`,
-      `Version: ${product.version}`,
-      `Package File: ${product.fileName}`,
-      `Declared Size: ${product.downloadSize}`,
-      `Formats: ${product.formats.join(', ')}`,
-      `License: ${product.licenseInfo ?? 'HEAVEN Standard End-User License'}`,
-      `Generated At: ${new Date().toISOString()}`,
-      ``,
-      `Description:`,
-      product.about,
-    ].join('\n');
-
-    const blob = new Blob([manifestContent], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${product.slug}-v${product.version}-manifest.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, []);
-
+  // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive
   const triggerDownload = useCallback(
-    (product: Product) => {
+    async (product: Product, versionOverride?: string) => {
       if (product.priceCents > 0) {
         const owned = purchases.some((p) => p.productId === product.id);
-        if (!owned) {
+        if (!owned && !adminSessionVerified) {
           showToast('Purchase verification required before downloading paid products.');
           return;
         }
       }
 
+      if (!product.downloadAvailable) {
+        showToast('Download package has not been uploaded yet for this product.');
+        return;
+      }
+
       if (activeDownloads[product.id] !== undefined) return;
       const uid = currentUser?.id ?? 'guest';
 
-      setActiveDownloads((prev) => ({ ...prev, [product.id]: 15 }));
-      let step = 15;
-      const timer = window.setInterval(() => {
-        step += 28;
-        if (step >= 100) {
-          window.clearInterval(timer);
-          setActiveDownloads((prev) => {
-            const copy = { ...prev };
-            delete copy[product.id];
-            return copy;
-          });
-          performClientFileDownload(product);
-          const record: DownloadRecord = {
-            id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            productId: product.id,
-            productName: product.name,
-            category: product.category,
-            version: product.version,
-            fileSize: product.downloadSize,
-            fileName: product.fileName,
-            userId: uid,
-            status: 'ready',
-            downloadedAt: new Date().toISOString(),
-          };
+      setActiveDownloads((prev) => ({ ...prev, [product.id]: 5 }));
 
-          if (currentUser) {
-            setUserDownloads((prev) => [record, ...prev]);
-            supabase
-              .from('downloads')
-              .insert({
-                id: record.id,
-                user_id: currentUser.id,
-                product_id: record.productId,
-                product_name: record.productName,
-                category: record.category,
-                version: record.version,
-                file_size: record.fileSize,
-                file_name: record.fileName,
-                status: record.status,
-                downloaded_at: record.downloadedAt,
-              })
-              .then(() => {});
-          } else {
-            setGuestDownloads((prev) => [record, ...prev]);
-          }
-          showToast(`${product.name} package download ready.`);
-        } else {
-          setActiveDownloads((prev) => ({ ...prev, [product.id]: step }));
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        const headers: Record<string, string> = {
+          apikey: SUPABASE_LINK_CONFIG.anonKey,
+        };
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
         }
-      }, 180);
+
+        const qs = new URLSearchParams({ productId: product.id });
+        if (versionOverride) qs.set('version', versionOverride);
+
+        const res = await fetch(`${SUPABASE_LINK_CONFIG.url}/functions/v1/drive-download?${qs.toString()}`, {
+          method: 'GET',
+          headers,
+        });
+
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errData.error || `Download unavailable (HTTP ${res.status}).`);
+        }
+
+        const totalBytes = Number(res.headers.get('content-length') || '0');
+        const resolvedFileName =
+          res.headers.get('x-heaven-filename') ||
+          parseFilenameFromDisposition(res.headers.get('content-disposition')) ||
+          product.fileName ||
+          `${product.slug}-${product.version}`;
+        const resolvedVersion = res.headers.get('x-heaven-version') || versionOverride || product.version;
+        const mimeType = res.headers.get('content-type') || 'application/octet-stream';
+
+        let blob: Blob;
+        if (res.body) {
+          const reader = res.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let received = 0;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              chunks.push(value);
+              received += value.length;
+              const pct =
+                totalBytes > 0
+                  ? Math.min(99, Math.max(8, Math.round((received / totalBytes) * 100)))
+                  : Math.min(95, 15 + Math.round(chunks.length * 8));
+              setActiveDownloads((prev) => ({ ...prev, [product.id]: pct }));
+            }
+          }
+          blob = new Blob(chunks as BlobPart[], { type: mimeType });
+        } else {
+          blob = await res.blob();
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = resolvedFileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+
+        const record: DownloadRecord = {
+          id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          productId: product.id,
+          productName: product.name,
+          category: product.category,
+          version: resolvedVersion,
+          fileSize: product.downloadSize,
+          fileName: resolvedFileName,
+          userId: uid,
+          status: 'ready',
+          downloadedAt: new Date().toISOString(),
+        };
+
+        if (currentUser) {
+          setUserDownloads((prev) => [record, ...prev]);
+          await supabase.from('downloads').insert({
+            id: record.id,
+            user_id: currentUser.id,
+            product_id: record.productId,
+            product_name: record.productName,
+            category: record.category,
+            version: record.version,
+            file_size: record.fileSize,
+            file_name: record.fileName,
+            status: record.status,
+            downloaded_at: record.downloadedAt,
+          });
+        } else {
+          setGuestDownloads((prev) => [record, ...prev]);
+        }
+
+        showToast(`${product.name} downloaded.`);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Download failed.';
+        const failedRecord: DownloadRecord = {
+          id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          productId: product.id,
+          productName: product.name,
+          category: product.category,
+          version: versionOverride || product.version,
+          fileSize: product.downloadSize,
+          fileName: product.fileName,
+          userId: uid,
+          status: 'failed',
+          downloadedAt: new Date().toISOString(),
+        };
+        if (currentUser) {
+          setUserDownloads((prev) => [failedRecord, ...prev]);
+          await supabase.from('downloads').insert({
+            id: failedRecord.id,
+            user_id: currentUser.id,
+            product_id: failedRecord.productId,
+            product_name: failedRecord.productName,
+            category: failedRecord.category,
+            version: failedRecord.version,
+            file_size: failedRecord.fileSize,
+            file_name: failedRecord.fileName,
+            status: 'failed',
+            downloaded_at: failedRecord.downloadedAt,
+          });
+        } else {
+          setGuestDownloads((prev) => [failedRecord, ...prev]);
+        }
+        showToast(message);
+      } finally {
+        setActiveDownloads((prev) => {
+          const copy = { ...prev };
+          delete copy[product.id];
+          return copy;
+        });
+      }
     },
-    [activeDownloads, currentUser, performClientFileDownload, purchases, showToast]
+    [activeDownloads, adminSessionVerified, currentUser, purchases, showToast]
   );
 
   const retryDownload = useCallback(
     (record: DownloadRecord) => {
       const product = products.find((p) => p.id === record.productId);
       if (product) {
-        triggerDownload(product);
+        triggerDownload(product, record.version);
       }
     },
     [products, triggerDownload]
@@ -901,12 +1100,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [currentUser, showToast, wishlistIds]
   );
 
-  // Supabase Auth flows
+  // Supabase Auth flows (preserved intact)
   const startEmailAuth = useCallback(
     (email: string): { nextRoute: '/auth/login' | '/auth/signup' } => {
       const clean = email.trim().toLowerCase();
       setPendingAuthEmail(clean);
-      // Avoid account enumeration against backend; login screen provides direct signup link
       return { nextRoute: '/auth/login' };
     },
     []
@@ -1309,149 +1507,329 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   }, [currentUser, navigate, showToast, syncUserSessionData]);
 
-  // Admin operations (protected by role + verified 2FA + Supabase RLS)
-  const recordAdminLog = useCallback(
-    (action: string, targetName: string) => {
-      if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) return;
-      const entry: AdminActivityLog = {
-        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        actorEmail: currentUser.email,
-        action,
-        targetName,
-        timestamp: new Date().toISOString(),
-      };
-      setAdminLogs((prev) => [entry, ...prev].slice(0, 50));
-      supabase
-        .from('admin_logs')
-        .insert({
-          id: entry.id,
-          actor_email: entry.actorEmail,
-          action: entry.action,
-          target_name: entry.targetName,
-          timestamp: entry.timestamp,
-        })
-        .then(() => {});
+  const getVerifiedAdminAccessToken = useCallback(async (): Promise<string | null> => {
+    if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) {
+      return null;
+    }
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  }, [adminSessionVerified, currentUser]);
+
+  const refreshAdminLogs = useCallback(async () => {
+    const { data } = await supabase
+      .from('admin_logs')
+      .select('*')
+      .order('timestamp', { ascending: false })
+      .limit(50);
+    if (Array.isArray(data)) {
+      setAdminLogs((data as AdminLogRow[]).map(mapRowToAdminLog));
+    }
+  }, []);
+
+  const verifyDriveConnection = useCallback(async (): Promise<DriveActionResult> => {
+    const token = await getVerifiedAdminAccessToken();
+    if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+    const res = await callDriveAdminJson<{
+      accountEmail?: string | null;
+      roots?: DriveReconcileReport['roots'];
+    }>(token, { action: 'verify_connection' });
+    if (!res.ok) {
+      return { ok: false, error: res.data.error || 'Failed to verify Drive connection.' };
+    }
+    return {
+      ok: true,
+      accountEmail: res.data.accountEmail ?? null,
+      roots: res.data.roots,
+    };
+  }, [getVerifiedAdminAccessToken]);
+
+  const createCategoryWithDrive = useCallback(
+    async (productType: ProductCategory, name: string): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+      const res = await callDriveAdminJson<{ normalizedName?: string }>(token, {
+        action: 'ensure_category',
+        productType,
+        name,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Failed to create category folder.' };
+      }
+      await Promise.all([loadCatalogFromSupabase(), refreshAdminLogs()]);
+      return { ok: true };
     },
-    [adminSessionVerified, currentUser]
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase, refreshAdminLogs]
   );
 
   const upsertProduct = useCallback(
-    (product: Product) => {
-      if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) return;
-      setProducts((prev) => {
-        const exists = prev.some((p) => p.id === product.id);
-        return exists
-          ? prev.map((p) => (p.id === product.id ? product : p))
-          : [product, ...prev];
+    async (productPayload: Partial<Product>): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+
+      const res = await callDriveAdminJson<{ product?: ProductRow }>(token, {
+        action: 'save_product',
+        product: productPayload,
       });
-      supabase
-        .from('products')
-        .upsert(mapProductToRow(product), { onConflict: 'id' })
-        .then(({ error }) => {
-          if (error) showToast(error.message);
-        });
-      recordAdminLog('Saved product', product.name);
+      if (!res.ok || !res.data.product) {
+        return { ok: false, error: res.data.error || 'Failed to save product to Drive backend.' };
+      }
+
+      const mapped = mapRowToProduct(res.data.product);
+      setProducts((prev) => {
+        const exists = prev.some((p) => p.id === mapped.id);
+        return exists ? prev.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...prev];
+      });
+      await refreshAdminLogs();
+      return { ok: true, product: mapped };
     },
-    [adminSessionVerified, currentUser, recordAdminLog, showToast]
+    [getVerifiedAdminAccessToken, refreshAdminLogs]
   );
 
   const deleteProduct = useCallback(
-    (id: string) => {
-      if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) return;
-      const target = products.find((p) => p.id === id);
+    async (id: string): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+
+      const res = await callDriveAdminJson(token, {
+        action: 'delete_product',
+        productId: id,
+        deleteDriveFolder: true,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Failed to delete product.' };
+      }
       setProducts((prev) => prev.filter((p) => p.id !== id));
-      supabase
-        .from('products')
-        .delete()
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) showToast(error.message);
-        });
-      if (target) recordAdminLog('Deleted product', target.name);
+      await refreshAdminLogs();
+      return { ok: true };
     },
-    [adminSessionVerified, currentUser, products, recordAdminLog, showToast]
+    [getVerifiedAdminAccessToken, refreshAdminLogs]
   );
 
   const setProductStatus = useCallback(
-    (id: string, status: PublishStatus) => {
-      if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) return;
-      const target = products.find((p) => p.id === id);
+    async (id: string, status: PublishStatus): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+
+      const res = await callDriveAdminJson(token, {
+        action: 'set_status',
+        productId: id,
+        status,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Failed to update product status.' };
+      }
       const updatedAt = new Date().toISOString();
-      setProducts((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status, updatedAt } : p))
-      );
-      supabase
-        .from('products')
-        .update({ status, updated_at: updatedAt })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) showToast(error.message);
-        });
-      if (target) recordAdminLog(`Changed status to ${status}`, target.name);
+      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, status, updatedAt } : p)));
+      await refreshAdminLogs();
+      return { ok: true };
     },
-    [adminSessionVerified, currentUser, products, recordAdminLog, showToast]
+    [getVerifiedAdminAccessToken, refreshAdminLogs]
   );
 
-  const bumpProductVersion = useCallback(
-    (
-      id: string,
+  const uploadProductMedia = useCallback(
+    async (
+      productId: string,
+      mediaType: 'icon' | 'screenshot' | 'preview' | 'promotional',
+      file: File
+    ): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+
+      const check = await validateClientMediaFile(mediaType, file);
+      if (!check.valid) {
+        return { ok: false, error: check.error || 'Invalid artwork format.' };
+      }
+
+      const fd = new FormData();
+      fd.append('action', 'upload_media');
+      fd.append('productId', productId);
+      fd.append('mediaType', mediaType);
+      fd.append('file', file);
+
+      const res = await callDriveAdminMultipart<{ mediaUrl?: string; mediaId?: string }>(token, fd);
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Media upload failed.' };
+      }
+      await loadCatalogFromSupabase();
+      return {
+        ok: true,
+        mediaUrl: res.data.mediaUrl,
+        mediaId: res.data.mediaId,
+      };
+    },
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase]
+  );
+
+  const deleteProductMedia = useCallback(
+    async (mediaId: string): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+
+      const res = await callDriveAdminJson(token, {
+        action: 'delete_media',
+        mediaId,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Failed to remove media.' };
+      }
+      await loadCatalogFromSupabase();
+      return { ok: true };
+    },
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase]
+  );
+
+  const fetchProductMedia = useCallback(async (productId: string): Promise<ProductMediaItem[]> => {
+    const { data, error } = await supabase
+      .from('product_media')
+      .select('*')
+      .eq('product_id', productId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    return (data as ProductMediaRow[]).map((row) =>
+      mapRowToProductMedia(row, SUPABASE_LINK_CONFIG.url)
+    );
+  }, []);
+
+  const uploadProductPackage = useCallback(
+    async (
+      productId: string,
       version: string,
       releaseNotes: string,
-      fileSize: string,
-      fileName: string
-    ) => {
-      if (!currentUser || currentUser.role !== 'admin' || !adminSessionVerified) return;
-      const today = new Date().toISOString().slice(0, 10);
-      const updatedAt = new Date().toISOString();
-      const target = products.find((p) => p.id === id);
-      if (!target) return;
+      file: File,
+      onProgress?: (pct: number) => void
+    ): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
 
-      const nextHistory = [
-        {
-          version,
-          releaseDate: today,
-          releaseNotes,
-          fileSize,
-          fileName,
-        },
-        ...target.versionHistory,
-      ];
+      const targetProduct = products.find((p) => p.id === productId);
+      if (!targetProduct) {
+        return { ok: false, error: 'Save the product draft first before uploading its package.' };
+      }
 
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === id
-            ? {
-                ...p,
-                version,
-                whatsNew: releaseNotes,
-                downloadSize: fileSize,
-                fileName,
-                updatedAt,
-                versionHistory: nextHistory,
-              }
-            : p
-        )
+      const validation = await validateClientPackageFile(targetProduct.category, file);
+      if (!validation.valid) {
+        return { ok: false, error: validation.error || 'Invalid package file.' };
+      }
+
+      onProgress?.(2);
+      const headerSlice = new Uint8Array(
+        await file.slice(0, Math.min(file.size, 64 * 1024)).arrayBuffer()
       );
+      const sha256Checksum = await computeFileSha256(file);
 
-      supabase
-        .from('products')
-        .update({
-          version,
-          whats_new: releaseNotes,
-          download_size: fileSize,
-          file_name: fileName,
-          updated_at: updatedAt,
-          version_history: nextHistory,
-        })
-        .eq('id', id)
-        .then(({ error }) => {
-          if (error) showToast(error.message);
+      const initRes = await callDriveAdminJson<{
+        sessionId?: string;
+        chunkSize?: number;
+      }>(token, {
+        action: 'init_package_upload',
+        productId,
+        version,
+        releaseNotes,
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        sha256Checksum,
+        headerBase64: uint8ToBase64(headerSlice),
+      });
+
+      if (!initRes.ok || !initRes.data.sessionId) {
+        return {
+          ok: false,
+          error: initRes.data.error || 'Could not initialize resumable Drive upload.',
+        };
+      }
+
+      const sessionId = initRes.data.sessionId;
+      const chunkSize = initRes.data.chunkSize ?? 2 * 1024 * 1024;
+      let offset = 0;
+
+      try {
+        while (offset < file.size) {
+          const end = Math.min(file.size, offset + chunkSize);
+          const slice = file.slice(offset, end);
+
+          let chunkSucceeded = false;
+          let lastErr = 'Chunk upload failed.';
+
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const fd = new FormData();
+            fd.append('action', 'upload_package_chunk');
+            fd.append('sessionId', sessionId);
+            fd.append('startByte', String(offset));
+            fd.append('releaseNotes', releaseNotes);
+            fd.append('chunk', slice, file.name);
+
+            const chunkRes = await callDriveAdminMultipart<{
+              completed?: boolean;
+              uploadedBytes?: number;
+            }>(token, fd);
+
+            if (chunkRes.ok) {
+              chunkSucceeded = true;
+              const uploaded = chunkRes.data.completed
+                ? file.size
+                : chunkRes.data.uploadedBytes ?? end;
+              offset = uploaded;
+              onProgress?.(Math.min(100, Math.round((uploaded / file.size) * 100)));
+              break;
+            }
+            lastErr = chunkRes.data.error || lastErr;
+            if (chunkRes.status >= 400 && chunkRes.status < 500 && chunkRes.status !== 429) {
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          }
+
+          if (!chunkSucceeded) {
+            throw new Error(lastErr);
+          }
+        }
+
+        await Promise.all([loadCatalogFromSupabase(), refreshAdminLogs()]);
+        return { ok: true };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Package upload failed.';
+        await callDriveAdminJson(token, {
+          action: 'fail_package_upload',
+          sessionId,
+          error: message,
         });
-
-      recordAdminLog(`Published v${version}`, target.name);
+        await loadCatalogFromSupabase();
+        return { ok: false, error: message };
+      }
     },
-    [adminSessionVerified, currentUser, products, recordAdminLog, showToast]
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase, products, refreshAdminLogs]
   );
+
+  const syncProductJson = useCallback(
+    async (productId: string): Promise<DriveActionResult> => {
+      const token = await getVerifiedAdminAccessToken();
+      if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+      const res = await callDriveAdminJson(token, {
+        action: 'sync_product_json',
+        productId,
+      });
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Failed to sync product.json.' };
+      }
+      await loadCatalogFromSupabase();
+      return { ok: true };
+    },
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase]
+  );
+
+  const reconcileDrive = useCallback(async (): Promise<DriveActionResult> => {
+    const token = await getVerifiedAdminAccessToken();
+    if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
+    const res = await callDriveAdminJson<{ report?: DriveReconcileReport }>(token, {
+      action: 'reconcile',
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.data.error || 'Drive reconciliation failed.' };
+    }
+    await Promise.all([loadCatalogFromSupabase(), refreshAdminLogs()]);
+    return { ok: true, report: res.data.report };
+  }, [getVerifiedAdminAccessToken, loadCatalogFromSupabase, refreshAdminLogs]);
 
   const upsertCollection = useCallback(
     (collection: StoreCollection) => {
@@ -1468,9 +1846,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .then(({ error }) => {
           if (error) showToast(error.message);
         });
-      recordAdminLog('Updated collection', collection.title);
     },
-    [adminSessionVerified, currentUser, recordAdminLog, showToast]
+    [adminSessionVerified, currentUser, showToast]
   );
 
   return (
@@ -1538,10 +1915,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         changePassword,
         deleteCurrentAccount,
         adminLogs,
+        verifyDriveConnection,
+        createCategoryWithDrive,
         upsertProduct,
         deleteProduct,
         setProductStatus,
-        bumpProductVersion,
+        uploadProductMedia,
+        deleteProductMedia,
+        fetchProductMedia,
+        uploadProductPackage,
+        syncProductJson,
+        reconcileDrive,
         upsertCollection,
       }}
     >

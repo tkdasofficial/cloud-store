@@ -25,13 +25,17 @@ import {
   getProductActionState,
   validatePublishReadiness,
 } from './catalog';
+import {
+  getAllowedFormatsForProduct,
+  validatePackageFileHeader,
+} from './productFormats';
 import type { Product } from '../types/store';
 
 const sampleProducts: Product[] = [
   {
     id: 'app-1',
-    slug: 'monolith-notes',
-    name: 'Monolith Notes',
+    slug: 'cadence-notes',
+    name: 'Cadence Notes',
     category: 'apps',
     subCategory: 'Productivity',
     developerOrAuthor: 'HEAVEN Core Studio',
@@ -40,13 +44,15 @@ const sampleProducts: Product[] = [
     about: 'A distraction-free monochrome writing and knowledge studio.',
     whatsNew: 'Added instant local indexing.',
     features: ['Offline sync', 'Markdown tables'],
-    requirements: ['Web or Desktop OS'],
-    formats: ['DMG', 'APPIMAGE', 'PWA'],
-    platforms: ['macOS', 'Linux', 'Web'],
+    requirements: ['Android 11+'],
+    formats: ['APK'],
+    platforms: ['Android'],
     version: '2.1.0',
     versionHistory: [],
     downloadSize: '42 MB',
-    fileName: 'monolith-notes-2.1.0.dmg',
+    fileName: 'cadence-notes-2.1.0.apk',
+    downloadAvailable: true,
+    uploadStatus: 'ready',
     priceCents: 0,
     artworkUrl: '',
     artworkVariant: 'monolith',
@@ -78,6 +84,8 @@ const sampleProducts: Product[] = [
     versionHistory: [],
     downloadSize: '185 MB',
     fileName: 'obsidian-vessel-pack.zip',
+    downloadAvailable: true,
+    uploadStatus: 'ready',
     priceCents: 1800,
     artworkUrl: '',
     artworkVariant: 'wireframe',
@@ -109,6 +117,8 @@ const sampleProducts: Product[] = [
     versionHistory: [],
     downloadSize: '12 MB',
     fileName: 'draft.pdf',
+    downloadAvailable: false,
+    uploadStatus: 'missing_binary',
     priceCents: 0,
     artworkUrl: '',
     artworkVariant: 'typography',
@@ -155,7 +165,7 @@ test('centralized search searches across all categories, ignores drafts, and fil
     format: 'all',
   });
   assert.equal(all.length, 2);
-  assert.equal(all[0].name, 'Monolith Notes');
+  assert.equal(all[0].name, 'Cadence Notes');
 
   const formatMatches = searchProducts(sampleProducts, 'GLB', {
     category: 'all',
@@ -175,7 +185,7 @@ test('centralized search searches across all categories, ignores drafts, and fil
   assert.equal(paidOnly.length, 1);
   assert.equal(paidOnly[0].id, 'asset-1');
 
-  assert.equal(getLiveSuggestions(sampleProducts, 'mono').length, 1);
+  assert.equal(getLiveSuggestions(sampleProducts, 'cade').length, 1);
   assert.deepEqual(normalizeSearchHistory(['GLB', 'Notes'], 'glb'), ['glb', 'Notes']);
 
   assert.deepEqual(getAvailableSubCategories(sampleProducts, 'all'), ['3D Models', 'Productivity']);
@@ -251,11 +261,11 @@ test('catalog version comparison, action state machine, and publish validation',
         {
           id: 'd1',
           productId: 'app-1',
-          productName: 'Monolith Notes',
+          productName: 'Cadence Notes',
           category: 'apps',
           version: '2.0.0',
           fileSize: '40 MB',
-          fileName: 'monolith-notes-2.0.0.dmg',
+          fileName: 'cadence-notes-2.0.0.apk',
           userId: 'u1',
           status: 'ready',
           downloadedAt: '2026-10-10T00:00:00Z',
@@ -414,4 +424,50 @@ test('category filters match real rankings, featured flags, release dates, and r
   assert.equal(filterAndSortCategoryProducts(testCatalog, 'books', 'Popular').length, 1);
   assert.equal(filterAndSortCategoryProducts(testCatalog, 'apps', 'Tools')[0].id, 'app-2');
 });
+
+test('product format rules reject .aab for Apps, validate headers, and mark missing binaries UNAVAILABLE', () => {
+  assert.deepEqual(getAllowedFormatsForProduct('apps'), ['APK']);
+  assert.equal(getAllowedFormatsForProduct('games').includes('EXE'), true);
+  assert.equal(getAllowedFormatsForProduct('books').includes('EPUB'), true);
+  assert.equal(getAllowedFormatsForProduct('assets', '3D Models').includes('GLB'), true);
+
+  const aabReject = validatePackageFileHeader('apps', 'release.aab');
+  assert.equal(aabReject.valid, false);
+
+  const spoofedApk = validatePackageFileHeader(
+    'apps',
+    'fake.apk',
+    new TextEncoder().encode('not-a-zip')
+  );
+  assert.equal(spoofedApk.valid, false);
+
+  const bundleInApk = validatePackageFileHeader(
+    'apps',
+    'bundle.apk',
+    new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('BundleConfig.pb')])
+  );
+  assert.equal(bundleInApk.valid, false);
+
+  const validApk = validatePackageFileHeader(
+    'apps',
+    'app-release.apk',
+    new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('AndroidManifest.xml')])
+  );
+  assert.equal(validApk.valid, true);
+
+  const validPdf = validatePackageFileHeader(
+    'books',
+    'manual.pdf',
+    new TextEncoder().encode('%PDF-1.7\n')
+  );
+  assert.equal(validPdf.valid, true);
+
+  const unavailableProduct: Product = {
+    ...sampleProducts[0],
+    downloadAvailable: false,
+    uploadStatus: 'missing_binary',
+  };
+  assert.equal(getProductActionState(unavailableProduct, [], [], false), 'UNAVAILABLE');
+});
+
 

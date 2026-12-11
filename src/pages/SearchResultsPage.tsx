@@ -204,6 +204,7 @@ export const SearchResultsPage: React.FC = () => {
     );
     const isDownloading = actionState === 'DOWNLOADING';
     const isPaidLocked = actionState === 'PURCHASE';
+    const isUnavailable = actionState === 'UNAVAILABLE';
     const isSaved = wishlistIds.includes(product.id);
     const isDownloaded = downloads.some((d) => d.productId === product.id);
 
@@ -212,6 +213,8 @@ export const SearchResultsPage: React.FC = () => {
         ? 'Update'
         : actionState === 'PURCHASE'
         ? formatPrice(product.priceCents)
+        : actionState === 'UNAVAILABLE'
+        ? 'Unavailable'
         : actionState === 'DOWNLOADING'
         ? `${progress ?? 20}%`
         : isDownloaded
@@ -224,6 +227,7 @@ export const SearchResultsPage: React.FC = () => {
         handleOpenProduct(product.id);
         return;
       }
+      if (isUnavailable) return;
       triggerDownload(product);
     };
 

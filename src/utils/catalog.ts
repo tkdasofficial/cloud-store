@@ -1,6 +1,12 @@
 import type { DownloadRecord, Product, PurchaseRecord } from '../types/store';
 
-export type ProductActionState = 'GET' | 'PURCHASE' | 'DOWNLOADING' | 'DOWNLOAD_READY' | 'UPDATE';
+export type ProductActionState =
+  | 'GET'
+  | 'PURCHASE'
+  | 'DOWNLOADING'
+  | 'DOWNLOAD_READY'
+  | 'UPDATE'
+  | 'UNAVAILABLE';
 
 export function compareSemver(a: string, b: string): number {
   const partsA = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -28,6 +34,10 @@ export function getProductActionState(
   const isPurchased = purchases.some((p) => p.productId === product.id);
   if (product.priceCents > 0 && !isPurchased) {
     return 'PURCHASE';
+  }
+
+  if (product.downloadAvailable === false) {
+    return 'UNAVAILABLE';
   }
 
   const productDownloads = downloads
@@ -60,9 +70,9 @@ export function validatePublishReadiness(product: Partial<Product>): {
   if (!product.shortDescription?.trim()) errors.push('Short description is required.');
   if (!product.about?.trim()) errors.push('Detailed description is required.');
   if (!product.version?.trim()) errors.push('Version number is required.');
-  if (!product.downloadSize?.trim()) errors.push('Download file size is required.');
-  if (!product.fileName?.trim()) errors.push('A downloadable package or file name is required.');
-  if (!product.formats || product.formats.length === 0) errors.push('At least one supported format is required.');
+  if (!product.formats || product.formats.length === 0) {
+    errors.push('At least one supported format is required.');
+  }
   return {
     ready: errors.length === 0,
     errors,
@@ -76,4 +86,3 @@ export function chunkIntoTriples<T>(items: T[]): T[][] {
   }
   return chunks;
 }
-
