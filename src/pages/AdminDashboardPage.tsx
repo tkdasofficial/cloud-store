@@ -31,6 +31,7 @@ import {
   validateClientPackageFile,
 } from '../utils/productFormats';
 import { ModalDialog } from '../components/StorePrimitives';
+import { EmailTemplatesPreview } from '../components/EmailTemplatesPreview';
 
 const RESERVED_FILTER_CHIPS = new Set(['for you', 'top charts', 'featured', 'latest', 'popular']);
 
@@ -93,7 +94,7 @@ export const AdminDashboardPage: React.FC = () => {
     showToast,
   } = useStore();
 
-  const [tab, setTab] = useState<'products' | 'collections' | 'logs'>('products');
+  const [tab, setTab] = useState<'products' | 'collections' | 'emails' | 'logs'>('products');
   const [statusFilter, setStatusFilter] = useState<'all' | PublishStatus>('all');
   const [driveAccountEmail, setDriveAccountEmail] = useState<string | null>(null);
   const [driveConnected, setDriveConnected] = useState<boolean | null>(null);
@@ -718,6 +719,7 @@ export const AdminDashboardPage: React.FC = () => {
               [
                 { id: 'products', label: 'Products' },
                 { id: 'collections', label: 'Collections & Categories' },
+                { id: 'emails', label: 'Email Templates' },
                 { id: 'logs', label: 'Activity Logs' },
               ] as const
             ).map((t) => (
@@ -1537,6 +1539,8 @@ export const AdminDashboardPage: React.FC = () => {
             </section>
           </div>
         )}
+
+        {tab === 'emails' && <EmailTemplatesPreview adminEmail={currentUser.email} />}
 
         {tab === 'logs' && (
           <section className="mt-6 rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">

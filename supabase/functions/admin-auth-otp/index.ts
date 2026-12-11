@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { buildAdminOtpEmailContent } from '../_shared/emailTemplates.ts';
 
 const AUTHORIZED_ADMIN_EMAIL = 'tusharkantidasofficial@gmail.com';
 const OTP_EXPIRY_MS = 5 * 60 * 1000;
@@ -99,30 +100,7 @@ function constantTimeEqualHex(hexA: string, bytesB: Uint8Array): boolean {
 async function sendAdminOtpEmail(otp: string): Promise<void> {
   const appPassword = Deno.env.get('GOOGLE_APP_PASSWORD');
   const smtpSender = 'noreply.heaven.auth@gmail.com';
-  const subject = 'HEAVEN Cloud Store — Admin Verification Code';
-  const textBody = [
-    'HEAVEN Cloud Store Security Verification',
-    '',
-    `Your 8-digit Admin verification code is: ${otp}`,
-    '',
-    'This code expires in 5 minutes and can only be used once.',
-    'If you did not initiate an Admin sign-in, secure your account immediately.',
-  ].join('\n');
-
-  const htmlBody = `
-    <div style="font-family: Inter, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #090909;">
-      <h2 style="margin: 0 0 12px; font-size: 18px; font-weight: 600;">HEAVEN Cloud Store</h2>
-      <p style="margin: 0 0 16px; font-size: 14px; color: #555555;">
-        Enter this 8-digit verification code to complete your Administrator sign-in:
-      </p>
-      <div style="background: #F5F5F5; border-radius: 14px; padding: 16px 20px; text-align: center; font-family: monospace; font-size: 26px; font-weight: 700; letter-spacing: 6px; color: #090909;">
-        ${otp}
-      </div>
-      <p style="margin: 16px 0 0; font-size: 12px; color: #888888;">
-        Expires in 5 minutes. Single-use only.
-      </p>
-    </div>
-  `;
+  const { subject, text: textBody, html: htmlBody } = buildAdminOtpEmailContent(otp);
 
   if (appPassword) {
     try {
@@ -164,13 +142,27 @@ async function sendAdminOtpEmail(otp: string): Promise<void> {
     });
     if (tokenRes.ok) {
       const tokenData = await tokenRes.json();
+      const boundary = `heaven_mail_${crypto.randomUUID().replace(/-/g, '')}`;
       const rawMime = [
+        `From: HEAVEN Cloud Store <${smtpSender}>`,
         `To: ${AUTHORIZED_ADMIN_EMAIL}`,
-        `Subject: ${subject}`,
+        `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
         'MIME-Version: 1.0',
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        '',
+        `--${boundary}`,
         'Content-Type: text/plain; charset="UTF-8"',
+        'Content-Transfer-Encoding: 8bit',
         '',
         textBody,
+        '',
+        `--${boundary}`,
+        'Content-Type: text/html; charset="UTF-8"',
+        'Content-Transfer-Encoding: 8bit',
+        '',
+        htmlBody,
+        '',
+        `--${boundary}--`,
       ].join('\r\n');
       const encoded = btoa(unescape(encodeURIComponent(rawMime)))
         .replace(/\+/g, '-')

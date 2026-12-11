@@ -29,6 +29,12 @@ import {
   getAllowedFormatsForProduct,
   validatePackageFileHeader,
 } from './productFormats';
+import {
+  EMAIL_DESIGN_TOKENS,
+  HEAVEN_EMAIL_TEMPLATES,
+  HEAVEN_OFFICIAL_LOGO_URL,
+  renderEmailTemplateForPreview,
+} from './emailTemplates';
 import type { Product } from '../types/store';
 
 const sampleProducts: Product[] = [
@@ -469,5 +475,57 @@ test('product format rules reject .aab for Apps, validate headers, and mark miss
   };
   assert.equal(getProductActionState(unavailableProduct, [], [], false), 'UNAVAILABLE');
 });
+
+test('unified email templates enforce official logo, strict monochrome palette, and 8-digit OTP display', () => {
+  const allowedHexes = new Set(
+    Object.values(EMAIL_DESIGN_TOKENS).map((hex) => hex.toUpperCase())
+  );
+  assert.equal(
+    HEAVEN_OFFICIAL_LOGO_URL,
+    'https://dmefngokavfhliyzxqjm.supabase.co/functions/v1/drive-media?brand=heaven-logo'
+  );
+  assert.equal(HEAVEN_EMAIL_TEMPLATES.length >= 14, true);
+
+  const dynamicEightDigitCode = generateEightDigitOtp();
+  assert.match(dynamicEightDigitCode, /^\d{8}$/);
+
+  for (const tpl of HEAVEN_EMAIL_TEMPLATES) {
+    const raw = tpl.buildRawHtml();
+    assert.equal(raw.includes(HEAVEN_OFFICIAL_LOGO_URL), true, `${tpl.id} must include official logo`);
+    assert.equal(raw.includes('width="48" height="48"'), true, `${tpl.id} must preserve logo 1:1 dimensions`);
+    assert.equal(raw.includes('gradient'), false, `${tpl.id} must not include gradients`);
+
+    // Verify all hex colors in generated HTML strictly match #FFFFFF, #000000, #666666, or #E5E5E5
+    const hexMatches = raw.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
+    for (const hex of hexMatches) {
+      assert.equal(
+        allowedHexes.has(hex.toUpperCase()),
+        true,
+        `${tpl.id} contains disallowed color ${hex}`
+      );
+    }
+
+    if (tpl.supportsOtp) {
+      assert.equal(raw.includes('{{ .Token }}'), true, `${tpl.id} must use dynamic {{ .Token }}`);
+      const preview = renderEmailTemplateForPreview(tpl.id, {
+        otp: dynamicEightDigitCode,
+        confirmationUrl: 'https://heaven.cloud/auth/confirm?token=test',
+        email: 'user@heaven.cloud',
+        newEmail: 'next@heaven.cloud',
+        oldEmail: 'user@heaven.cloud',
+        phone: '+15550148820',
+        oldPhone: '+15550102290',
+        factorType: 'TOTP',
+        provider: 'Email',
+      });
+      assert.equal(
+        preview.html.includes(dynamicEightDigitCode),
+        true,
+        `${tpl.id} preview must render full 8-digit OTP without truncation`
+      );
+    }
+  }
+});
+
 
 

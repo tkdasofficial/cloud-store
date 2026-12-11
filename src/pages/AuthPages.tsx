@@ -131,7 +131,7 @@ export const VerifyOtpPage: React.FC = () => {
             required
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-            placeholder="000000"
+            placeholder="00000000"
             className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-semibold tracking-[0.24em] text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
           />
         </div>
