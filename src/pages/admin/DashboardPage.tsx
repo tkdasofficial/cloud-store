@@ -1,20 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Cloud,
-  FileCheck2,
-  Plus,
-  RefreshCw,
-} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowUpRight, Cloud, Plus, RefreshCw, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, DriveReconcileReport, ProductReportItem } from '../../types/store';
 import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SUBTLE,
+  ADMIN_ICON_BTN,
   AdminPageHeader,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
 
@@ -113,14 +111,15 @@ export const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <AdminPageHeader
-        title="Dashboard"
+        title="Overview"
+        subtitle="Catalog health, storage synchronization, and recent workspace events."
         action={
           <button
             type="button"
             onClick={() => navigate('/admin/products/new')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            className={ADMIN_BTN_PRIMARY}
           >
             <Plus className="h-4 w-4" />
             <span>New Product</span>
@@ -131,179 +130,210 @@ export const DashboardPage: React.FC = () => {
       <AdminStatStrip
         columns={6}
         items={[
-          { label: 'Total Products', value: metrics.total },
-          { label: 'Published', value: metrics.published },
-          { label: 'Drafts / Review', value: metrics.drafts },
-          { label: 'Unpublished', value: metrics.unpublished },
-          { label: 'Users', value: metrics.users },
+          { label: 'Catalog', value: metrics.total, onClick: () => navigate('/admin/products') },
+          { label: 'Published', value: metrics.published, onClick: () => navigate('/admin/products') },
+          { label: 'In Review', value: metrics.drafts, onClick: () => navigate('/admin/products') },
+          { label: 'Archived', value: metrics.unpublished, onClick: () => navigate('/admin/products') },
+          { label: 'Accounts', value: metrics.users, onClick: () => navigate('/admin/users') },
           {
             label: 'Revenue',
             value: metrics.revenueLabel,
-            hint: `${metrics.paidOrdersCount} paid orders`,
+            hint: `${metrics.paidOrdersCount} paid`,
+            onClick: () => navigate('/admin/orders'),
           },
         ]}
       />
 
-      {/* Drive Storage & Health Summary */}
-      <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                driveStatus.checked && !driveStatus.connected
-                  ? 'border border-[#090909] bg-white text-[#090909] dark:border-white dark:bg-[#1E1E1E] dark:text-white'
-                  : 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-              }`}
-            >
-              <Cloud className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[14px] font-bold text-[#090909] dark:text-white">
-                  Google Drive Storage
-                </p>
-                <AdminStatusBadge
-                  label={
-                    driveStatus.checked
-                      ? driveStatus.connected
-                        ? 'Connected'
-                        : 'Attention Needed'
-                      : 'Checking...'
-                  }
-                />
-              </div>
-              <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                {driveStatus.accountEmail
-                  ? `Account: ${driveStatus.accountEmail} · ${metrics.downloads} recorded downloads`
-                  : `${metrics.downloads} recorded downloads across HEAVEN Cloud Store`}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={reconciling}
-            onClick={handleSyncDrive}
-            className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${reconciling ? 'animate-spin' : ''}`} />
-            <span>{reconciling ? 'Auditing Drive...' : 'Verify Drive Sync'}</span>
-          </button>
-        </div>
-
-        {reconcileReport && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[#F5F5F5] px-4 py-3 text-[12px] dark:bg-[#1E1E1E]">
-            <span className="font-mono-tabular text-[#090909] dark:text-white">
-              Checked {reconcileReport.totalProducts} products ·{' '}
-              {reconcileReport.repairedProductFoldersOrJson.length} repaired ·{' '}
-              {reconcileReport.missingDriveBinaries.length} missing binaries ·{' '}
-              {reconcileReport.missingDriveMedia.length} missing media
-            </span>
-            <button
-              type="button"
-              onClick={() => setReconcileReport(null)}
-              className="min-h-[30px] rounded-full bg-white px-3 text-[11px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Action Queues & Quick Links */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <button
-          type="button"
-          onClick={() => navigate('/admin/products')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-              Pending Drafts
-            </p>
-            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
-              {metrics.drafts}
-            </p>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#808080]" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/admin/files')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-              {metrics.missingBinaries > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#090909] dark:text-white" />
-              ) : (
-                <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#090909] dark:text-white" />
-              )}
-              <span>Missing Packages</span>
-            </div>
-            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
-              {metrics.missingBinaries}
-            </p>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#808080]" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/admin/reports')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-              Open Reports
-            </p>
-            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
-              {metrics.openReports}
-            </p>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#808080]" />
-        </button>
-      </section>
-
-      {/* Recent Admin Activity */}
-      <section className="rounded-2xl border border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#141414]">
-        <div className="flex items-center justify-between border-b border-[#E5E5E5] px-5 py-3.5 dark:border-[#242424]">
-          <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
-            Recent Activity
-          </h2>
-          <span className="font-mono-tabular text-[12px] text-[#737373] dark:text-[#808080]">
-            {adminLogs.length}
-          </span>
-        </div>
-
-        {adminLogs.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[12px] text-[#737373] dark:text-[#808080]">
-            No administrative actions recorded yet.
-          </p>
-        ) : (
-          <div className="divide-y divide-[#E5E5E5] dark:divide-[#242424]">
-            {adminLogs.slice(0, 10).map((log) => (
-              <div
-                key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-[#090909] dark:text-white">
-                    {log.action} · <span className="font-semibold">{log.targetName}</span>
-                  </p>
-                  <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
-                    {log.actorEmail}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left Column: Storage & Attention Queues */}
+        <div className="space-y-4 lg:col-span-7">
+          <AdminSurface>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4 dark:border-[#222222]">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                  <Cloud className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                      Google Drive Storage
+                    </h2>
+                    <AdminStatusBadge
+                      label={
+                        driveStatus.checked
+                          ? driveStatus.connected
+                            ? 'Connected'
+                            : 'Attention Needed'
+                          : 'Checking'
+                      }
+                      emphasis="solid"
+                    />
+                  </div>
+                  <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                    {driveStatus.accountEmail
+                      ? `${driveStatus.accountEmail} · ${metrics.downloads} downloads`
+                      : `${metrics.downloads} recorded downloads`}
                   </p>
                 </div>
-                <span className="font-mono-tabular shrink-0 text-[11px] text-[#737373] dark:text-[#808080]">
-                  {formatShortDateTime(log.timestamp)}
-                </span>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+
+              <button
+                type="button"
+                disabled={reconciling}
+                onClick={handleSyncDrive}
+                className={ADMIN_BTN_SUBTLE}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${reconciling ? 'animate-spin' : ''}`} />
+                <span>{reconciling ? 'Auditing...' : 'Verify Sync'}</span>
+              </button>
+            </div>
+
+            <AnimatePresence>
+              {reconcileReport && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden border-b border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#222222] dark:bg-[#181818]"
+                >
+                  <div className="flex items-center justify-between gap-3 px-5 py-3 text-[12px]">
+                    <span className="font-mono-tabular text-[#090909] dark:text-white">
+                      {reconcileReport.totalProducts} checked ·{' '}
+                      {reconcileReport.repairedProductFoldersOrJson.length} repaired ·{' '}
+                      {reconcileReport.missingDriveBinaries.length} missing binaries ·{' '}
+                      {reconcileReport.missingDriveMedia.length} missing media
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Dismiss audit summary"
+                      onClick={() => setReconcileReport(null)}
+                      className={`${ADMIN_ICON_BTN} h-7 w-7 min-h-[28px] min-w-[28px]`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Attention Queue Rows */}
+            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1E1E1E]">
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
+                    Drafts &amp; Pending Review
+                  </p>
+                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                    Listings awaiting completion or publication approval
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
+                    {metrics.drafts}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Open drafts queue"
+                    onClick={() => navigate('/admin/products')}
+                    className={ADMIN_ICON_BTN}
+                  >
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
+                    Missing Release Packages
+                  </p>
+                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                    Products without an active downloadable build
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
+                    {metrics.missingBinaries}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Inspect missing packages"
+                    onClick={() => navigate('/admin/files')}
+                    className={ADMIN_ICON_BTN}
+                  >
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
+                    Open Moderation Reports
+                  </p>
+                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                    Submitted listing issues and review flags
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
+                    {metrics.openReports}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Open moderation queue"
+                    onClick={() => navigate('/admin/reports')}
+                    className={ADMIN_ICON_BTN}
+                  >
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </AdminSurface>
+        </div>
+
+        {/* Right Column: Recent Activity */}
+        <div className="lg:col-span-5">
+          <AdminSurface>
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] px-5 py-4 dark:border-[#222222]">
+              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                Recent Activity
+              </h2>
+              <span className="font-mono-tabular text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                {adminLogs.length} events
+              </span>
+            </div>
+
+            {adminLogs.length === 0 ? (
+              <p className="px-5 py-10 text-center text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                No administrative actions recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#F0F0F0] dark:divide-[#1E1E1E]">
+                {adminLogs.slice(0, 8).map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-semibold text-[#090909] dark:text-white">
+                        {log.action} · {log.targetName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                        {log.actorEmail}
+                      </p>
+                    </div>
+                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      {formatShortDateTime(log.timestamp)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </AdminSurface>
+        </div>
+      </div>
     </div>
   );
 };

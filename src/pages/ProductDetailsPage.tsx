@@ -22,6 +22,7 @@ import {
   normalizeSupportedPlatforms,
   toFiniteNumber,
 } from '../utils/catalog';
+import { DriveMediaImage } from '../components/DriveMediaImage';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
@@ -1024,7 +1025,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   aria-label={`Open screenshot ${idx + 1} fullscreen`}
                   className="group relative aspect-[16/9] w-[270px] shrink-0 overflow-hidden rounded-[22px] border border-[#E5E5E5] bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] sm:w-[360px]"
                 >
-                  <img
+                  <DriveMediaImage
                     src={src}
                     alt={`${product.name} screenshot ${idx + 1}`}
                     referrerPolicy="no-referrer"
@@ -1215,7 +1216,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </button>
           </div>
           <div className="flex flex-1 items-center justify-center p-4">
-            <img
+            <DriveMediaImage
               src={viewerImage}
               alt={product.name}
               referrerPolicy="no-referrer"

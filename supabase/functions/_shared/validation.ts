@@ -251,21 +251,70 @@ const ZIP_CONTAINER_FORMATS = new Set([
   'IBA',
 ]);
 
-export function validateApkHeaderBytes(bytes: Uint8Array): { valid: boolean; error?: string } {
+function scanCentralDirNames(buffer: Uint8Array): string[] {
+  const names: string[] = [];
+  for (let i = 0; i + 46 <= buffer.length; i++) {
+    if (
+      buffer[i] === 0x50 &&
+      buffer[i + 1] === 0x4b &&
+      buffer[i + 2] === 0x01 &&
+      buffer[i + 3] === 0x02
+    ) {
+      const fnLen = (buffer[i + 28] | (buffer[i + 29] << 8)) >>> 0;
+      if (fnLen > 0 && fnLen < 512 && i + 46 + fnLen <= buffer.length) {
+        const raw = new TextDecoder('utf-8', { fatal: false }).decode(
+          buffer.subarray(i + 46, i + 46 + fnLen)
+        );
+        names.push(raw.replace(/\\/g, '/').replace(/^\/+/, ''));
+      }
+    }
+  }
+  return names;
+}
+
+export function validateApkHeaderBytes(
+  bytes: Uint8Array,
+  tailBytes?: Uint8Array
+): { valid: boolean; error?: string } {
   if (!hasZipSignature(bytes)) {
     return {
       valid: false,
       error: 'Invalid APK package: file does not contain a valid Android APK ZIP container.',
     };
   }
+
+  const tailCdNames = tailBytes && tailBytes.length > 0 ? scanCentralDirNames(tailBytes) : [];
+  const hasCdNames = tailCdNames.length > 0;
+
   // Reject Android App Bundle (.aab) disguised as .apk
-  if (containsAscii(bytes, 'BundleConfig.pb') || containsAscii(bytes, 'base/manifest/AndroidManifest.xml')) {
+  const isDisguisedAab = hasCdNames
+    ? tailCdNames.some(
+        (n) =>
+          n === 'BundleConfig.pb' ||
+          n === 'base/manifest/AndroidManifest.xml' ||
+          n.endsWith('/manifest/AndroidManifest.xml')
+      )
+    : containsAscii(bytes, 'BundleConfig.pb') ||
+      containsAscii(bytes, 'base/manifest/AndroidManifest.xml') ||
+      Boolean(
+        tailBytes &&
+          (containsAscii(tailBytes, 'BundleConfig.pb', tailBytes.length) ||
+            containsAscii(tailBytes, 'base/manifest/AndroidManifest.xml', tailBytes.length))
+      );
+
+  if (isDisguisedAab) {
     return {
       valid: false,
       error: 'Android App Bundle (.aab) structure detected inside .apk filename. Upload with .aab extension or compile to .apk.',
     };
   }
-  if (!containsAscii(bytes, 'AndroidManifest.xml')) {
+
+  const hasAndroidManifest = hasCdNames
+    ? tailCdNames.some((n) => n === 'AndroidManifest.xml')
+    : containsAscii(bytes, 'AndroidManifest.xml') ||
+      Boolean(tailBytes && containsAscii(tailBytes, 'AndroidManifest.xml', tailBytes.length));
+
+  if (!hasAndroidManifest) {
     return {
       valid: false,
       error: 'Invalid APK package: AndroidManifest.xml entry was not found in the archive header.',
@@ -277,7 +326,8 @@ export function validateApkHeaderBytes(bytes: Uint8Array): { valid: boolean; err
 export function validatePackageExtensionAndHeader(
   productType: ProductTypeId,
   fileName: string,
-  headerBytes?: Uint8Array
+  headerBytes?: Uint8Array,
+  tailBytes?: Uint8Array
 ): { valid: boolean; format: string; mimeType: string; error?: string } {
   const ext = extractExtension(fileName);
   if (!ext) {
@@ -301,7 +351,7 @@ export function validatePackageExtensionAndHeader(
 
   if (headerBytes && headerBytes.length >= 4) {
     if (ext === 'APK') {
-      const apkCheck = validateApkHeaderBytes(headerBytes);
+      const apkCheck = validateApkHeaderBytes(headerBytes, tailBytes);
       if (!apkCheck.valid) {
         return {
           valid: false,

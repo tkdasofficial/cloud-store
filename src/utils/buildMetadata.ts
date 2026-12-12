@@ -1,4 +1,9 @@
 import { unzipSync } from 'fflate';
+import {
+  readZipEntryBytesFromBlob,
+  scanZipDirectoryFromBlob,
+  type ZipCentralEntry,
+} from './zipInspect';
 
 export type BuildMetadataSource =
   | 'manifest'
@@ -483,9 +488,217 @@ export function extractBuildMetadata(bytes: Uint8Array, fileName: string): Build
   return extractMetadataFromFilename(fileName);
 }
 
+function pickZipEntry(
+  entries: ZipCentralEntry[],
+  matcher: (normalizedPath: string) => boolean
+): ZipCentralEntry | null {
+  for (const entry of entries) {
+    const norm = entry.fileName.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (matcher(norm)) return entry;
+  }
+  return null;
+}
+
+async function extractZipMetadataFromBlob(
+  blob: Blob,
+  fileName: string
+): Promise<BuildMetadataResult | null> {
+  const scan = await scanZipDirectoryFromBlob(blob);
+  if (!scan.isZip || scan.entries.length === 0) return null;
+
+  // 1. XAPK / APKM manifest.json or info.json
+  const jsonEntry = pickZipEntry(
+    scan.entries,
+    (p) => p === 'manifest.json' || p === 'info.json'
+  );
+  if (jsonEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, jsonEntry);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
+        const vName = String(
+          parsed.version_name ?? parsed.versionName ?? parsed.version ?? ''
+        ).trim();
+        const rawCode = Number(parsed.version_code ?? parsed.versionCode ?? 0);
+        const vCode =
+          Number.isFinite(rawCode) && rawCode > 0
+            ? Math.round(rawCode)
+            : vName
+            ? deriveVersionCodeFromSemver(vName)
+            : 0;
+        const pkg = String(parsed.package_name ?? parsed.packageName ?? '').trim() || undefined;
+        const detName = String(parsed.name ?? '').trim() || undefined;
+
+        if (vName || vCode > 0) {
+          const finalName = vName || '1.0.0';
+          return {
+            versionName: finalName,
+            versionCode: vCode > 0 ? vCode : deriveVersionCodeFromSemver(finalName),
+            source: 'manifest',
+            sourceLabel: `Extracted from ${jsonEntry.fileName}`,
+            packageName: pkg,
+            detectedName: detName,
+          };
+        }
+      } catch {
+        // ignore invalid json
+      }
+    }
+  }
+
+  // 2. Standard APK AndroidManifest.xml
+  const apkEntry = pickZipEntry(scan.entries, (p) => p === 'AndroidManifest.xml');
+  if (apkEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, apkEntry);
+    if (raw) {
+      const axml = parseAndroidBinaryXmlManifest(raw);
+      const plain = !axml
+        ? parsePlainAndroidXml(new TextDecoder('utf-8', { fatal: false }).decode(raw))
+        : null;
+      const hit = axml || plain;
+      if (hit && (hit.versionName || hit.versionCode || hit.packageName)) {
+        const fallback = extractMetadataFromFilename(fileName);
+        const versionName = hit.versionName || fallback.versionName;
+        return {
+          versionName,
+          versionCode: hit.versionCode ?? deriveVersionCodeFromSemver(versionName),
+          source: 'axml',
+          sourceLabel: 'Extracted from AndroidManifest.xml',
+          packageName: hit.packageName,
+        };
+      }
+    }
+  }
+
+  // 3. AAB base/manifest/AndroidManifest.xml
+  const aabEntry = pickZipEntry(
+    scan.entries,
+    (p) => p === 'base/manifest/AndroidManifest.xml' || p.endsWith('/manifest/AndroidManifest.xml')
+  );
+  if (aabEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, aabEntry);
+    if (raw) {
+      const parsedAab = parseAabProtoManifest(raw);
+      if (parsedAab && (parsedAab.versionName || parsedAab.versionCode)) {
+        const fallback = extractMetadataFromFilename(fileName);
+        const versionName = parsedAab.versionName || fallback.versionName;
+        return {
+          versionName,
+          versionCode: parsedAab.versionCode ?? deriveVersionCodeFromSemver(versionName),
+          source: 'aab',
+          sourceLabel: 'Extracted from App Bundle manifest',
+          packageName: parsedAab.packageName,
+        };
+      }
+    }
+  }
+
+  // 4. Nested APK inside XAPK / APKS
+  const nestedApkEntry = pickZipEntry(scan.entries, (p) => p.toLowerCase().endsWith('.apk'));
+  if (nestedApkEntry && nestedApkEntry.uncompressedSize <= 120 * 1024 * 1024) {
+    const rawNested = await readZipEntryBytesFromBlob(blob, nestedApkEntry);
+    if (rawNested) {
+      const nestedCopy = new Uint8Array(rawNested.byteLength);
+      nestedCopy.set(rawNested);
+      const nestedMeta = await extractZipMetadataFromBlob(
+        new Blob([nestedCopy]),
+        nestedApkEntry.fileName
+      );
+      if (nestedMeta && (nestedMeta.source === 'axml' || nestedMeta.source === 'manifest')) {
+        return nestedMeta;
+      }
+    }
+  }
+
+  // 5. macOS Info.plist
+  const infoPlistEntry = pickZipEntry(
+    scan.entries,
+    (p) => p.endsWith('/Info.plist') || p === 'Info.plist'
+  );
+  if (infoPlistEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, infoPlistEntry);
+    if (raw) {
+      const plist = new TextDecoder('utf-8', { fatal: false }).decode(raw);
+      const shortVer = plist.match(
+        /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/i
+      )?.[1];
+      const buildVer = plist.match(
+        /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/i
+      )?.[1];
+      if (shortVer || buildVer) {
+        const vName = (shortVer || buildVer || '1.0.0').trim();
+        const numericBuild = buildVer ? parseInt(buildVer, 10) : NaN;
+        return {
+          versionName: vName,
+          versionCode:
+            Number.isFinite(numericBuild) && numericBuild > 0
+              ? numericBuild
+              : deriveVersionCodeFromSemver(vName),
+          source: 'archive',
+          sourceLabel: 'Extracted from Info.plist',
+        };
+      }
+    }
+  }
+
+  // 6. Windows AppxManifest.xml
+  const appxEntry = pickZipEntry(scan.entries, (p) => p === 'AppxManifest.xml');
+  if (appxEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, appxEntry);
+    if (raw) {
+      const xml = new TextDecoder('utf-8', { fatal: false }).decode(raw);
+      const identityVer = xml.match(/<Identity[^>]*\bVersion\s*=\s*["']([^"']+)["']/i)?.[1];
+      if (identityVer) {
+        const clean = identityVer.trim();
+        return {
+          versionName: clean,
+          versionCode: deriveVersionCodeFromSemver(clean),
+          source: 'archive',
+          sourceLabel: 'Extracted from AppxManifest.xml',
+        };
+      }
+    }
+  }
+
+  // 7. package.json
+  const pkgJsonEntry = pickZipEntry(
+    scan.entries,
+    (p) => p === 'package.json' || p.endsWith('/package.json')
+  );
+  if (pkgJsonEntry) {
+    const raw = await readZipEntryBytesFromBlob(blob, pkgJsonEntry);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
+        const ver = String(parsed.version ?? '').trim();
+        if (ver) {
+          return {
+            versionName: ver,
+            versionCode: deriveVersionCodeFromSemver(ver),
+            source: 'archive',
+            sourceLabel: 'Extracted from package.json',
+            detectedName: typeof parsed.name === 'string' ? parsed.name : undefined,
+          };
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return null;
+}
+
 const MAX_IN_MEMORY_INSPECT_BYTES = 80 * 1024 * 1024;
 
 export async function extractBuildMetadataFromFile(file: File): Promise<BuildMetadataResult> {
+  try {
+    const targeted = await extractZipMetadataFromBlob(file, file.name);
+    if (targeted) return targeted;
+  } catch {
+    // Fall through to full-buffer / filename fallback
+  }
+
   if (file.size <= MAX_IN_MEMORY_INSPECT_BYTES) {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());

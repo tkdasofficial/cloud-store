@@ -862,6 +862,7 @@ Deno.serve(async (req: Request) => {
       const sha256Checksum = body.sha256Checksum ? String(body.sha256Checksum) : null;
       const md5Checksum = body.md5Checksum ? String(body.md5Checksum) : null;
       const headerBase64 = typeof body.headerBase64 === 'string' ? body.headerBase64 : '';
+      const tailBase64 = typeof body.tailBase64 === 'string' ? body.tailBase64 : '';
 
       if (!productId || !version || !rawFileName || !Number.isFinite(totalBytes) || totalBytes <= 0) {
         return jsonResponse(req, 400, {
@@ -881,10 +882,12 @@ Deno.serve(async (req: Request) => {
       }
 
       const headerBytes = headerBase64 ? decodeBase64Bytes(headerBase64) : undefined;
+      const tailBytes = tailBase64 ? decodeBase64Bytes(tailBase64) : undefined;
       const pkgCheck = validatePackageExtensionAndHeader(
         product.category as ProductTypeId,
         rawFileName,
-        headerBytes
+        headerBytes,
+        tailBytes
       );
       if (!pkgCheck.valid) {
         return jsonResponse(req, 400, { ok: false, error: pkgCheck.error });

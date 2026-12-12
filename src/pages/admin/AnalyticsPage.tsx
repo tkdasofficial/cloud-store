@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { RefreshCw } from 'lucide-react';
 import { supabase } from '../../../supabase/config/index.ts';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, AdminUserDirectoryItem, ProductCategory } from '../../types/store';
 import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
+  ADMIN_ICON_BTN,
   AdminEmptyState,
   AdminErrorBanner,
   AdminLoadingState,
   AdminPageHeader,
+  AdminSegmentedTabs,
   AdminStatStrip,
+  AdminSurface,
 } from './AdminShared';
 
 type DateRangeKey = '7d' | '30d' | '90d' | 'all';
+type MetricAxis = 'downloads' | 'revenue';
 
 interface DownloadAnalyticsRow {
   id: string;
@@ -23,18 +29,12 @@ interface DownloadAnalyticsRow {
   downloaded_at: string;
 }
 
-const CATEGORY_BAR_COLORS: Record<ProductCategory, string> = {
-  apps: 'bg-[#090909] dark:bg-white',
-  games: 'bg-[#404040] dark:bg-[#D4D4D4]',
-  books: 'bg-[#737373] dark:bg-[#9E9E9E]',
-  assets: 'bg-[#A3A3A3] dark:bg-[#737373]',
-};
-
 export const AnalyticsPage: React.FC = () => {
   const { products } = useStore();
 
   const [range, setRange] = useState<DateRangeKey>('30d');
   const [typeFilter, setTypeFilter] = useState<'all' | ProductCategory>('all');
+  const [metricAxis, setMetricAxis] = useState<MetricAxis>('downloads');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -157,13 +157,21 @@ export const AnalyticsPage: React.FC = () => {
 
     return Array.from(map.values())
       .filter((item) => item.downloads > 0 || item.revenue > 0)
-      .sort((a, b) => b.downloads - a.downloads || b.revenue - a.revenue)
+      .sort((a, b) =>
+        metricAxis === 'revenue'
+          ? b.revenue - a.revenue || b.downloads - a.downloads
+          : b.downloads - a.downloads || b.revenue - a.revenue
+      )
       .slice(0, 8);
-  }, [products, scopedDownloads, scopedOrders, typeFilter]);
+  }, [metricAxis, products, scopedDownloads, scopedOrders, typeFilter]);
 
-  const maxProductDownloads = useMemo(
-    () => Math.max(1, ...topProducts.map((p) => p.downloads)),
-    [topProducts]
+  const maxProductValue = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...topProducts.map((p) => (metricAxis === 'revenue' ? p.revenue : p.downloads))
+      ),
+    [metricAxis, topProducts]
   );
 
   const categoryPerformance = useMemo(() => {
@@ -178,53 +186,70 @@ export const AnalyticsPage: React.FC = () => {
     });
   }, [products, scopedDownloads, scopedOrders]);
 
-  const maxCategoryDownloads = useMemo(
-    () => Math.max(1, ...categoryPerformance.map((c) => c.downloads)),
-    [categoryPerformance]
+  const maxCategoryValue = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...categoryPerformance.map((c) => (metricAxis === 'revenue' ? c.revenue : c.downloads))
+      ),
+    [categoryPerformance, metricAxis]
   );
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title="Analytics" />
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Analytics"
+        subtitle="Live downloads, paid orders, and category breakdown."
+        action={
+          <button
+            type="button"
+            onClick={loadAnalytics}
+            aria-label="Refresh analytics"
+            className={ADMIN_ICON_BTN}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        }
+      />
 
-      {/* Filter Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {(
-            [
-              { id: '7d', label: '7 Days' },
-              { id: '30d', label: '30 Days' },
-              { id: '90d', label: '90 Days' },
-              { id: 'all', label: 'All Time' },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRange(r.id)}
-              className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
-                range === r.id
-                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+      {/* Unified Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AdminSegmentedTabs
+          layoutId="analytics-range-tab"
+          value={range}
+          onChange={setRange}
+          items={[
+            { id: '7d', label: '7D' },
+            { id: '30d', label: '30D' },
+            { id: '90d', label: '90D' },
+            { id: 'all', label: 'All Time' },
+          ]}
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <AdminSegmentedTabs
+            layoutId="analytics-axis-tab"
+            value={metricAxis}
+            onChange={setMetricAxis}
+            items={[
+              { id: 'downloads', label: 'Downloads' },
+              { id: 'revenue', label: 'Revenue' },
+            ]}
+          />
+
+          <select
+            aria-label="Filter analytics by product type"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
+            className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+          >
+            <option value="all">All Types</option>
+            <option value="apps">Apps</option>
+            <option value="games">Games</option>
+            <option value="books">Books</option>
+            <option value="assets">Assets</option>
+          </select>
         </div>
-
-        <select
-          aria-label="Filter analytics by product type"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
-          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
-        >
-          <option value="all">All Product Types</option>
-          <option value="apps">Apps</option>
-          <option value="games">Games</option>
-          <option value="books">Books</option>
-          <option value="assets">Assets</option>
-        </select>
       </div>
 
       {error && <AdminErrorBanner message={error} onRetry={loadAnalytics} />}
@@ -246,10 +271,18 @@ export const AnalyticsPage: React.FC = () => {
             ]}
           />
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Top Products */}
-            <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
-              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Top Products</h2>
+            <AdminSurface className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                  Top Products
+                </h2>
+                <span className="text-[11px] font-medium capitalize text-[#737373] dark:text-[#8A8A8A]">
+                  By {metricAxis}
+                </span>
+              </div>
+
               {topProducts.length === 0 ? (
                 <div className="mt-4">
                   <AdminEmptyState
@@ -258,23 +291,28 @@ export const AnalyticsPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div className="mt-4 space-y-3.5">
+                <div className="mt-5 space-y-4">
                   {topProducts.map((item) => {
-                    const rawPct = Math.round((item.downloads / maxProductDownloads) * 100);
+                    const val = metricAxis === 'revenue' ? item.revenue : item.downloads;
+                    const rawPct = val > 0 ? Math.round((val / maxProductValue) * 100) : 0;
                     const pct = Number.isFinite(rawPct) ? rawPct : 0;
                     return (
                       <div key={item.id}>
-                        <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <span className="truncate font-semibold text-[#090909] dark:text-white">{item.name}</span>
-                          <span className="font-mono-tabular shrink-0 text-[#737373] dark:text-[#808080]">
+                        <div className="flex items-center justify-between gap-3 text-[12px]">
+                          <span className="truncate font-semibold text-[#090909] dark:text-white">
+                            {item.name}
+                          </span>
+                          <span className="font-mono-tabular shrink-0 text-[#737373] dark:text-[#8A8A8A]">
                             {item.downloads} dl
                             {item.revenue > 0 ? ` · ${formatPrice(item.revenue)}` : ''}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F5F5F5] dark:bg-[#262626]">
-                          <div
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#222222]">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${val > 0 ? Math.max(4, pct) : 0}%` }}
+                            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                             className="h-full rounded-full bg-[#090909] dark:bg-white"
-                            style={{ width: `${Math.max(4, pct)}%` }}
                           />
                         </div>
                       </div>
@@ -282,43 +320,51 @@ export const AnalyticsPage: React.FC = () => {
                   })}
                 </div>
               )}
-            </section>
+            </AdminSurface>
 
             {/* Category Breakdown */}
-            <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
-              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Breakdown by Product Type</h2>
-              <div className="mt-4 space-y-3.5">
+            <AdminSurface className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                  Breakdown by Type
+                </h2>
+                <span className="text-[11px] font-medium capitalize text-[#737373] dark:text-[#8A8A8A]">
+                  By {metricAxis}
+                </span>
+              </div>
+
+              <div className="mt-5 space-y-4">
                 {categoryPerformance.map((row) => {
-                  const rawPct =
-                    row.downloads > 0
-                      ? Math.round((row.downloads / maxCategoryDownloads) * 100)
-                      : 0;
+                  const val = metricAxis === 'revenue' ? row.revenue : row.downloads;
+                  const rawPct = val > 0 ? Math.round((val / maxCategoryValue) * 100) : 0;
                   const pct = Number.isFinite(rawPct) ? rawPct : 0;
                   return (
                     <div key={row.type}>
-                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <div className="flex items-center justify-between gap-3 text-[12px]">
                         <span className="font-semibold capitalize text-[#090909] dark:text-white">
                           {row.type}{' '}
-                          <span className="font-mono-tabular font-normal text-[#737373] dark:text-[#808080]">
-                            ({row.listings} listings)
+                          <span className="font-mono-tabular font-normal text-[#737373] dark:text-[#8A8A8A]">
+                            · {row.listings}
                           </span>
                         </span>
-                        <span className="font-mono-tabular text-[#737373] dark:text-[#808080]">
+                        <span className="font-mono-tabular text-[#737373] dark:text-[#8A8A8A]">
                           {row.downloads} dl
                           {row.revenue > 0 ? ` · ${formatPrice(row.revenue)}` : ''}
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F5F5F5] dark:bg-[#262626]">
-                        <div
-                          className={`h-full rounded-full ${CATEGORY_BAR_COLORS[row.type]}`}
-                          style={{ width: `${pct}%` }}
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#222222]">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${val > 0 ? Math.max(4, pct) : 0}%` }}
+                          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                          className="h-full rounded-full bg-[#090909] dark:bg-white"
                         />
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </section>
+            </AdminSurface>
           </div>
         </>
       )}

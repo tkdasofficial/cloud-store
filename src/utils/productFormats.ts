@@ -1,4 +1,9 @@
 import type { ProductCategory } from '../types/store';
+import { normalizeSupportedPlatforms, type SupportedPlatform } from './catalog';
+import { scanZipDirectoryFromBlob } from './zipInspect';
+
+export const IMAGE_ICON_ACCEPT_ATTR = '.png,.webp,.svg,.jpg,.jpeg';
+export const IMAGE_GALLERY_ACCEPT_ATTR = '.webp,.png,.jpg,.jpeg';
 
 export const ANDROID_FORMATS = ['APK', 'AAB', 'XAPK', 'APKS', 'APKM', 'OBB'] as const;
 export const WINDOWS_FORMATS = ['EXE', 'MSI', 'MSIX', 'APPX', 'ZIP'] as const;
@@ -215,7 +220,8 @@ const ZIP_CONTAINER_FORMATS = new Set([
 export function validatePackageFileHeader(
   category: ProductCategory,
   fileName: string,
-  headerBytes?: Uint8Array
+  headerBytes?: Uint8Array,
+  zipEntryNames?: string[]
 ): { valid: boolean; format: string; error?: string } {
   const ext = getExtensionUpper(fileName);
   if (!ext) {
@@ -240,17 +246,31 @@ export function validatePackageFileHeader(
           error: 'Invalid APK file: ZIP archive signature missing.',
         };
       }
-      if (
-        containsAscii(headerBytes, 'BundleConfig.pb') ||
-        containsAscii(headerBytes, 'base/manifest/AndroidManifest.xml')
-      ) {
+      const normNames = (zipEntryNames ?? []).map((n) => n.replace(/\\/g, '/').replace(/^\/+/, ''));
+      const hasNames = normNames.length > 0;
+      const isDisguisedAab = hasNames
+        ? normNames.some(
+            (n) =>
+              n === 'BundleConfig.pb' ||
+              n === 'base/manifest/AndroidManifest.xml' ||
+              n.endsWith('/manifest/AndroidManifest.xml')
+          )
+        : containsAscii(headerBytes, 'BundleConfig.pb') ||
+          containsAscii(headerBytes, 'base/manifest/AndroidManifest.xml');
+
+      if (isDisguisedAab) {
         return {
           valid: false,
           format: ext,
           error: 'Android App Bundle (.aab) structure detected inside .apk filename. Rename to .aab or compile to .apk.',
         };
       }
-      if (!containsAscii(headerBytes, 'AndroidManifest.xml')) {
+
+      const hasAndroidManifest = hasNames
+        ? normNames.some((n) => n === 'AndroidManifest.xml')
+        : containsAscii(headerBytes, 'AndroidManifest.xml');
+
+      if (!hasAndroidManifest) {
         return {
           valid: false,
           format: ext,
@@ -344,30 +364,110 @@ export async function validateClientPackageFile(
   file: File
 ): Promise<{ valid: boolean; format: string; error?: string }> {
   const slice = await file.slice(0, Math.min(file.size, 512 * 1024)).arrayBuffer();
-  return validatePackageFileHeader(category, file.name, new Uint8Array(slice));
+  const ext = getExtensionUpper(file.name);
+  let zipEntryNames: string[] | undefined;
+
+  if (ext === 'APK' || ZIP_CONTAINER_FORMATS.has(ext)) {
+    const scan = await scanZipDirectoryFromBlob(file);
+    if (scan.entries.length > 0) {
+      zipEntryNames = scan.entries.map((e) => e.fileName);
+    }
+  }
+
+  return validatePackageFileHeader(category, file.name, new Uint8Array(slice), zipEntryNames);
+}
+
+export function getFormatsForPlatforms(
+  category: ProductCategory,
+  platforms: string[],
+  subCategory?: string
+): string[] {
+  const allowed = getAllowedFormatsForProduct(category, subCategory);
+  if (category !== 'apps' && category !== 'games') {
+    return allowed;
+  }
+
+  const normalized = normalizeSupportedPlatforms(platforms);
+  if (normalized.length === 0) {
+    return allowed;
+  }
+
+  const seen = new Set<string>();
+  const scoped: string[] = [];
+  for (const os of normalized) {
+    const group = PLATFORM_FORMAT_GROUPS[os];
+    for (const fmt of group) {
+      if (allowed.includes(fmt) && !seen.has(fmt)) {
+        seen.add(fmt);
+        scoped.push(fmt);
+      }
+    }
+    if (os === 'Windows' && category === 'games' && allowed.includes('APPIMAGE') && !seen.has('APPIMAGE')) {
+      seen.add('APPIMAGE');
+      scoped.push('APPIMAGE');
+    }
+  }
+  return scoped.length > 0 ? scoped : allowed;
+}
+
+export function detectPlatformsFromFormat(
+  format: string,
+  fallbackPlatforms: string[] = []
+): SupportedPlatform[] {
+  const fmt = format.trim().replace(/^\./, '').toUpperCase();
+  if ((ANDROID_FORMATS as readonly string[]).includes(fmt)) {
+    return ['Android'];
+  }
+  if ((WINDOWS_FORMATS as readonly string[]).includes(fmt) && fmt !== 'ZIP') {
+    return ['Windows'];
+  }
+  if ((MACOS_FORMATS as readonly string[]).includes(fmt) && fmt !== 'ZIP') {
+    return ['macOS'];
+  }
+  const normalizedFallback = normalizeSupportedPlatforms(fallbackPlatforms);
+  if (normalizedFallback.length > 0) {
+    return normalizedFallback;
+  }
+  return ['Android', 'Windows', 'macOS'];
+}
+
+function validateRasterImageHeader(ext: string, bytes: Uint8Array): { valid: boolean; error?: string } {
+  if (ext === 'WEBP') {
+    const ok = startsWithAscii(bytes, 'RIFF', 0) && startsWithAscii(bytes, 'WEBP', 8);
+    return ok ? { valid: true } : { valid: false, error: 'Invalid WebP image header.' };
+  }
+  if (ext === 'PNG') {
+    const ok =
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47;
+    return ok ? { valid: true } : { valid: false, error: 'Invalid PNG image header.' };
+  }
+  if (ext === 'JPG' || ext === 'JPEG') {
+    const ok = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    return ok ? { valid: true } : { valid: false, error: 'Invalid JPEG image header.' };
+  }
+  if (ext === 'GIF') {
+    const ok = startsWithAscii(bytes, 'GIF87a') || startsWithAscii(bytes, 'GIF89a');
+    return ok ? { valid: true } : { valid: false, error: 'Invalid GIF image header.' };
+  }
+  if (ext === 'BMP') {
+    const ok = startsWithAscii(bytes, 'BM');
+    return ok ? { valid: true } : { valid: false, error: 'Invalid BMP image header.' };
+  }
+  return { valid: false, error: `Unsupported image format .${ext.toLowerCase()}.` };
 }
 
 export async function validateClientMediaFile(
-  mediaType: 'icon' | 'screenshot' | 'preview' | 'promotional',
+  mediaType: 'icon' | 'screenshot' | 'preview' | 'promotional' | 'collection_hero',
   file: File
 ): Promise<{ valid: boolean; error?: string }> {
   const ext = getExtensionUpper(file.name);
   const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 64 * 1024)).arrayBuffer());
 
   if (mediaType === 'icon') {
-    if (ext === 'WEBP') {
-      const ok = startsWithAscii(bytes, 'RIFF', 0) && startsWithAscii(bytes, 'WEBP', 8);
-      return ok ? { valid: true } : { valid: false, error: 'Invalid WebP icon file.' };
-    }
-    if (ext === 'PNG') {
-      const ok =
-        bytes.length >= 8 &&
-        bytes[0] === 0x89 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x4e &&
-        bytes[3] === 0x47;
-      return ok ? { valid: true } : { valid: false, error: 'Invalid PNG icon file.' };
-    }
     if (ext === 'SVG') {
       const text = new TextDecoder().decode(bytes);
       if (!/<svg[\s>]/i.test(text)) {
@@ -378,6 +478,9 @@ export async function validateClientMediaFile(
       }
       return { valid: true };
     }
+    if (ext === 'WEBP' || ext === 'PNG') {
+      return validateRasterImageHeader(ext, bytes);
+    }
     return { valid: false, error: 'Product icons must be PNG, WebP, or SVG.' };
   }
 
@@ -387,8 +490,94 @@ export async function validateClientMediaFile(
       error: 'Screenshots, previews, and promotional artwork must be WebP (.webp) files.',
     };
   }
-  const ok = startsWithAscii(bytes, 'RIFF', 0) && startsWithAscii(bytes, 'WEBP', 8);
-  return ok ? { valid: true } : { valid: false, error: 'Invalid WebP image header.' };
+  return validateRasterImageHeader('WEBP', bytes);
+}
+
+async function convertImageFileToWebp(file: File): Promise<File> {
+  if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
+    throw new Error('Automatic WebP conversion is only supported in a browser context.');
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, bitmap.width);
+    canvas.height = Math.max(1, bitmap.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Could not initialize image conversion context.');
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((result) => resolve(result), 'image/webp', 0.92)
+    );
+    if (!blob) {
+      throw new Error('Failed to encode image as WebP.');
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'artwork';
+    return new File([blob], `${baseName}.webp`, {
+      type: 'image/webp',
+      lastModified: Date.now(),
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
+export async function prepareClientMediaFile(
+  mediaType: 'icon' | 'screenshot' | 'preview' | 'promotional' | 'collection_hero',
+  file: File
+): Promise<{ valid: boolean; file?: File; converted?: boolean; error?: string }> {
+  const ext = getExtensionUpper(file.name);
+  if (!ext) {
+    return { valid: false, error: 'Artwork file must include an extension.' };
+  }
+  const bytes = new Uint8Array(await file.slice(0, Math.min(file.size, 64 * 1024)).arrayBuffer());
+
+  if (mediaType === 'icon') {
+    if (ext === 'SVG') {
+      const direct = await validateClientMediaFile('icon', file);
+      return direct.valid ? { valid: true, file, converted: false } : { valid: false, error: direct.error };
+    }
+    if (ext === 'PNG' || ext === 'WEBP') {
+      const check = validateRasterImageHeader(ext, bytes);
+      return check.valid ? { valid: true, file, converted: false } : { valid: false, error: check.error };
+    }
+    if (ext === 'JPG' || ext === 'JPEG' || ext === 'GIF' || ext === 'BMP') {
+      const check = validateRasterImageHeader(ext, bytes);
+      if (!check.valid) return { valid: false, error: check.error };
+      try {
+        const webpFile = await convertImageFileToWebp(file);
+        return { valid: true, file: webpFile, converted: true };
+      } catch (err) {
+        return {
+          valid: false,
+          error: err instanceof Error ? err.message : 'Could not convert icon image to WebP.',
+        };
+      }
+    }
+    return { valid: false, error: 'Product icons must be PNG, WebP, JPG, or SVG.' };
+  }
+
+  if (ext === 'WEBP') {
+    const check = validateRasterImageHeader('WEBP', bytes);
+    return check.valid ? { valid: true, file, converted: false } : { valid: false, error: check.error };
+  }
+
+  if (ext === 'PNG' || ext === 'JPG' || ext === 'JPEG' || ext === 'GIF' || ext === 'BMP') {
+    const check = validateRasterImageHeader(ext, bytes);
+    if (!check.valid) return { valid: false, error: check.error };
+    try {
+      const webpFile = await convertImageFileToWebp(file);
+      return { valid: true, file: webpFile, converted: true };
+    } catch (err) {
+      return {
+        valid: false,
+        error: err instanceof Error ? err.message : 'Could not convert artwork to WebP.',
+      };
+    }
+  }
+
+  return { valid: false, error: 'Gallery artwork must be WebP, PNG, or JPG.' };
 }
 
 export function formatBytesReadable(bytes: number): string {

@@ -39,9 +39,13 @@ import {
   validatePublishReadiness,
 } from './catalog';
 import {
+  detectPlatformsFromFormat,
   getAllowedFormatsForProduct,
+  getFormatsForPlatforms,
+  validateClientPackageFile,
   validatePackageFileHeader,
 } from './productFormats';
+import { buildZipValidationTailSlice } from './zipInspect';
 import {
   compilePackageFormat,
   getAvailableCompilationTargets,
@@ -50,6 +54,7 @@ import {
 import {
   deriveVersionCodeFromSemver,
   extractBuildMetadata,
+  extractBuildMetadataFromFile,
 } from './buildMetadata';
 import { unzipSync, zipSync } from 'fflate';
 import {
@@ -1407,4 +1412,70 @@ test('automatic build metadata extractor reads Version Name and Version Code fro
   assert.equal(deriveVersionCodeFromSemver('2.4.1'), 20401);
 });
 
+test('automatic platform detection resolves Android, Windows, macOS, and preserves fallback platforms cleanly', () => {
+  assert.deepEqual(detectPlatformsFromFormat('apk'), ['Android']);
+  assert.deepEqual(detectPlatformsFromFormat('.aab'), ['Android']);
+  assert.deepEqual(detectPlatformsFromFormat('xapk'), ['Android']);
+  assert.deepEqual(detectPlatformsFromFormat('exe'), ['Windows']);
+  assert.deepEqual(detectPlatformsFromFormat('msix'), ['Windows']);
+  assert.deepEqual(detectPlatformsFromFormat('dmg'), ['macOS']);
+  assert.deepEqual(detectPlatformsFromFormat('pkg'), ['macOS']);
+  assert.deepEqual(detectPlatformsFromFormat('pdf', ['Android']), ['Android']);
+  assert.deepEqual(detectPlatformsFromFormat('zip', []), ['Android', 'Windows', 'macOS']);
+
+  assert.deepEqual(getFormatsForPlatforms('apps', ['Android']), ['APK', 'AAB', 'XAPK', 'APKS', 'APKM', 'OBB']);
+  assert.deepEqual(getFormatsForPlatforms('apps', ['Windows']), ['EXE', 'MSI', 'MSIX', 'APPX', 'ZIP']);
+  assert.deepEqual(getFormatsForPlatforms('apps', ['macOS']), ['APP', 'DMG', 'PKG', 'ZIP']);
+  assert.equal(getFormatsForPlatforms('games', ['Windows']).includes('APPIMAGE'), true);
+});
+
+test('large APK validation and metadata extraction succeed when AndroidManifest.xml sits past the first 512 KB', async () => {
+  const axmlBytes = buildSyntheticAxmlManifest({
+    versionName: '7.5.2',
+    versionCode: 70502,
+    packageName: 'cloud.heaven.largeapp',
+  });
+  const bigDex = new Uint8Array(700 * 1024); // > 512 KB header slice
+  bigDex.fill(0x41);
+
+  const largeApkZip = zipSync(
+    {
+      'classes.dex': bigDex,
+      'AndroidManifest.xml': axmlBytes,
+    },
+    { level: 0 }
+  );
+  const apkFile = new File([new Uint8Array(largeApkZip)], 'large-app.apk', {
+    type: 'application/vnd.android.package-archive',
+  });
+
+  const check = await validateClientPackageFile('apps', apkFile);
+  assert.equal(check.valid, true, check.error);
+  assert.equal(check.format, 'APK');
+
+  const tailSlice = await buildZipValidationTailSlice(apkFile);
+  assert.ok(tailSlice && tailSlice.length > 0);
+  assert.equal(new TextDecoder().decode(tailSlice).includes('AndroidManifest.xml'), true);
+
+  const meta = await extractBuildMetadataFromFile(apkFile);
+  assert.equal(meta.versionName, '7.5.2');
+  assert.equal(meta.versionCode, 70502);
+  assert.equal(meta.packageName, 'cloud.heaven.largeapp');
+  assert.equal(meta.source, 'axml');
+
+  // Disguised AAB with > 512 KB prefix is also still caught via Central Directory
+  const disguisedAabZip = zipSync(
+    {
+      'classes.dex': bigDex,
+      'BundleConfig.pb': new Uint8Array([1, 2, 3]),
+      'base/manifest/AndroidManifest.xml': new TextEncoder().encode('<manifest/>'),
+    },
+    { level: 0 }
+  );
+  const fakeApk = new File([new Uint8Array(disguisedAabZip)], 'disguised.apk', {
+    type: 'application/vnd.android.package-archive',
+  });
+  const aabCheck = await validateClientPackageFile('apps', fakeApk);
+  assert.equal(aabCheck.valid, false);
+});
 

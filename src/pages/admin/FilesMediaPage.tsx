@@ -9,15 +9,21 @@ import type {
 } from '../../types/store';
 import { toFiniteNumber } from '../../utils/catalog';
 import { formatBytesReadable } from '../../utils/productFormats';
+import { DriveMediaImage } from '../../components/DriveMediaImage';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SUBTLE,
+  ADMIN_ICON_BTN,
   AdminConfirmDialog,
   AdminEmptyState,
   AdminErrorBanner,
   AdminFilterBar,
   AdminLoadingState,
   AdminPageHeader,
+  AdminSegmentedTabs,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
 
@@ -157,15 +163,16 @@ export const FilesMediaPage: React.FC = () => {
   const latestAudit = audits[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Files & Media"
+        subtitle="Google Drive asset verification, binaries, and integrity audits."
         action={
           <button
             type="button"
             disabled={runningAudit}
             onClick={handleRunFullAudit}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            className={ADMIN_BTN_PRIMARY}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${runningAudit ? 'animate-spin' : ''}`} />
             <span>{runningAudit ? 'Auditing...' : 'Run Drive Audit'}</span>
@@ -180,7 +187,7 @@ export const FilesMediaPage: React.FC = () => {
           { label: 'Release Binaries', value: versions.length },
           { label: 'Tracked Storage', value: formatBytesReadable(totalBytes) },
           {
-            label: 'Missing Files (Audit)',
+            label: 'Missing Files',
             value: latestAudit
               ? toFiniteNumber(latestAudit.missing_binaries_count, 0) +
                 toFiniteNumber(latestAudit.missing_media_count, 0)
@@ -191,36 +198,26 @@ export const FilesMediaPage: React.FC = () => {
 
       {error && <AdminErrorBanner message={error} onRetry={loadFiles} />}
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-        {(
-          [
-            { id: 'media', label: 'Artwork' },
-            { id: 'binaries', label: 'Release Binaries' },
-            { id: 'audits', label: 'Drive Audits' },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
-              tab === item.id
-                ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {tab !== 'audits' && (
-        <AdminFilterBar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Filter by filename, product, or Drive ID..."
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <AdminSegmentedTabs
+          layoutId="files-tab"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'media', label: 'Artwork', count: media.length },
+            { id: 'binaries', label: 'Release Binaries', count: versions.length },
+            { id: 'audits', label: 'Drive Audits', count: audits.length },
+          ]}
         />
-      )}
+
+        {tab !== 'audits' && (
+          <AdminFilterBar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Filter filename, product, ID..."
+          />
+        )}
+      </div>
 
       {loading ? (
         <AdminLoadingState label="Inspecting Google Drive assets..." />
@@ -231,61 +228,73 @@ export const FilesMediaPage: React.FC = () => {
             description="Upload icons, WebP screenshots, previews, or collection hero artwork from Products or Collections."
           />
         ) : (
-          <div className="space-y-2.5">
-            {filteredMedia.map((m) => {
-              const check = verifiedResults[m.id];
-              const linkedName = m.productId
-                ? productNameMap.get(m.productId) || m.productId
-                : m.collectionId
-                ? `Collection: ${m.collectionId}`
-                : 'Unlinked';
-              return (
-                <article
-                  key={m.id}
-                  className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[14px] bg-[#F5F5F5] dark:bg-[#1E1E1E]">
-                      <img src={m.url} alt={m.fileName} className="h-full w-full object-cover" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{m.fileName}</p>
-                        {check && (
-                          <AdminStatusBadge
-                            label={check.exists ? 'Drive OK' : 'Missing'}
-                            emphasis={check.exists ? 'solid' : 'subtle'}
-                          />
-                        )}
+          <AdminSurface>
+            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+              {filteredMedia.map((m) => {
+                const check = verifiedResults[m.id];
+                const linkedName = m.productId
+                  ? productNameMap.get(m.productId) || m.productId
+                  : m.collectionId
+                  ? `Collection: ${m.collectionId}`
+                  : 'Unlinked';
+                return (
+                  <article
+                    key={m.id}
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#F2F2F2] dark:bg-[#1E1E1E]">
+                        <DriveMediaImage
+                          src={m.url}
+                          alt={m.fileName}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                        {linkedName} · <span className="capitalize">{m.mediaType}</span> · {formatBytesReadable(m.fileSizeBytes)}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">
+                            {m.fileName}
+                          </p>
+                          {check && (
+                            <AdminStatusBadge
+                              label={check.exists ? 'Drive OK' : 'Missing'}
+                              emphasis="solid"
+                            />
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                          {linkedName} · <span className="capitalize">{m.mediaType}</span> ·{' '}
+                          <span className="font-mono-tabular">
+                            {formatBytesReadable(m.fileSizeBytes)}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 sm:shrink-0">
-                    <button
-                      type="button"
-                      disabled={verifyingId === m.id}
-                      onClick={() => handleVerifyDriveFile(m.id, m.driveFileId)}
-                      className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-                    >
-                      {verifyingId === m.id ? 'Checking...' : 'Verify'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteMediaTarget(m)}
-                      aria-label={`Delete ${m.fileName}`}
-                      className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                    <div className="flex items-center gap-1.5 sm:shrink-0">
+                      <button
+                        type="button"
+                        disabled={verifyingId === m.id}
+                        onClick={() => handleVerifyDriveFile(m.id, m.driveFileId)}
+                        className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
+                      >
+                        {verifyingId === m.id ? 'Checking...' : 'Verify'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteMediaTarget(m)}
+                        aria-label={`Delete ${m.fileName}`}
+                        title="Delete"
+                        className={ADMIN_ICON_BTN}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </AdminSurface>
         )
       ) : tab === 'binaries' ? (
         filteredBinaries.length === 0 ? (
@@ -294,51 +303,56 @@ export const FilesMediaPage: React.FC = () => {
             description="Private downloadable installers uploaded in the Product Editor or Versions page will appear here."
           />
         ) : (
-          <div className="space-y-2.5">
-            {filteredBinaries.map((v) => {
-              const check = verifiedResults[v.id];
-              const prodName = productNameMap.get(v.product_id) || v.product_id;
-              return (
-                <article
-                  key={v.id}
-                  className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
-                      <HardDrive className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{v.file_name}</p>
-                        <AdminStatusBadge
-                          label={v.upload_status}
-                          emphasis={v.upload_status === 'ready' ? 'solid' : 'subtle'}
-                        />
-                        {check && (
-                          <AdminStatusBadge
-                            label={check.exists ? 'Drive OK' : 'Missing'}
-                            emphasis={check.exists ? 'solid' : 'subtle'}
-                          />
-                        )}
-                      </div>
-                      <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                        {prodName} · v{v.version} · {v.file_format} · {v.file_size_label} · {v.status}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={verifyingId === v.id}
-                    onClick={() => handleVerifyDriveFile(v.id, v.drive_file_id)}
-                    className="min-h-[38px] shrink-0 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+          <AdminSurface>
+            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+              {filteredBinaries.map((v) => {
+                const check = verifiedResults[v.id];
+                const prodName = productNameMap.get(v.product_id) || v.product_id;
+                return (
+                  <article
+                    key={v.id}
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
-                    {verifyingId === v.id ? 'Checking...' : 'Verify Binary'}
-                  </button>
-                </article>
-              );
-            })}
-          </div>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                        <HardDrive className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">
+                            {v.file_name}
+                          </p>
+                          <AdminStatusBadge
+                            label={v.upload_status}
+                            emphasis={v.upload_status === 'ready' ? 'solid' : 'subtle'}
+                          />
+                          {check && (
+                            <AdminStatusBadge
+                              label={check.exists ? 'Drive OK' : 'Missing'}
+                              emphasis="solid"
+                            />
+                          )}
+                        </div>
+                        <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                          {prodName} · v{v.version} · {v.file_format} · {v.file_size_label} ·{' '}
+                          {v.status}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={verifyingId === v.id}
+                      onClick={() => handleVerifyDriveFile(v.id, v.drive_file_id)}
+                      className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
+                    >
+                      {verifyingId === v.id ? 'Checking...' : 'Verify Binary'}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </AdminSurface>
         )
       ) : audits.length === 0 ? (
         <AdminEmptyState
@@ -346,51 +360,51 @@ export const FilesMediaPage: React.FC = () => {
           description='Run "Run Drive Audit" above to verify folders, product.json files, media, and release binaries.'
         />
       ) : (
-        <div className="space-y-3">
-          {audits.map((a) => {
-            const missingBinaries = toFiniteNumber(a.missing_binaries_count, 0);
-            const missingMedia = toFiniteNumber(a.missing_media_count, 0);
-            const totalProducts = toFiniteNumber(a.total_products, 0);
-            const repairedCount = toFiniteNumber(a.repaired_count, 0);
-            const missingCount = missingBinaries + missingMedia;
-            return (
-              <article
-                key={a.id}
-                className="rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[13px] font-bold text-[#090909] dark:text-white">
-                    {missingCount > 0 ? (
-                      <ShieldAlert className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
-                    )}
-                    <span>
-                      {totalProducts} products · {repairedCount} repaired · {missingBinaries} missing binaries · {missingMedia} missing media
+        <AdminSurface>
+          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            {audits.map((a) => {
+              const missingBinaries = toFiniteNumber(a.missing_binaries_count, 0);
+              const missingMedia = toFiniteNumber(a.missing_media_count, 0);
+              const totalProducts = toFiniteNumber(a.total_products, 0);
+              const repairedCount = toFiniteNumber(a.repaired_count, 0);
+              const missingCount = missingBinaries + missingMedia;
+              return (
+                <article key={a.id} className="px-5 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[13px] font-bold text-[#090909] dark:text-white">
+                      {missingCount > 0 ? (
+                        <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626] dark:text-[#EF4444]" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#22C55E]" />
+                      )}
+                      <span className="font-mono-tabular">
+                        {totalProducts} products · {repairedCount} repaired · {missingBinaries}{' '}
+                        missing binaries · {missingMedia} missing media
+                      </span>
+                    </div>
+                    <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      {formatShortDateTime(a.created_at)}
                     </span>
                   </div>
-                  <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#808080]">
-                    {formatShortDateTime(a.created_at)}
-                  </span>
-                </div>
 
-                {(a.report.missingDriveBinaries.length > 0 ||
-                  a.report.missingDriveMedia.length > 0) && (
-                  <div className="mt-3 space-y-1 rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[12px] font-medium text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
-                    {a.report.missingDriveBinaries.map((mb, i) => (
-                      <p key={`mb-${i}`}>
-                        Missing binary: {mb.fileName} (v{mb.version})
-                      </p>
-                    ))}
-                    {a.report.missingDriveMedia.map((mm, i) => (
-                      <p key={`mm-${i}`}>Missing media: {mm.fileName}</p>
-                    ))}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+                  {(a.report.missingDriveBinaries.length > 0 ||
+                    a.report.missingDriveMedia.length > 0) && (
+                    <div className="mt-2.5 space-y-1 border-t border-[#F0F0F0] pt-2.5 text-[12px] font-medium text-[#525252] dark:border-[#1F1F1F] dark:text-[#B3B3B3]">
+                      {a.report.missingDriveBinaries.map((mb, i) => (
+                        <p key={`mb-${i}`}>
+                          Missing binary: {mb.fileName} (v{mb.version})
+                        </p>
+                      ))}
+                      {a.report.missingDriveMedia.map((mm, i) => (
+                        <p key={`mm-${i}`}>Missing media: {mm.fileName}</p>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </AdminSurface>
       )}
 
       <AdminConfirmDialog

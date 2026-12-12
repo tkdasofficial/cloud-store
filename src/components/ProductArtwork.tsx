@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Product, ProductCategory } from '../types/store';
+import { DriveMediaImage } from './DriveMediaImage';
 
 interface ProductArtworkProps {
   product: Pick<Product, 'name' | 'category' | 'artworkUrl' | 'artworkVariant' | 'subCategory'>;
@@ -24,6 +25,10 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
 }) => {
   const [imgError, setImgError] = useState(false);
 
+  useEffect(() => {
+    setImgError(false);
+  }, [product.artworkUrl]);
+
   const aspectClass =
     aspect === 'landscape'
       ? 'aspect-[4/3]'
@@ -38,7 +43,7 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
       <div
         className={`relative overflow-hidden bg-[#EBEBEB] dark:bg-[#1E1E1E] ${aspectClass} ${className}`}
       >
-        <img
+        <DriveMediaImage
           src={product.artworkUrl}
           alt={`${product.name} artwork`}
           referrerPolicy="no-referrer"

@@ -5,6 +5,9 @@ import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, OrderPaymentStatus } from '../../types/store';
 import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SECONDARY,
+  ADMIN_BTN_SUBTLE,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -14,6 +17,7 @@ import {
   AdminPageHeader,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
 
@@ -94,8 +98,11 @@ export const OrdersPaymentsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title="Orders & Payments" />
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Orders & Payments"
+        subtitle="Transaction history, receipts, and refund controls."
+      />
 
       <AdminStatStrip
         columns={4}
@@ -122,7 +129,7 @@ export const OrdersPaymentsPage: React.FC = () => {
           aria-label="Filter by payment status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | OrderPaymentStatus)}
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
+          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
         >
           <option value="all">All Payments</option>
           <option value="paid">Paid</option>
@@ -140,58 +147,60 @@ export const OrdersPaymentsPage: React.FC = () => {
           description="Completed paid product purchases will appear here with receipt numbers and refund controls."
         />
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((order) => (
-            <article
-              key={order.id}
-              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
-                  <Receipt className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{order.productName}</h2>
-                    <AdminStatusBadge
-                      label={order.paymentStatus}
-                      emphasis={order.paymentStatus === 'paid' ? 'solid' : 'subtle'}
-                    />
+        <AdminSurface>
+          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            {filtered.map((order) => (
+              <article
+                key={order.id}
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                    <Receipt className="h-4 w-4" />
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                    {order.buyerEmail} · <span className="font-mono-tabular">{order.receiptCode}</span>
-                  </p>
-                  <p className="font-mono-tabular mt-0.5 text-[11px] font-semibold text-[#090909] dark:text-white">
-                    {formatPrice(order.priceCents)}{' '}
-                    <span className="font-normal text-[#737373] dark:text-[#808080]">
-                      · {formatShortDateTime(order.purchasedAt)}
-                    </span>
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        {order.productName}
+                      </h2>
+                      <AdminStatusBadge
+                        label={order.paymentStatus}
+                        emphasis={order.paymentStatus === 'paid' ? 'solid' : 'subtle'}
+                      />
+                    </div>
+                    <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      {order.buyerEmail} · <span className="font-mono-tabular">{order.receiptCode}</span> ·{' '}
+                      <span className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                        {formatPrice(order.priceCents)}
+                      </span>{' '}
+                      · <span className="font-mono-tabular">{formatShortDateTime(order.purchasedAt)}</span>
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-1.5 sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrder(order)}
-                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-                >
-                  Details
-                </button>
-                {order.paymentStatus === 'paid' && (
+                <div className="flex items-center gap-1.5 sm:shrink-0">
                   <button
                     type="button"
-                    onClick={() => setRefundTarget(order)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#090909] bg-white px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-white dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
+                    onClick={() => setSelectedOrder(order)}
+                    className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Refund</span>
+                    Details
                   </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                  {order.paymentStatus === 'paid' && (
+                    <button
+                      type="button"
+                      onClick={() => setRefundTarget(order)}
+                      className={`${ADMIN_BTN_SECONDARY} min-h-[36px] px-4`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Refund</span>
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </AdminSurface>
       )}
 
       {/* Order Details Drawer */}
@@ -202,36 +211,42 @@ export const OrdersPaymentsPage: React.FC = () => {
         onClose={() => setSelectedOrder(null)}
       >
         {selectedOrder && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-[#F5F5F5] p-4 text-[12px] dark:bg-[#1E1E1E]">
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-4 border-b border-[#E5E5E5] pb-4 text-[12px] dark:border-[#242424]">
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Amount</p>
-                <p className="font-mono-tabular mt-0.5 text-[15px] font-bold text-[#090909] dark:text-white">
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Amount</p>
+                <p className="font-mono-tabular mt-0.5 text-[16px] font-bold text-[#090909] dark:text-white">
                   {formatPrice(selectedOrder.priceCents)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Payment Status</p>
-                <p className="mt-0.5 font-bold capitalize text-[#090909] dark:text-white">{selectedOrder.paymentStatus}</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Payment Status</p>
+                <div className="mt-1">
+                  <AdminStatusBadge label={selectedOrder.paymentStatus} emphasis="solid" />
+                </div>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Buyer</p>
-                <p className="mt-0.5 truncate font-semibold text-[#090909] dark:text-white">{selectedOrder.buyerName}</p>
-                <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Buyer</p>
+                <p className="mt-0.5 truncate font-semibold text-[#090909] dark:text-white">
+                  {selectedOrder.buyerName}
+                </p>
+                <p className="truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
                   {selectedOrder.buyerEmail}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Provider &amp; Ref</p>
-                <p className="mt-0.5 font-semibold text-[#090909] dark:text-white">{selectedOrder.paymentProvider}</p>
-                <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Provider &amp; Ref</p>
+                <p className="mt-0.5 font-semibold text-[#090909] dark:text-white">
+                  {selectedOrder.paymentProvider}
+                </p>
+                <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
                   {selectedOrder.transactionRef}
                 </p>
               </div>
             </div>
 
             {selectedOrder.paymentStatus === 'refunded' && (
-              <div className="rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[12px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
+              <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 text-[12px] text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
                 <p className="font-bold">
                   Refunded on {formatShortDateTime(selectedOrder.refundedAt)}
                 </p>
@@ -242,7 +257,7 @@ export const OrdersPaymentsPage: React.FC = () => {
             )}
 
             {selectedOrder.paymentStatus === 'paid' && (
-              <div className="space-y-2 pt-2">
+              <div className="space-y-3">
                 <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Refund Reason
                 </label>
@@ -250,13 +265,13 @@ export const OrdersPaymentsPage: React.FC = () => {
                   type="text"
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
-                  className="min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                  className="min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
                 />
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
                     onClick={() => setRefundTarget(selectedOrder)}
-                    className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                    className={ADMIN_BTN_PRIMARY}
                   >
                     Process Refund
                   </button>

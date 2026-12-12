@@ -5,6 +5,9 @@ import { adminApi } from '../../services/adminApi';
 import type { AccountModerationStatus, AdminUserDirectoryItem } from '../../types/store';
 import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SECONDARY,
+  ADMIN_BTN_SUBTLE,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -14,6 +17,7 @@ import {
   AdminPageHeader,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminSurface,
   formatShortDate,
   formatShortDateTime,
 } from './AdminShared';
@@ -148,8 +152,11 @@ export const UsersManagementPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title="Users" />
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Users"
+        subtitle="Member directory, verification status, and account moderation."
+      />
 
       <AdminStatStrip
         columns={4}
@@ -172,7 +179,7 @@ export const UsersManagementPage: React.FC = () => {
           aria-label="Filter by account status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | AccountModerationStatus)}
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
+          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
         >
           <option value="all">All Status</option>
           <option value="active">Active</option>
@@ -183,7 +190,7 @@ export const UsersManagementPage: React.FC = () => {
           aria-label="Filter by role"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value as 'all' | 'user' | 'admin')}
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
+          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
         >
           <option value="all">All Roles</option>
           <option value="user">Regular Users</option>
@@ -199,39 +206,51 @@ export const UsersManagementPage: React.FC = () => {
           description="Try clearing search filters or wait for member signups."
         />
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((user) => (
-            <article
-              key={user.id}
-              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{user.fullName}</h2>
-                  {user.role === 'admin' && <AdminStatusBadge label="admin" emphasis="solid" />}
-                  {user.status !== 'active' && <AdminStatusBadge label={user.status} emphasis="solid" />}
+        <AdminSurface>
+          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            {filtered.map((user) => (
+              <article
+                key={user.id}
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F2F2] text-[13px] font-bold text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                    {(user.fullName || user.email || '?').slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        {user.fullName}
+                      </h2>
+                      {user.role === 'admin' && <AdminStatusBadge label="admin" emphasis="solid" />}
+                      {user.status !== 'active' && (
+                        <AdminStatusBadge label={user.status} emphasis="solid" />
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      {user.email}
+                      {user.verified ? ' · Verified' : ''} ·{' '}
+                      <span className="font-mono-tabular">
+                        Joined {formatShortDate(user.createdAt)} ·{' '}
+                        {toFiniteNumber(user.downloadCount, 0)} dl ·{' '}
+                        {toFiniteNumber(user.purchaseCount, 0)} orders (
+                        {formatPrice(toFiniteNumber(user.totalSpentCents, 0))})
+                      </span>
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                  {user.email}{user.verified ? ' · Verified' : ''}
-                </p>
-                <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
-                  Joined {formatShortDate(user.createdAt)} · {toFiniteNumber(user.downloadCount, 0)} downloads ·{' '}
-                  {toFiniteNumber(user.purchaseCount, 0)} orders ({formatPrice(toFiniteNumber(user.totalSpentCents, 0))})
-                </p>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                 <button
                   type="button"
                   onClick={() => openUserDrawer(user)}
-                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+                  className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
                 >
-                  Inspect Activity
+                  Inspect
                 </button>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </AdminSurface>
       )}
 
       {/* User Account & Activity Drawer */}
@@ -243,24 +262,28 @@ export const UsersManagementPage: React.FC = () => {
         maxWidthClass="sm:max-w-xl"
       >
         {selectedUser && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-[#F5F5F5] p-4 text-[12px] dark:bg-[#1E1E1E]">
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-4 border-b border-[#E5E5E5] pb-4 text-[12px] dark:border-[#242424]">
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Role</p>
-                <p className="mt-0.5 font-bold capitalize text-[#090909] dark:text-white">{selectedUser.role}</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Role</p>
+                <p className="mt-0.5 font-bold capitalize text-[#090909] dark:text-white">
+                  {selectedUser.role}
+                </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Account Status</p>
-                <p className="mt-0.5 font-bold capitalize text-[#090909] dark:text-white">{selectedUser.status}</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Account Status</p>
+                <div className="mt-0.5">
+                  <AdminStatusBadge label={selectedUser.status} emphasis="solid" />
+                </div>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Registered</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Registered</p>
                 <p className="font-mono-tabular mt-0.5 text-[#090909] dark:text-white">
                   {formatShortDate(selectedUser.createdAt)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Last Sign-In</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Last Sign-In</p>
                 <p className="font-mono-tabular mt-0.5 text-[#090909] dark:text-white">
                   {formatShortDateTime(selectedUser.lastSignInAt)}
                 </p>
@@ -268,37 +291,39 @@ export const UsersManagementPage: React.FC = () => {
             </div>
 
             {selectedUser.statusReason && (
-              <div className="rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[12px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
+              <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[12px] text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
                 <span className="font-bold">Status Note:</span> {selectedUser.statusReason}
               </div>
             )}
 
             {/* Moderation Controls (non-admin only) */}
             {selectedUser.role === 'admin' ? (
-              <div className="flex items-center gap-2 rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[12px] font-medium text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
-                <Shield className="h-4 w-4 shrink-0" />
+              <div className="flex items-center gap-2 rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[12px] font-medium text-[#525252] dark:border-[#262626] dark:bg-[#181818] dark:text-[#B3B3B3]">
+                <Shield className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
                 <span>
                   Authorized Administrator accounts are protected and cannot be modified here.
                 </span>
               </div>
             ) : (
-              <div className="space-y-2.5 rounded-[20px] border border-[#E5E5E5] p-4 dark:border-[#2E2E2E]">
-                <p className="text-[12px] font-bold text-[#090909] dark:text-white">Account Status Actions</p>
+              <div className="space-y-3 border-b border-[#E5E5E5] pb-5 dark:border-[#242424]">
+                <p className="text-[12px] font-bold text-[#090909] dark:text-white">
+                  Account Status Actions
+                </p>
                 <input
                   type="text"
                   value={moderationReason}
                   onChange={(e) => setModerationReason(e.target.value)}
                   placeholder="Optional moderation reason (logged)..."
-                  className="min-h-[40px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[12px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                  className="min-h-[40px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[12px] text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white dark:focus:border-white"
                 />
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2">
                   {selectedUser.status !== 'active' && (
                     <button
                       type="button"
                       onClick={() =>
                         setModerationAction({ user: selectedUser, nextStatus: 'active' })
                       }
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                      className={ADMIN_BTN_PRIMARY}
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       <span>Reactivate</span>
@@ -310,7 +335,7 @@ export const UsersManagementPage: React.FC = () => {
                       onClick={() =>
                         setModerationAction({ user: selectedUser, nextStatus: 'restricted' })
                       }
-                      className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+                      className={ADMIN_BTN_SUBTLE}
                     >
                       Restrict
                     </button>
@@ -321,7 +346,7 @@ export const UsersManagementPage: React.FC = () => {
                       onClick={() =>
                         setModerationAction({ user: selectedUser, nextStatus: 'suspended' })
                       }
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#090909] bg-white px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-white dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
+                      className={ADMIN_BTN_SECONDARY}
                     >
                       <UserX className="h-3.5 w-3.5" />
                       <span>Suspend Account</span>
@@ -332,20 +357,20 @@ export const UsersManagementPage: React.FC = () => {
             )}
 
             {/* Activity History */}
-            <div>
+            <div className="space-y-4">
               <p className="text-[12px] font-bold text-[#090909] dark:text-white">Recent Activity</p>
               {loadingActivity ? (
-                <p className="mt-2 text-[12px] text-[#737373] dark:text-[#808080]">
+                <p className="text-[12px] text-[#737373] dark:text-[#808080]">
                   Loading user history...
                 </p>
               ) : !activity ? (
-                <p className="mt-2 text-[12px] text-[#737373] dark:text-[#808080]">
+                <p className="text-[12px] text-[#737373] dark:text-[#808080]">
                   No activity loaded.
                 </p>
               ) : (
-                <div className="mt-2 space-y-3">
+                <div className="space-y-4">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
+                    <p className="text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
                       Downloads ({activity.downloads.length})
                     </p>
                     {activity.downloads.length === 0 ? (
@@ -353,11 +378,11 @@ export const UsersManagementPage: React.FC = () => {
                         No downloads yet.
                       </p>
                     ) : (
-                      <div className="mt-1 space-y-1">
+                      <div className="mt-1.5 divide-y divide-[#F0F0F0] rounded-[16px] border border-[#E5E5E5] dark:divide-[#202020] dark:border-[#242424]">
                         {activity.downloads.slice(0, 5).map((d) => (
                           <div
                             key={d.id}
-                            className="flex items-center justify-between rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] dark:bg-[#1E1E1E]"
+                            className="flex items-center justify-between px-4 py-2.5 text-[12px]"
                           >
                             <span className="truncate font-semibold text-[#090909] dark:text-white">
                               {d.product_name} (v{d.version})
@@ -372,7 +397,7 @@ export const UsersManagementPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
+                    <p className="text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
                       Orders ({activity.purchases.length})
                     </p>
                     {activity.purchases.length === 0 ? (
@@ -380,11 +405,11 @@ export const UsersManagementPage: React.FC = () => {
                         No orders recorded.
                       </p>
                     ) : (
-                      <div className="mt-1 space-y-1">
+                      <div className="mt-1.5 divide-y divide-[#F0F0F0] rounded-[16px] border border-[#E5E5E5] dark:divide-[#202020] dark:border-[#242424]">
                         {activity.purchases.slice(0, 5).map((p) => (
                           <div
                             key={p.id}
-                            className="flex items-center justify-between rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] dark:bg-[#1E1E1E]"
+                            className="flex items-center justify-between px-4 py-2.5 text-[12px]"
                           >
                             <span className="truncate font-semibold text-[#090909] dark:text-white">
                               {p.product_name} · {p.receipt_code}

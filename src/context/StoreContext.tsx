@@ -36,6 +36,7 @@ import {
 } from '../utils/navigation';
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
 import { validateClientMediaFile, validateClientPackageFile, getExtensionUpper } from '../utils/productFormats';
+import { buildZipValidationTailSlice } from '../utils/zipInspect';
 import { compilePackageFormat } from '../utils/formatCompiler';
 import {
   mapCollectionToRow,
@@ -454,6 +455,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Real Supabase-backed Catalog & Collections (zero hardcoded mock items)
   const [products, setProducts] = useState<Product[]>([]);
+  const productsRef = useRef<Product[]>([]);
+  useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
   const [productRatings, setProductRatings] = useState<Record<string, ProductRatingSummary>>({});
   const [collections, setCollections] = useState<StoreCollection[]>([]);
   const [categoryConfig, setCategoryConfig] =
@@ -1818,7 +1823,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const mapped = mapRowToProduct(res.data.product);
       setProducts((prev) => {
         const exists = prev.some((p) => p.id === mapped.id);
-        return exists ? prev.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...prev];
+        const next = exists ? prev.map((p) => (p.id === mapped.id ? mapped : p)) : [mapped, ...prev];
+        productsRef.current = next;
+        return next;
       });
       await refreshAdminLogs();
       return { ok: true, product: mapped };
@@ -1943,12 +1950,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const token = await getVerifiedAdminAccessToken();
       if (!token) return { ok: false, error: 'Admin 2FA verification required.' };
 
-      const targetProduct = products.find((p) => p.id === productId);
-      if (!targetProduct) {
+      let targetCategory = productsRef.current.find((p) => p.id === productId)?.category;
+      if (!targetCategory) {
+        const { data: freshRow } = await supabase
+          .from('products')
+          .select('id, category')
+          .eq('id', productId)
+          .maybeSingle();
+        if (freshRow?.category) {
+          targetCategory = freshRow.category as ProductCategory;
+        }
+      }
+      if (!targetCategory) {
         return { ok: false, error: 'Save the product draft first before uploading its package.' };
       }
 
-      const validation = await validateClientPackageFile(targetProduct.category, file);
+      const validation = await validateClientPackageFile(targetCategory, file);
       if (!validation.valid) {
         return { ok: false, error: validation.error || 'Invalid package file.' };
       }
@@ -1957,6 +1974,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const headerSlice = new Uint8Array(
         await file.slice(0, Math.min(file.size, 64 * 1024)).arrayBuffer()
       );
+      const tailSlice = await buildZipValidationTailSlice(file);
       const sha256Checksum = await computeFileSha256(file);
 
       const initRes = await callDriveAdminJson<{
@@ -1971,6 +1989,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         fileSizeBytes: file.size,
         sha256Checksum,
         headerBase64: uint8ToBase64(headerSlice),
+        tailBase64: tailSlice ? uint8ToBase64(tailSlice) : '',
       });
 
       if (!initRes.ok || !initRes.data.sessionId) {

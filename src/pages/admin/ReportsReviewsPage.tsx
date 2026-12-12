@@ -5,6 +5,9 @@ import { adminApi } from '../../services/adminApi';
 import type { ProductReportItem, ProductReviewItem } from '../../types/store';
 import { toFiniteNumber } from '../../utils/catalog';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SUBTLE,
+  ADMIN_ICON_BTN,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -12,8 +15,10 @@ import {
   AdminFilterBar,
   AdminLoadingState,
   AdminPageHeader,
+  AdminSegmentedTabs,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
 
@@ -160,8 +165,11 @@ export const ReportsReviewsPage: React.FC = () => {
   const flaggedReviews = reviews.filter((r) => r.status !== 'published').length;
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title="Reports & Reviews" />
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Reports & Reviews"
+        subtitle="Community listing reports and customer review moderation."
+      />
 
       <AdminStatStrip
         columns={4}
@@ -175,69 +183,56 @@ export const ReportsReviewsPage: React.FC = () => {
 
       {error && <AdminErrorBanner message={error} onRetry={loadModeration} />}
 
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setTab('reports')}
-          className={`min-h-[38px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
-            tab === 'reports'
-              ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-              : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
-          }`}
-        >
-          Reports
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('reviews')}
-          className={`min-h-[38px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
-            tab === 'reviews'
-              ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-              : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
-          }`}
-        >
-          Reviews
-        </button>
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <AdminSegmentedTabs
+          layoutId="moderation-tab"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'reports', label: 'Reports', count: reports.length },
+            { id: 'reviews', label: 'Reviews', count: reviews.length },
+          ]}
+        />
 
-      <AdminFilterBar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search product, reporter, details..."
-      >
-        {tab === 'reports' ? (
-          <select
-            aria-label="Filter reports by status"
-            value={reportStatusFilter}
-            onChange={(e) =>
-              setReportStatusFilter(
-                e.target.value as 'all' | 'open' | 'reviewing' | 'resolved' | 'dismissed'
-              )
-            }
-            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
-          >
-            <option value="all">All Reports</option>
-            <option value="open">Open</option>
-            <option value="reviewing">Reviewing</option>
-            <option value="resolved">Resolved</option>
-            <option value="dismissed">Dismissed</option>
-          </select>
-        ) : (
-          <select
-            aria-label="Filter reviews by status"
-            value={reviewStatusFilter}
-            onChange={(e) =>
-              setReviewStatusFilter(e.target.value as 'all' | 'published' | 'hidden' | 'flagged')
-            }
-            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
-          >
-            <option value="all">All Reviews</option>
-            <option value="published">Published</option>
-            <option value="flagged">Flagged</option>
-            <option value="hidden">Hidden</option>
-          </select>
-        )}
-      </AdminFilterBar>
+        <AdminFilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search product, reporter, details..."
+        >
+          {tab === 'reports' ? (
+            <select
+              aria-label="Filter reports by status"
+              value={reportStatusFilter}
+              onChange={(e) =>
+                setReportStatusFilter(
+                  e.target.value as 'all' | 'open' | 'reviewing' | 'resolved' | 'dismissed'
+                )
+              }
+              className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+            >
+              <option value="all">All Reports</option>
+              <option value="open">Open</option>
+              <option value="reviewing">Reviewing</option>
+              <option value="resolved">Resolved</option>
+              <option value="dismissed">Dismissed</option>
+            </select>
+          ) : (
+            <select
+              aria-label="Filter reviews by status"
+              value={reviewStatusFilter}
+              onChange={(e) =>
+                setReviewStatusFilter(e.target.value as 'all' | 'published' | 'hidden' | 'flagged')
+              }
+              className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+            >
+              <option value="all">All Reviews</option>
+              <option value="published">Published</option>
+              <option value="flagged">Flagged</option>
+              <option value="hidden">Hidden</option>
+            </select>
+          )}
+        </AdminFilterBar>
+      </div>
 
       {loading ? (
         <AdminLoadingState label="Loading moderation queue..." />
@@ -248,43 +243,47 @@ export const ReportsReviewsPage: React.FC = () => {
             description="User-submitted listing reports will appear here for review and resolution."
           />
         ) : (
-          <div className="space-y-2.5">
-            {filteredReports.map((r) => (
-              <article
-                key={r.id}
-                className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
-                    <Flag className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{r.productName}</h2>
-                      <AdminStatusBadge
-                        label={r.status}
-                        emphasis={r.status === 'open' ? 'solid' : 'subtle'}
-                      />
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
-                      {r.details}
-                    </p>
-                    <p className="font-mono-tabular mt-1 text-[11px] text-[#737373] dark:text-[#808080]">
-                      By {r.reporter_email} · {formatShortDateTime(r.created_at)}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openReport(r)}
-                  className="min-h-[38px] shrink-0 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+          <AdminSurface>
+            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+              {filteredReports.map((r) => (
+                <article
+                  key={r.id}
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
-                  Review
-                </button>
-              </article>
-            ))}
-          </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                      <Flag className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                          {r.productName}
+                        </h2>
+                        <AdminStatusBadge
+                          label={r.status}
+                          emphasis={r.status === 'open' ? 'solid' : 'subtle'}
+                        />
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                        {r.details}
+                      </p>
+                      <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                        By {r.reporter_email} · {formatShortDateTime(r.created_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openReport(r)}
+                    className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
+                  >
+                    Review
+                  </button>
+                </article>
+              ))}
+            </div>
+          </AdminSurface>
         )
       ) : filteredReviews.length === 0 ? (
         <AdminEmptyState
@@ -292,57 +291,62 @@ export const ReportsReviewsPage: React.FC = () => {
           description="Customer product reviews will appear here for moderation."
         />
       ) : (
-        <div className="space-y-2.5">
-          {filteredReviews.map((rv) => (
-            <article
-              key={rv.id}
-              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
-                  <Star className="h-4 w-4 fill-current" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{rv.productName}</h2>
-                    <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                      {toFiniteNumber(rv.rating, 0)}/5 ★
-                    </span>
-                    <AdminStatusBadge
-                      label={rv.status}
-                      emphasis={rv.status === 'flagged' ? 'solid' : 'subtle'}
-                    />
+        <AdminSurface>
+          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            {filteredReviews.map((rv) => (
+              <article
+                key={rv.id}
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                    <Star className="h-4 w-4 fill-current" />
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
-                    {rv.title ? `${rv.title} — ` : ''}
-                    {rv.body}
-                  </p>
-                  <p className="font-mono-tabular mt-1 text-[11px] text-[#737373] dark:text-[#808080]">
-                    {rv.user_name} ({rv.user_email}) · {formatShortDateTime(rv.created_at)}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        {rv.productName}
+                      </h2>
+                      <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                        {toFiniteNumber(rv.rating, 0)}/5
+                      </span>
+                      <AdminStatusBadge
+                        label={rv.status}
+                        emphasis={rv.status === 'flagged' ? 'solid' : 'subtle'}
+                      />
+                    </div>
+                    <p className="mt-0.5 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                      {rv.title ? `${rv.title} — ` : ''}
+                      {rv.body}
+                    </p>
+                    <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      {rv.user_name} ({rv.user_email}) · {formatShortDateTime(rv.created_at)}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-1.5 sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openReview(rv)}
-                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-                >
-                  Moderate
-                </button>
-                <button
-                  type="button"
-                  aria-label="Delete review"
-                  onClick={() => setDeleteReviewTarget(rv)}
-                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="flex items-center gap-1.5 sm:shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openReview(rv)}
+                    className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
+                  >
+                    Moderate
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Delete review"
+                    title="Delete review"
+                    onClick={() => setDeleteReviewTarget(rv)}
+                    className={ADMIN_ICON_BTN}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </AdminSurface>
       )}
 
       {/* Report Moderation Drawer */}
@@ -354,7 +358,7 @@ export const ReportsReviewsPage: React.FC = () => {
       >
         {selectedReport && (
           <form onSubmit={handleSaveReport} className="space-y-4">
-            <div className="rounded-[20px] bg-[#F5F5F5] p-4 text-[13px] leading-relaxed text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+            <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 text-[13px] leading-relaxed text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
               {selectedReport.details}
             </div>
 
@@ -369,7 +373,7 @@ export const ReportsReviewsPage: React.FC = () => {
                     e.target.value as 'open' | 'reviewing' | 'resolved' | 'dismissed'
                   )
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               >
                 <option value="open">Open</option>
                 <option value="reviewing">Reviewing</option>
@@ -387,23 +391,19 @@ export const ReportsReviewsPage: React.FC = () => {
                 value={reportNoteInput}
                 onChange={(e) => setReportNoteInput(e.target.value)}
                 placeholder="Document findings or action taken..."
-                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               />
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+                className={ADMIN_BTN_SUBTLE}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={savingModeration}
-                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-              >
+              <button type="submit" disabled={savingModeration} className={ADMIN_BTN_PRIMARY}>
                 {savingModeration ? 'Saving...' : 'Update Report'}
               </button>
             </div>
@@ -424,7 +424,7 @@ export const ReportsReviewsPage: React.FC = () => {
       >
         {selectedReview && (
           <form onSubmit={handleSaveReview} className="space-y-4">
-            <div className="rounded-[20px] bg-[#F5F5F5] p-4 text-[13px] leading-relaxed text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+            <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 text-[13px] leading-relaxed text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
               {selectedReview.title && <p className="font-bold">{selectedReview.title}</p>}
               <p className="mt-1">{selectedReview.body}</p>
             </div>
@@ -438,7 +438,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 onChange={(e) =>
                   setReviewStatusInput(e.target.value as 'published' | 'hidden' | 'flagged')
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               >
                 <option value="published">Published</option>
                 <option value="hidden">Hidden</option>
@@ -454,23 +454,19 @@ export const ReportsReviewsPage: React.FC = () => {
                 rows={2}
                 value={reviewNoteInput}
                 onChange={(e) => setReviewNoteInput(e.target.value)}
-                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               />
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setSelectedReview(null)}
-                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+                className={ADMIN_BTN_SUBTLE}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={savingModeration}
-                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-              >
+              <button type="submit" disabled={savingModeration} className={ADMIN_BTN_PRIMARY}>
                 {savingModeration ? 'Saving...' : 'Save Status'}
               </button>
             </div>

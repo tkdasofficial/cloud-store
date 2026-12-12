@@ -4,6 +4,10 @@ import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminCategoryItem, ProductCategory } from '../../types/store';
 import {
+  ADMIN_BTN_PRIMARY,
+  ADMIN_BTN_SECONDARY,
+  ADMIN_BTN_SUBTLE,
+  ADMIN_ICON_BTN,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -11,7 +15,9 @@ import {
   AdminFilterBar,
   AdminLoadingState,
   AdminPageHeader,
+  AdminSegmentedTabs,
   AdminStatusBadge,
+  AdminSurface,
 } from './AdminShared';
 
 export const CategoriesPage: React.FC = () => {
@@ -50,6 +56,33 @@ export const CategoriesPage: React.FC = () => {
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
+
+  const typeTabs = useMemo(
+    () => [
+      { id: 'all' as const, label: 'All', count: categories.length },
+      {
+        id: 'apps' as const,
+        label: 'Apps',
+        count: categories.filter((c) => c.product_type === 'apps').length,
+      },
+      {
+        id: 'games' as const,
+        label: 'Games',
+        count: categories.filter((c) => c.product_type === 'games').length,
+      },
+      {
+        id: 'books' as const,
+        label: 'Books',
+        count: categories.filter((c) => c.product_type === 'books').length,
+      },
+      {
+        id: 'assets' as const,
+        label: 'Assets',
+        count: categories.filter((c) => c.product_type === 'assets').length,
+      },
+    ],
+    [categories]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -171,12 +204,9 @@ export const CategoriesPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Categories"
+        subtitle="Drive-synchronized storefront shelves and display order."
         action={
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-          >
+          <button type="button" onClick={openCreate} className={ADMIN_BTN_PRIMARY}>
             <Plus className="h-4 w-4" />
             <span>Add Category</span>
           </button>
@@ -185,28 +215,20 @@ export const CategoriesPage: React.FC = () => {
 
       {error && <AdminErrorBanner message={error} onRetry={loadCategories} />}
 
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-        {(['all', 'apps', 'games', 'books', 'assets'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTypeFilter(t)}
-            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold capitalize transition-colors ${
-              typeFilter === t
-                ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <AdminSegmentedTabs
+          layoutId="categories-type-tab"
+          items={typeTabs}
+          value={typeFilter}
+          onChange={setTypeFilter}
+        />
 
-      <AdminFilterBar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search category name or slug..."
-      />
+        <AdminFilterBar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search category..."
+        />
+      </div>
 
       {loading ? (
         <AdminLoadingState label="Loading Drive-linked categories..." />
@@ -215,78 +237,74 @@ export const CategoriesPage: React.FC = () => {
           title="No categories found"
           description="Create a category folder to organize products under Apps, Games, Books, or Assets."
           action={
-            <button
-              type="button"
-              onClick={openCreate}
-              className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-            >
+            <button type="button" onClick={openCreate} className={ADMIN_BTN_PRIMARY}>
               Add Category
             </button>
           }
         />
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
-                  <FolderTree className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-[14px] font-bold">{item.name}</h2>
-                    {!item.is_visible && <AdminStatusBadge label="hidden" />}
+        <AdminSurface>
+          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            {filtered.map((item) => (
+              <article
+                key={item.id}
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                    <FolderTree className="h-4 w-4" />
                   </div>
-                  <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
-                    <span className="capitalize">{item.product_type}</span> · {item.productCount}{' '}
-                    product{item.productCount === 1 ? '' : 's'}
-                    {item.description ? ` · ${item.description}` : ''}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        {item.name}
+                      </h2>
+                      {!item.is_visible && <AdminStatusBadge label="hidden" />}
+                    </div>
+                    <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      <span className="capitalize">{item.product_type}</span> · {item.productCount}{' '}
+                      product{item.productCount === 1 ? '' : 's'}
+                      {item.description ? ` · ${item.description}` : ''}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggleVisible(item)}
-                  aria-label={item.is_visible ? `Hide ${item.name}` : `Show ${item.name}`}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white"
-                >
-                  {item.is_visible ? (
-                    <>
-                      <EyeOff className="h-3.5 w-3.5" />
-                      <span>Hide</span>
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Show</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(item)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(item)}
-                  aria-label={`Delete ${item.name}`}
-                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="flex items-center gap-1.5 sm:shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleVisible(item)}
+                    aria-label={item.is_visible ? `Hide ${item.name}` : `Show ${item.name}`}
+                    title={item.is_visible ? 'Hide from storefront' : 'Show on storefront'}
+                    className={ADMIN_ICON_BTN}
+                  >
+                    {item.is_visible ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(item)}
+                    aria-label={`Delete ${item.name}`}
+                    title="Delete"
+                    className={ADMIN_ICON_BTN}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(item)}
+                    className={`${ADMIN_BTN_SECONDARY} min-h-[36px] px-4`}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </AdminSurface>
       )}
 
       <AdminDrawerModal
@@ -302,7 +320,7 @@ export const CategoriesPage: React.FC = () => {
             <select
               value={formType}
               onChange={(e) => setFormType(e.target.value as ProductCategory)}
-              className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             >
               <option value="apps">Apps</option>
               <option value="games">Games</option>
@@ -321,7 +339,7 @@ export const CategoriesPage: React.FC = () => {
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               placeholder="e.g. Developer Tools"
-              className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
@@ -334,7 +352,7 @@ export const CategoriesPage: React.FC = () => {
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Optional description..."
-              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
@@ -347,12 +365,12 @@ export const CategoriesPage: React.FC = () => {
                 type="number"
                 value={formOrder}
                 onChange={(e) => setFormOrder(Number(e.target.value) || 0)}
-                className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
+                className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
               />
             </div>
 
             <div className="flex items-end">
-              <label className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+              <label className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
                 <span className="text-[12px] font-semibold">Visible</span>
                 <input
                   type="checkbox"
@@ -364,19 +382,15 @@ export const CategoriesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
+              className={ADMIN_BTN_SUBTLE}
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-            >
+            <button type="submit" disabled={saving} className={ADMIN_BTN_PRIMARY}>
               {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Category'}
             </button>
           </div>
