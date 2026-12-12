@@ -165,7 +165,7 @@ export const FilesMediaPage: React.FC = () => {
             type="button"
             disabled={runningAudit}
             onClick={handleRunFullAudit}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#252525] disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${runningAudit ? 'animate-spin' : ''}`} />
             <span>{runningAudit ? 'Auditing...' : 'Run Drive Audit'}</span>
@@ -202,10 +202,10 @@ export const FilesMediaPage: React.FC = () => {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
               tab === item.id
                 ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                : 'border border-[#E5E5E5] bg-white text-[#666666] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
             }`}
           >
             {item.label}
@@ -241,15 +241,15 @@ export const FilesMediaPage: React.FC = () => {
               return (
                 <article
                   key={m.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-3.5 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F5F5F5] dark:bg-[#191919]">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[14px] bg-[#F5F5F5] dark:bg-[#1E1E1E]">
                       <img src={m.url} alt={m.fileName} className="h-full w-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[13px] font-semibold">{m.fileName}</p>
+                        <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{m.fileName}</p>
                         <AdminStatusBadge label={m.mediaType} />
                         {check && (
                           <AdminStatusBadge
@@ -258,10 +258,10 @@ export const FilesMediaPage: React.FC = () => {
                           />
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#666666] dark:text-[#888888]">
+                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                         {linkedName} · {m.mimeType} · {formatBytesReadable(m.fileSizeBytes)}
                       </p>
-                      <p className="font-mono-tabular truncate text-[11px] text-[#888888]">
+                      <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
                         Drive ID: {m.driveFileId}
                       </p>
                     </div>
@@ -272,7 +272,7 @@ export const FilesMediaPage: React.FC = () => {
                       type="button"
                       disabled={verifyingId === m.id}
                       onClick={() => handleVerifyDriveFile(m.id, m.driveFileId)}
-                      className="min-h-[38px] rounded-full border border-[#E5E5E5] px-3.5 text-[12px] font-medium hover:bg-[#F5F5F5] dark:border-[#2A2A2A]"
+                      className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                     >
                       {verifyingId === m.id ? 'Checking...' : 'Verify'}
                     </button>
@@ -280,7 +280,7 @@ export const FilesMediaPage: React.FC = () => {
                       type="button"
                       onClick={() => setDeleteMediaTarget(m)}
                       aria-label={`Delete ${m.fileName}`}
-                      className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] dark:bg-[#191919]"
+                      className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -304,15 +304,15 @@ export const FilesMediaPage: React.FC = () => {
               return (
                 <article
                   key={v.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                       <HardDrive className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[13px] font-semibold">{v.file_name}</p>
+                        <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{v.file_name}</p>
                         <AdminStatusBadge label={v.file_format} />
                         <AdminStatusBadge
                           label={v.upload_status}
@@ -325,10 +325,10 @@ export const FilesMediaPage: React.FC = () => {
                           />
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#666666] dark:text-[#888888]">
+                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                         {prodName} · v{v.version} · {v.file_size_label}
                       </p>
-                      <p className="font-mono-tabular truncate text-[11px] text-[#888888]">
+                      <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
                         Drive File: {v.drive_file_id || 'Missing'} · Release: {v.status}
                       </p>
                     </div>
@@ -338,7 +338,7 @@ export const FilesMediaPage: React.FC = () => {
                     type="button"
                     disabled={verifyingId === v.id}
                     onClick={() => handleVerifyDriveFile(v.id, v.drive_file_id)}
-                    className="min-h-[38px] shrink-0 rounded-full border border-[#E5E5E5] px-4 text-[12px] font-medium hover:bg-[#F5F5F5] dark:border-[#2A2A2A]"
+                    className="min-h-[38px] shrink-0 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                   >
                     {verifyingId === v.id ? 'Checking...' : 'Verify Binary'}
                   </button>
@@ -359,14 +359,14 @@ export const FilesMediaPage: React.FC = () => {
             return (
               <article
                 key={a.id}
-                className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212]"
+                className="rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[13px] font-semibold">
+                  <div className="flex items-center gap-2 text-[13px] font-bold text-[#090909] dark:text-white">
                     {missingCount > 0 ? (
-                      <ShieldAlert className="h-4 w-4 shrink-0" />
+                      <ShieldAlert className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
                     )}
                     <span>
                       Audit: {a.total_products} products · {a.repaired_count} repaired ·{' '}
@@ -374,14 +374,14 @@ export const FilesMediaPage: React.FC = () => {
                       missing media
                     </span>
                   </div>
-                  <span className="font-mono-tabular text-[11px] text-[#888888]">
+                  <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-medium text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]">
                     {formatShortDateTime(a.created_at)}
                   </span>
                 </div>
 
                 {(a.report.missingDriveBinaries.length > 0 ||
                   a.report.missingDriveMedia.length > 0) && (
-                  <div className="mt-3 space-y-1 rounded-xl bg-[#FAFAFA] p-3 text-[12px] dark:bg-[#191919]">
+                  <div className="mt-3 space-y-1 rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[12px] font-medium text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
                     {a.report.missingDriveBinaries.map((mb, i) => (
                       <p key={`mb-${i}`}>
                         Missing binary: {mb.fileName} (v{mb.version})

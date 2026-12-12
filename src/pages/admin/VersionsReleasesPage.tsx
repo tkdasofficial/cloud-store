@@ -183,7 +183,7 @@ export const VersionsReleasesPage: React.FC = () => {
             type="button"
             disabled={products.length === 0}
             onClick={openUploadModal}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#252525] disabled:opacity-45 dark:bg-white dark:text-[#090909]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-45 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             <Plus className="h-4 w-4" />
             <span>Upload Release</span>
@@ -202,7 +202,7 @@ export const VersionsReleasesPage: React.FC = () => {
           aria-label="Filter by product type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
         >
           <option value="all">All Types</option>
           <option value="apps">Apps</option>
@@ -216,7 +216,7 @@ export const VersionsReleasesPage: React.FC = () => {
           onChange={(e) =>
             setStatusFilter(e.target.value as 'all' | 'published' | 'unpublished' | 'archived')
           }
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
         >
           <option value="all">All Status</option>
           <option value="published">Published</option>
@@ -239,27 +239,27 @@ export const VersionsReleasesPage: React.FC = () => {
             return (
               <article
                 key={v.id}
-                className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                     <GitBranch className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[14px] font-semibold">
+                      <p className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
                         {prod?.name || v.product_id}
                       </p>
-                      <span className="font-mono-tabular text-[12px] font-semibold">
+                      <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
                         v{v.version}
                       </span>
                       {v.is_current && <AdminStatusBadge label="current" emphasis="solid" />}
                       <AdminStatusBadge label={v.status} />
                     </div>
-                    <p className="mt-0.5 truncate font-mono-tabular text-[11px] text-[#666666] dark:text-[#888888]">
+                    <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
                       {v.file_name} · {v.file_size_label} · {v.release_date}
                     </p>
-                    <p className="mt-1 line-clamp-1 text-[12px] text-[#888888]">
+                    <p className="mt-1 line-clamp-1 text-[12px] text-[#737373] dark:text-[#808080]">
                       {v.release_notes || 'No release notes.'}
                     </p>
                   </div>
@@ -270,7 +270,7 @@ export const VersionsReleasesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleSetCurrent(v)}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#090909] px-3.5 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>Set Current</span>
@@ -279,7 +279,7 @@ export const VersionsReleasesPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEditRelease(v)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium dark:bg-[#191919]"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     <span>Edit</span>
@@ -304,7 +304,7 @@ export const VersionsReleasesPage: React.FC = () => {
       >
         <form onSubmit={handleUploadRelease} className="space-y-4">
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Product *
             </label>
             <select
@@ -314,7 +314,7 @@ export const VersionsReleasesPage: React.FC = () => {
                 setUploadError(null);
                 setNewFile(null);
               }}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -325,7 +325,7 @@ export const VersionsReleasesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               New Version Number *
             </label>
             <input
@@ -334,12 +334,12 @@ export const VersionsReleasesPage: React.FC = () => {
               value={newVersion}
               onChange={(e) => setNewVersion(e.target.value)}
               placeholder="e.g. 1.2.0"
-              className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] dark:border-[#242424] dark:bg-[#191919]"
+              className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Release Notes
             </label>
             <textarea
@@ -347,12 +347,12 @@ export const VersionsReleasesPage: React.FC = () => {
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               placeholder="What changed in this release..."
-              className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             />
           </div>
 
-          <div className="rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 dark:border-[#242424] dark:bg-[#191919]">
-            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]">
+          <div className="rounded-[20px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
+            <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
               <Upload className="h-3.5 w-3.5" />
               <span>{newFile ? newFile.name : 'Choose Release File'}</span>
               <input
@@ -374,14 +374,18 @@ export const VersionsReleasesPage: React.FC = () => {
               />
             </label>
             {uploadPct !== null && (
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2A2A2A]">
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2E2E2E]">
                 <div
-                  className="h-full bg-[#090909] transition-all dark:bg-white"
+                  className="h-full rounded-full bg-[#090909] transition-all dark:bg-white"
                   style={{ width: `${uploadPct}%` }}
                 />
               </div>
             )}
-            {uploadError && <p className="mt-2 text-[12px] font-medium">{uploadError}</p>}
+            {uploadError && (
+              <p className="mt-2 text-[12px] font-semibold text-[#090909] dark:text-white">
+                {uploadError}
+              </p>
+            )}
           </div>
 
           <div className="flex justify-end gap-2">
@@ -389,14 +393,14 @@ export const VersionsReleasesPage: React.FC = () => {
               type="button"
               disabled={uploadPct !== null}
               onClick={() => setUploadOpen(false)}
-              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={uploadPct !== null}
-              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               {uploadPct !== null ? `Uploading ${uploadPct}%` : 'Upload & Publish'}
             </button>
@@ -413,19 +417,19 @@ export const VersionsReleasesPage: React.FC = () => {
       >
         <form onSubmit={handleSaveReleaseEdit} className="space-y-4">
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Release Date (YYYY-MM-DD)
             </label>
             <input
               type="text"
               value={editDate}
               onChange={(e) => setEditDate(e.target.value)}
-              className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Release Status
             </label>
             <select
@@ -433,7 +437,7 @@ export const VersionsReleasesPage: React.FC = () => {
               onChange={(e) =>
                 setEditStatus(e.target.value as 'published' | 'unpublished' | 'archived')
               }
-              className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             >
               <option value="published">Published</option>
               <option value="unpublished">Unpublished</option>
@@ -442,14 +446,14 @@ export const VersionsReleasesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Release Notes
             </label>
             <textarea
               rows={4}
               value={editNotes}
               onChange={(e) => setEditNotes(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             />
           </div>
 
@@ -457,14 +461,14 @@ export const VersionsReleasesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setEditingVersion(null)}
-              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingEdit}
-              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               {savingEdit ? 'Saving...' : 'Save Release'}
             </button>

@@ -22,31 +22,43 @@ export const BottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Primary marketplace navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-[#F5F5F5]/95 backdrop-blur-md dark:bg-[#090909]/95 pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pb-safe"
     >
-      <div className="mx-auto grid h-[58px] max-w-lg grid-cols-5 items-center px-2 sm:max-w-xl">
+      <div className="mx-auto grid h-[64px] max-w-lg grid-cols-5 items-center px-1.5 sm:max-w-xl">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
-            <div key={item.id} className="flex items-center justify-center">
-              <button
-                type="button"
-                onClick={() => navigate(item.path)}
-                aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigate(item.path)}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
+              className="group flex h-full flex-col items-center justify-center gap-0.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+            >
+              <span
+                className={`flex h-8 w-16 items-center justify-center rounded-full transition-all duration-150 ${
                   isActive
-                    ? 'bg-white text-[#090909] dark:bg-[#1C1C1C] dark:text-white'
-                    : 'text-[#888888] hover:text-[#090909] dark:hover:text-white'
+                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                    : 'text-[#737373] group-hover:bg-[#F5F5F5] group-hover:text-[#090909] dark:text-[#A3A3A3] dark:group-hover:bg-[#1E1E1E] dark:group-hover:text-white'
                 }`}
               >
                 <Icon
                   className="h-[19px] w-[19px]"
-                  strokeWidth={isActive ? 2 : 1.75}
+                  strokeWidth={isActive ? 2.25 : 1.75}
                 />
-              </button>
-            </div>
+              </span>
+              <span
+                className={`text-[11px] leading-none tracking-[-0.01em] whitespace-nowrap ${
+                  isActive
+                    ? 'font-bold text-[#090909] dark:text-white'
+                    : 'font-medium text-[#737373] dark:text-[#A3A3A3]'
+                }`}
+              >
+                {item.label}
+              </span>
+            </button>
           );
         })}
       </div>

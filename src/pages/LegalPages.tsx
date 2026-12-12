@@ -2,7 +2,6 @@ import React from 'react';
 import { ArrowLeft, Check, Copy, Mail } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { SITE_SEO_CONFIG } from '../config/siteSeo';
-import { StoreFooter } from '../components/StoreFooter';
 
 const LEGAL_LAST_UPDATED = 'December 11, 2026';
 
@@ -52,36 +51,36 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
 
   return (
     <div className="min-h-screen bg-white text-[#090909] dark:bg-[#090909] dark:text-white">
-      <header className="sticky top-0 z-30 border-b border-[#EAEAEA] bg-white/95 backdrop-blur-md dark:border-[#1E1E1E] dark:bg-[#090909]/95 pt-safe">
+      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={goBack}
               aria-label="Go back"
-              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
             >
-              <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             </button>
             <a
               href="/"
               onClick={(e) => handleRouteLink(e, '/')}
-              className="truncate text-[13px] font-semibold tracking-[0.14em] uppercase text-[#090909] dark:text-white"
+              className="truncate font-display text-[13px] font-bold tracking-[0.14em] uppercase text-[#090909] dark:text-white"
             >
               {SITE_SEO_CONFIG.brandName}
             </a>
           </div>
 
-          <nav aria-label="Legal navigation" className="flex items-center gap-4 text-[12px]">
+          <nav aria-label="Legal navigation" className="flex items-center gap-1.5 text-[12px]">
             <a
               href="/privacy-policy"
               onClick={(e) => handleRouteLink(e, '/privacy-policy')}
               aria-current={pathname === '/privacy-policy' ? 'page' : undefined}
-              className={
+              className={`rounded-full px-3 py-1.5 font-semibold transition-colors ${
                 pathname === '/privacy-policy'
-                  ? 'font-semibold text-[#090909] dark:text-white'
-                  : 'text-[#666666] hover:text-[#090909] dark:text-[#999999] dark:hover:text-white'
-              }
+                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                  : 'text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#141414] dark:hover:text-white'
+              }`}
             >
               Privacy
             </a>
@@ -89,11 +88,11 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
               href="/terms-of-service"
               onClick={(e) => handleRouteLink(e, '/terms-of-service')}
               aria-current={pathname === '/terms-of-service' ? 'page' : undefined}
-              className={
+              className={`rounded-full px-3 py-1.5 font-semibold transition-colors ${
                 pathname === '/terms-of-service'
-                  ? 'font-semibold text-[#090909] dark:text-white'
-                  : 'text-[#666666] hover:text-[#090909] dark:text-[#999999] dark:hover:text-white'
-              }
+                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                  : 'text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#141414] dark:hover:text-white'
+              }`}
             >
               Terms
             </a>
@@ -101,11 +100,11 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
               href="/contact"
               onClick={(e) => handleRouteLink(e, '/contact')}
               aria-current={pathname === '/contact' ? 'page' : undefined}
-              className={
+              className={`rounded-full px-3 py-1.5 font-semibold transition-colors ${
                 pathname === '/contact'
-                  ? 'font-semibold text-[#090909] dark:text-white'
-                  : 'text-[#666666] hover:text-[#090909] dark:text-[#999999] dark:hover:text-white'
-              }
+                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                  : 'text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#141414] dark:hover:text-white'
+              }`}
             >
               Contact
             </a>
@@ -113,18 +112,18 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
-        <div className="border-b border-[#EAEAEA] pb-6 dark:border-[#1E1E1E]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#666666] dark:text-[#999999]">
+      <main className="mx-auto max-w-3xl px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
+        <div className="border-b border-[#E5E5E5] pb-6 dark:border-[#242424]">
+          <span className="inline-flex items-center rounded-full bg-[#EBEBEB] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#090909] dark:bg-[#262626] dark:text-white">
             {eyebrow}
-          </p>
-          <h1 className="mt-2 text-[26px] font-semibold tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[32px]">
+          </span>
+          <h1 className="mt-3 font-display text-[26px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[32px]">
             {title}
           </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-[#555555] dark:text-[#AAAAAA]">
+          <p className="mt-3 text-[15px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
             {subtitle}
           </p>
-          <p className="mt-4 font-mono-tabular text-[12px] text-[#666666] dark:text-[#999999]">
+          <p className="mt-4 font-mono-tabular text-[12px] font-medium text-[#737373] dark:text-[#808080]">
             Last updated: {LEGAL_LAST_UPDATED}
           </p>
         </div>
@@ -133,9 +132,9 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
 
         <nav
           aria-label="Table of contents"
-          className="mt-6 rounded-2xl border border-[#EAEAEA] bg-[#FAFAFA] p-5 dark:border-[#1E1E1E] dark:bg-[#121212]"
+          className="mt-6 rounded-[24px] bg-[#F5F5F5] p-5 dark:bg-[#141414]"
         >
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#666666] dark:text-[#999999]">
+          <h2 className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-[#090909] dark:text-white">
             Contents
           </h2>
           <ol className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
@@ -144,9 +143,9 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
                 <a
                   href={`#${section.id}`}
                   onClick={(e) => handleAnchorJump(e, section.id)}
-                  className="inline-flex items-baseline gap-2 text-[#252525] transition-colors hover:text-[#090909] hover:underline dark:text-[#CCCCCC] dark:hover:text-white"
+                  className="inline-flex items-baseline gap-2 text-[#090909] transition-colors hover:underline dark:text-white"
                 >
-                  <span className="font-mono-tabular text-[11px] text-[#777777] dark:text-[#888888]">
+                  <span className="font-mono-tabular text-[11px] font-bold text-[#737373] dark:text-[#B3B3B3]">
                     {section.number}.
                   </span>
                   <span>{section.title}</span>
@@ -161,21 +160,21 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
             <section
               key={section.id}
               id={section.id}
-              className="scroll-mt-20 border-b border-[#F0F0F0] pb-7 last:border-b-0 dark:border-[#1A1A1A]"
+              className="scroll-mt-20 border-b border-[#E5E5E5] pb-7 last:border-b-0 dark:border-[#242424]"
             >
-              <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                <span className="font-mono-tabular mr-2 text-[14px] text-[#666666] dark:text-[#888888]">
-                  {section.number}.
+              <h2 className="flex items-center gap-2.5 font-display text-[18px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
+                <span className="font-mono-tabular inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBEBEB] text-[12px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
+                  {section.number}
                 </span>
-                {section.title}
+                <span>{section.title}</span>
               </h2>
-              <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
+              <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
                 {section.paragraphs.map((paragraph, idx) => (
                   <p key={idx}>{paragraph}</p>
                 ))}
               </div>
               {section.bullets && section.bullets.length > 0 && (
-                <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
+                <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
                   {section.bullets.map((bullet, idx) => (
                     <li key={idx}>{bullet}</li>
                   ))}
@@ -184,8 +183,6 @@ const LegalDocumentLayout: React.FC<LegalDocumentLayoutProps> = ({
             </section>
           ))}
         </div>
-
-        <StoreFooter />
       </main>
     </div>
   );
@@ -621,16 +618,16 @@ export const ContactSupportPage: React.FC = () => {
   };
 
   const contactCard = (
-    <div className="mt-6 rounded-2xl border border-[#EAEAEA] bg-[#FAFAFA] p-5 dark:border-[#1E1E1E] dark:bg-[#121212]">
+    <div className="mt-6 rounded-[24px] bg-[#F5F5F5] p-5 dark:bg-[#141414]">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#666666] dark:text-[#999999]">
+          <span className="inline-flex items-center rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#090909] dark:bg-[#262626] dark:text-white">
             Official Support Channel
-          </p>
-          <p className="mt-1.5 font-mono-tabular text-[15px] font-semibold text-[#090909] dark:text-white">
+          </span>
+          <p className="mt-2 font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
             {SITE_SEO_CONFIG.supportEmail}
           </p>
-          <p className="mt-1 text-[12px] text-[#666666] dark:text-[#999999]">
+          <p className="mt-1 text-[12px] text-[#737373] dark:text-[#B3B3B3]">
             Automated authentication emails are send-only. Direct all support, privacy, legal, and
             security inquiries to this address.
           </p>
@@ -639,20 +636,20 @@ export const ContactSupportPage: React.FC = () => {
         <div className="flex shrink-0 flex-wrap gap-2">
           <a
             href={`mailto:${SITE_SEO_CONFIG.supportEmail}`}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#090909] px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#090909] px-5 py-2 text-[12px] font-bold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
-            <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <Mail className="h-3.5 w-3.5" strokeWidth={2} />
             <span>Email Support</span>
           </a>
           <button
             type="button"
             onClick={handleCopyEmail}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#DCDCDC] bg-white px-4 py-2 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:border-[#2A2A2A] dark:bg-[#191919] dark:text-white dark:hover:bg-[#242424]"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#E5E5E5] bg-white px-5 py-2 text-[12px] font-bold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
           >
             {copied ? (
-              <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Check className="h-3.5 w-3.5" strokeWidth={2} />
             ) : (
-              <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Copy className="h-3.5 w-3.5" strokeWidth={2} />
             )}
             <span>{copied ? 'Copied' : 'Copy Address'}</span>
           </button>

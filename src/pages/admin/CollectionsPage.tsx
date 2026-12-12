@@ -224,7 +224,7 @@ export const CollectionsPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             <Plus className="h-4 w-4" />
             <span>New Collection</span>
@@ -240,7 +240,7 @@ export const CollectionsPage: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+              className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               Create Collection
             </button>
@@ -255,10 +255,10 @@ export const CollectionsPage: React.FC = () => {
             return (
               <article
                 key={col.id}
-                className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F5F5F5] dark:bg-[#191919]">
+                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-[14px] bg-[#F5F5F5] dark:bg-[#1E1E1E]">
                     {col.heroImageUrl ? (
                       <img
                         src={col.heroImageUrl}
@@ -266,18 +266,18 @@ export const CollectionsPage: React.FC = () => {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold text-[#888888]">
+                      <div className="flex h-full w-full items-center justify-center text-[11px] font-bold text-[#090909] dark:text-white">
                         #{idx + 1}
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h2 className="truncate text-[14px] font-semibold">{col.title}</h2>
+                      <h2 className="truncate text-[14px] font-bold">{col.title}</h2>
                       {col.featured && <AdminStatusBadge label="featured" emphasis="solid" />}
                       <AdminStatusBadge label={visible ? 'visible' : 'hidden'} />
                     </div>
-                    <p className="mt-0.5 truncate text-[12px] text-[#666666] dark:text-[#888888]">
+                    <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                       {col.subtitle || 'No subtitle'} ·{' '}
                       <span className="capitalize">{col.category || 'all'}</span> · {assignedCount}{' '}
                       product{assignedCount === 1 ? '' : 's'}
@@ -291,7 +291,7 @@ export const CollectionsPage: React.FC = () => {
                     disabled={idx === 0}
                     aria-label={`Move ${col.title} up`}
                     onClick={() => handleMove(idx, -1)}
-                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] disabled:opacity-35 dark:bg-[#191919]"
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-35 dark:bg-[#262626] dark:text-white"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -300,7 +300,7 @@ export const CollectionsPage: React.FC = () => {
                     disabled={idx === sortedCollections.length - 1}
                     aria-label={`Move ${col.title} down`}
                     onClick={() => handleMove(idx, 1)}
-                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] disabled:opacity-35 dark:bg-[#191919]"
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-35 dark:bg-[#262626] dark:text-white"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -308,7 +308,7 @@ export const CollectionsPage: React.FC = () => {
                     type="button"
                     disabled={busy}
                     onClick={() => handleToggleVisible(col)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#E5E5E5] px-3 text-[12px] font-medium dark:border-[#2A2A2A]"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white"
                   >
                     {visible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     <span>{visible ? 'Hide' : 'Show'}</span>
@@ -316,14 +316,14 @@ export const CollectionsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPreviewCol(col)}
-                    className="min-h-[38px] rounded-full border border-[#E5E5E5] px-3 text-[12px] font-medium dark:border-[#2A2A2A]"
+                    className="min-h-[38px] rounded-full border border-[#E5E5E5] px-3.5 text-[12px] font-semibold text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:text-[#B3B3B3]"
                   >
                     Preview
                   </button>
                   <button
                     type="button"
                     onClick={() => openEdit(col)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium dark:bg-[#191919]"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     <span>Edit</span>
@@ -333,7 +333,7 @@ export const CollectionsPage: React.FC = () => {
                     disabled={busy}
                     aria-label={`Delete ${col.title}`}
                     onClick={() => setDeleteTarget(col)}
-                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] dark:bg-[#191919]"
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -355,7 +355,7 @@ export const CollectionsPage: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Title *
               </label>
               <input
@@ -364,18 +364,18 @@ export const CollectionsPage: React.FC = () => {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Minimalist Essentials"
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
               />
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Target Scope
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ProductCategory | 'all')}
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
               >
                 <option value="all">All Storefront</option>
                 <option value="apps">Apps</option>
@@ -387,7 +387,7 @@ export const CollectionsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Subtitle
             </label>
             <input
@@ -395,31 +395,31 @@ export const CollectionsPage: React.FC = () => {
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Curated tools for clean mobile workflows"
-              className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Description
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
           {/* Hero Banner Upload */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 dark:border-[#242424] dark:bg-[#191919]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-[#F5F5F5] p-3.5 dark:bg-[#1E1E1E]">
             <div className="min-w-0">
-              <p className="text-[12px] font-semibold">Hero Artwork (.webp)</p>
-              <p className="truncate text-[11px] text-[#888888]">
+              <p className="text-[12px] font-bold">Hero Artwork (.webp)</p>
+              <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
                 {heroImageUrl ? 'Drive banner attached' : 'Optional wide header banner'}
               </p>
             </div>
-            <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]">
+            <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
               <ImageIcon className="h-3.5 w-3.5" />
               <span>{uploadingHero ? 'Uploading...' : 'Upload WebP'}</span>
               <input
@@ -433,8 +433,8 @@ export const CollectionsPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]">
-              <span className="text-[12px] font-medium">Featured Shelf</span>
+            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+              <span className="text-[12px] font-semibold">Featured Shelf</span>
               <input
                 type="checkbox"
                 checked={featured}
@@ -442,8 +442,8 @@ export const CollectionsPage: React.FC = () => {
                 className="h-4 w-4 accent-[#090909] dark:accent-white"
               />
             </label>
-            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]">
-              <span className="text-[12px] font-medium">Visible Publicly</span>
+            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+              <span className="text-[12px] font-semibold">Visible Publicly</span>
               <input
                 type="checkbox"
                 checked={isVisible}
@@ -455,20 +455,22 @@ export const CollectionsPage: React.FC = () => {
 
           {/* Product Picker */}
           <div>
-            <p className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Assigned Products ({selectedProductIds.length})
             </p>
-            <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#E5E5E5] p-2 dark:border-[#242424]">
+            <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto rounded-[20px] border border-[#E5E5E5] p-2 dark:border-[#242424]">
               {products.map((p) => {
                 const checked = selectedProductIds.includes(p.id);
                 return (
                   <label
                     key={p.id}
-                    className="flex min-h-[38px] cursor-pointer items-center justify-between rounded-lg px-2.5 hover:bg-[#FAFAFA] dark:hover:bg-[#191919]"
+                    className="flex min-h-[38px] cursor-pointer items-center justify-between rounded-full px-3 hover:bg-[#F5F5F5] dark:hover:bg-[#1E1E1E]"
                   >
                     <span className="truncate pr-2 text-[12px] font-medium">
                       {p.name}{' '}
-                      <span className="font-normal text-[#888888]">({p.category})</span>
+                      <span className="font-normal text-[#737373] dark:text-[#808080]">
+                        ({p.category})
+                      </span>
                     </span>
                     <input
                       type="checkbox"
@@ -486,14 +488,14 @@ export const CollectionsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               {saving ? 'Saving...' : 'Save Collection'}
             </button>
@@ -511,7 +513,7 @@ export const CollectionsPage: React.FC = () => {
         {previewCol && (
           <div className="space-y-4">
             {previewCol.heroImageUrl && (
-              <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-[#121212]">
+              <div className="aspect-[16/9] overflow-hidden rounded-[20px] bg-[#1E1E1E]">
                 <img
                   src={previewCol.heroImageUrl}
                   alt={previewCol.title}
@@ -519,26 +521,30 @@ export const CollectionsPage: React.FC = () => {
                 />
               </div>
             )}
-            <p className="text-[13px] leading-relaxed text-[#444444] dark:text-[#CCCCCC]">
+            <p className="text-[13px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
               {previewCol.description || 'No editorial description added.'}
             </p>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#888888]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
                 Products in Collection
               </p>
               <div className="mt-2 space-y-1.5">
                 {products.filter((p) => p.collectionIds.includes(previewCol.id)).length === 0 ? (
-                  <p className="text-[12px] text-[#888888]">No products assigned yet.</p>
+                  <p className="text-[12px] text-[#737373] dark:text-[#808080]">
+                    No products assigned yet.
+                  </p>
                 ) : (
                   products
                     .filter((p) => p.collectionIds.includes(previewCol.id))
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between rounded-xl bg-[#FAFAFA] px-3 py-2 text-[12px] dark:bg-[#191919]"
+                        className="flex items-center justify-between rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] dark:bg-[#1E1E1E]"
                       >
-                        <span className="font-medium">{p.name}</span>
-                        <span className="text-[#888888] capitalize">{p.category}</span>
+                        <span className="font-semibold">{p.name}</span>
+                        <span className="text-[#737373] capitalize dark:text-[#808080]">
+                          {p.category}
+                        </span>
                       </div>
                     ))
                 )}

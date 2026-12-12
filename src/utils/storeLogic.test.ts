@@ -4,9 +4,11 @@ import {
   createInitialHistory,
   getActiveNavTab,
   getDefaultBackFallback,
+  isRestorableActiveRoute,
   pushHistoryEntry,
   replaceHistoryEntry,
   resolveBackAction,
+  resolveInitialActivePath,
   shouldShowBottomNav,
   shouldShowGlobalHeader,
   syncPopHistoryEntry,
@@ -25,10 +27,12 @@ import {
   verifyOtpAttempt,
 } from './auth';
 import {
+  SUPPORTED_PLATFORMS,
   chunkIntoTriples,
   compareSemver,
   formatPrice,
   getProductActionState,
+  normalizeSupportedPlatforms,
   validatePublishReadiness,
 } from './catalog';
 import {
@@ -743,6 +747,57 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
   const popped = syncPopHistoryEntry(searchHist, '/search', 0);
   assert.equal(popped.index, 0);
   assert.equal(getDefaultBackFallback('/admin/products/123/edit'), '/admin/products');
+});
+
+test('supported platforms strictly normalize to Android, Windows, and macOS', () => {
+  assert.deepEqual([...SUPPORTED_PLATFORMS], ['Android', 'Windows', 'macOS']);
+
+  assert.deepEqual(
+    normalizeSupportedPlatforms(['Android', 'iOS', 'Windows 11', 'macOS', 'Linux', 'Web']),
+    ['Android', 'Windows', 'macOS']
+  );
+
+  assert.deepEqual(normalizeSupportedPlatforms(['iOS', 'Linux']), []);
+  assert.deepEqual(normalizeSupportedPlatforms(['Cross-platform']), ['Android', 'Windows', 'macOS']);
+  assert.deepEqual(normalizeSupportedPlatforms(['All devices']), ['Android', 'Windows', 'macOS']);
+  assert.deepEqual(normalizeSupportedPlatforms(['apple', 'win', 'android', 'mac']), [
+    'Android',
+    'Windows',
+    'macOS',
+  ]);
+});
+
+test('last active page persistence restores storefront routes cleanly without overriding deep links or auth/admin routes', () => {
+  assert.equal(isRestorableActiveRoute('/'), true);
+  assert.equal(isRestorableActiveRoute('/games'), true);
+  assert.equal(isRestorableActiveRoute('/apps'), true);
+  assert.equal(isRestorableActiveRoute('/books'), true);
+  assert.equal(isRestorableActiveRoute('/assets'), true);
+  assert.equal(isRestorableActiveRoute('/search'), true);
+  assert.equal(isRestorableActiveRoute('/product/game-1'), true);
+  assert.equal(isRestorableActiveRoute('/account'), true);
+  assert.equal(isRestorableActiveRoute('/auth'), false);
+  assert.equal(isRestorableActiveRoute('/auth/login'), false);
+  assert.equal(isRestorableActiveRoute('/admin/dashboard'), false);
+  assert.equal(isRestorableActiveRoute('/unknown-route'), false);
+
+  // Opening root '/' restores last saved active page
+  assert.equal(resolveInitialActivePath('/', '/games'), '/games');
+  assert.equal(resolveInitialActivePath('/', '/books'), '/books');
+  assert.equal(resolveInitialActivePath('/', '/product/app-1'), '/product/app-1');
+
+  // Invalid or excluded saved routes safely fall back to '/'
+  assert.equal(resolveInitialActivePath('/', '/auth/login'), '/');
+  assert.equal(resolveInitialActivePath('/', '/admin/dashboard'), '/');
+  assert.equal(resolveInitialActivePath('/', null), '/');
+
+  // Explicit deep links and password recovery hashes are never overridden
+  assert.equal(resolveInitialActivePath('/apps', '/games'), '/apps');
+  assert.equal(resolveInitialActivePath('/product/book-1', '/games'), '/product/book-1');
+  assert.equal(
+    resolveInitialActivePath('/', '/games', '#access_token=abc&type=recovery'),
+    '/'
+  );
 });
 
 

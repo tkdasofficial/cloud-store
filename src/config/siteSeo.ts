@@ -1,4 +1,5 @@
 import type { Product, ProductCategory } from '../types/store';
+import { normalizeSupportedPlatforms } from '../utils/catalog';
 import { normalizePathname } from '../utils/navigation';
 
 /**
@@ -145,8 +146,10 @@ function buildProductSchema(
   };
 
   if (schemaType === 'SoftwareApplication' || schemaType === 'VideoGame') {
+    const supportedPlatforms = normalizeSupportedPlatforms(product.platforms);
     baseSchema.applicationCategory = product.subCategory || CATEGORY_DISPLAY[product.category];
-    baseSchema.operatingSystem = product.platforms.join(', ') || 'Cross-platform';
+    baseSchema.operatingSystem =
+      supportedPlatforms.length > 0 ? supportedPlatforms.join(', ') : 'Android, Windows, macOS';
     baseSchema.softwareVersion = product.version;
   } else if (schemaType === 'Book') {
     baseSchema.author = {

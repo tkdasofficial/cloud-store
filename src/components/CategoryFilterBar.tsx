@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { Check } from 'lucide-react';
 
 export interface CategoryFilterOption {
   id: string;
@@ -38,7 +39,7 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar ${
+        className={`flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar ${
           wrapOnDesktop ? 'md:flex-wrap md:overflow-visible' : ''
         }`}
       >
@@ -56,13 +57,14 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelect(id)}
-              className={`inline-flex h-[34px] shrink-0 items-center justify-center rounded-full px-3 text-[13px] font-medium leading-none tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
+              className={`inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium leading-none tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
                 isSelected
-                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                  : 'bg-[#F5F5F5] text-[#555555] hover:bg-[#EAEAEA] hover:text-[#090909] dark:bg-[#161616] dark:text-[#888888] dark:hover:bg-[#222222] dark:hover:text-white'
+                  ? 'bg-[#090909] text-white font-semibold dark:bg-white dark:text-[#090909]'
+                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white'
               }`}
             >
-              {label}
+              {isSelected && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />}
+              <span>{label}</span>
             </button>
           );
         })}

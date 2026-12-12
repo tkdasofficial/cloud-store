@@ -6,23 +6,68 @@ import {
   BookOpen,
   Box,
   Check,
-  Download,
+  ChevronRight,
   Flag,
   Maximize2,
   MoreHorizontal,
   Share2,
+  Shield,
+  Star,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatPrice, getProductActionState } from '../utils/catalog';
+import { formatPrice, getProductActionState, normalizeSupportedPlatforms } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
-import { StoreFooter } from '../components/StoreFooter';
 import { supabase } from '../../supabase/config/index.ts';
+
+const PlatformGlyph: React.FC<{ platform: 'Android' | 'Windows' | 'macOS' }> = ({ platform }) => {
+  if (platform === 'Android') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-[16px] w-[16px] shrink-0"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M17.523 15.341a1.003 1.003 0 0 1-1.004-1.004c0-.554.45-1.003 1.004-1.003.555 0 1.004.45 1.004 1.003 0 .555-.45 1.004-1.004 1.004m-11.046 0a1.003 1.003 0 0 1-1.004-1.004c0-.554.45-1.003 1.004-1.003.555 0 1.004.45 1.004 1.003 0 .555-.45 1.004-1.004 1.004m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.503C15.63 8.262 13.88 7.88 12 7.88s-3.63.382-5.137 1.069L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44" />
+      </svg>
+    );
+  }
+
+  if (platform === 'Windows') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-[14px] w-[14px] shrink-0"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M3 3h8.4v8.4H3V3zm9.6 0H21v8.4h-8.4V3zM3 12.6h8.4V21H3v-8.4zm9.6 0H21V21h-8.4v-8.4z" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-[15px] w-[15px] shrink-0"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
+    </svg>
+  );
+};
 
 interface ProductDetailsPageProps {
   productId: string;
+}
+
+interface ReviewStats {
+  average: number | null;
+  count: number;
 }
 
 export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productId }) => {
@@ -44,7 +89,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   } = useStore();
 
   const product = getProductById(productId);
-  const [aboutExpanded, setAboutExpanded] = useState(false);
+  const [aboutPageOpen, setAboutPageOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState('');
@@ -53,16 +98,68 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [asset3dMode, setAsset3dMode] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
+  const [reviewStats, setReviewStats] = useState<ReviewStats>({ average: null, count: 0 });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const primaryCtaRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setFullscreenViewer(Boolean(viewerImage || asset3dMode));
+    setAboutPageOpen(false);
+    setMoreOpen(false);
+  }, [productId]);
+
+  useEffect(() => {
+    setFullscreenViewer(Boolean(viewerImage || asset3dMode || aboutPageOpen));
     return () => setFullscreenViewer(false);
-  }, [viewerImage, asset3dMode, setFullscreenViewer]);
+  }, [viewerImage, asset3dMode, aboutPageOpen, setFullscreenViewer]);
 
   useEffect(() => {
+    if (!moreOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [moreOpen]);
+
+  useEffect(() => {
+    let active = true;
+    if (!product?.id) {
+      setReviewStats({ average: null, count: 0 });
+      return;
+    }
+
+    supabase
+      .from('product_reviews')
+      .select('rating')
+      .eq('product_id', product.id)
+      .eq('status', 'published')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !Array.isArray(data) || data.length === 0) {
+          setReviewStats({ average: null, count: 0 });
+          return;
+        }
+        const sum = data.reduce((acc, row) => acc + Number(row.rating || 0), 0);
+        setReviewStats({
+          average: sum / data.length,
+          count: data.length,
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [product?.id]);
+
+  useEffect(() => {
+    if (aboutPageOpen) {
+      setShowStickyBar(false);
+      return;
+    }
     const el = primaryCtaRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
@@ -73,9 +170,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [product?.id]);
+  }, [product?.id, aboutPageOpen]);
 
-  // Interactive monochrome 3D wireframe inspector for Assets
+  // Interactive 3D wireframe inspector for Assets (strictly monochrome palette)
   useEffect(() => {
     if (!asset3dMode || !canvasRef.current) return;
     const canvas = canvasRef.current;
@@ -147,7 +244,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
       });
 
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.6;
       edges.forEach(([a, b]) => {
         ctx.beginPath();
         ctx.moveTo(projected[a][0], projected[a][1]);
@@ -155,10 +252,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         ctx.stroke();
       });
 
-      ctx.fillStyle = '#888888';
+      ctx.fillStyle = '#A3A3A3';
       projected.forEach(([px, py]) => {
         ctx.beginPath();
-        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
         ctx.fill();
       });
 
@@ -194,22 +291,32 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     return [...bySameDeveloper, ...bySameCategory].slice(0, 4);
   }, [product, publishedProducts]);
 
+  const tagList = useMemo(() => {
+    if (!product) return [];
+    const merged = [...(product.tags ?? []), ...(product.keywords ?? [])]
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return Array.from(new Set(merged));
+  }, [product]);
+
   if (!product) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
-          Product Not Found
-        </h1>
-        <p className="mt-2 text-[14px] text-[#888888]">
-          This listing may have been unpublished or removed.
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="mt-6 min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]"
-        >
-          Return Home
-        </button>
+        <div className="rounded-[28px] border border-[#E5E5E5] bg-[#F5F5F5] p-8 dark:border-[#242424] dark:bg-[#141414]">
+          <h1 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
+            Product Not Found
+          </h1>
+          <p className="mt-2 text-[14px] text-[#525252] dark:text-[#A3A3A3]">
+            This listing may have been unpublished or removed.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mt-6 min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          >
+            Return Home
+          </button>
+        </div>
       </main>
     );
   }
@@ -222,6 +329,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     progress !== undefined
   );
   const isDownloading = actionState === 'DOWNLOADING';
+  const isPaidLocked = actionState === 'PURCHASE';
   const isUnavailable = actionState === 'UNAVAILABLE';
   const inWishlist = wishlistIds.includes(product.id);
 
@@ -260,9 +368,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     triggerDownload(product);
   };
 
-  const handleDeveloperClick = () => {
+  const handleSearchTerm = (term: string) => {
     setSearchState({
-      query: product.developerOrAuthor,
+      query: term,
       filters: {
         category: 'all',
         sortBy: 'relevance',
@@ -304,51 +412,285 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
       ? 'About this asset'
       : 'About this app';
 
-  const devicesValue =
-    product.platforms.length > 0
-      ? product.platforms.length === 1
-        ? product.platforms[0]
-        : `${product.platforms.length} OS`
-      : '—';
+  const supportedPlatforms = normalizeSupportedPlatforms(product.platforms);
+  const platformsSummary =
+    supportedPlatforms.length > 0 ? supportedPlatforms.join('/') : '—';
 
-  const statsItems = [
-    {
-      label: 'Downloads',
-      value: actualDownloadCount > 0 ? String(actualDownloadCount) : '—',
-    },
-    {
-      label: 'Size',
-      value: product.downloadSize || '—',
-    },
-    {
-      label: 'Rating',
-      value: '—',
-    },
-    {
-      label: 'Devices',
-      value: devicesValue,
-    },
-  ];
+  const latestReleaseDate = product.versionHistory?.[0]?.releaseDate;
 
   const hasMoreFromDeveloper = relatedProducts.some(
     (p) => p.developerOrAuthor === product.developerOrAuthor
   );
 
+  // Dedicated "About this App" Page View (Version, Permissions, Compatibility, License, Privacy, Developer, Version History)
+  if (aboutPageOpen) {
+    return (
+      <div className="min-h-screen bg-white pb-16 text-[#090909] dark:bg-[#090909] dark:text-white">
+        <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
+          <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 sm:px-6">
+            <button
+              type="button"
+              onClick={() => {
+                setAboutPageOpen(false);
+                window.scrollTo({ top: 0 });
+              }}
+              aria-label={`Back to ${product.name}`}
+              className="flex h-10 w-10 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-[15px] font-bold leading-tight">
+                {aboutHeading}
+              </p>
+              <p className="truncate text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                {product.name}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-6">
+          {/* Description */}
+          <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+            <h1 className="font-display text-[17px] font-bold tracking-[-0.015em]">
+              Overview
+            </h1>
+            {product.shortDescription && (
+              <p className="mt-2.5 text-[14px] font-medium leading-relaxed text-[#090909] dark:text-white">
+                {product.shortDescription}
+              </p>
+            )}
+            {product.about && product.about !== product.shortDescription && (
+              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+                {product.about}
+              </p>
+            )}
+          </section>
+
+          {/* What's New */}
+          {product.whatsNew && (
+            <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em]">
+                  What&apos;s new
+                </h2>
+                <span className="font-mono-tabular rounded-full bg-[#090909] px-3 py-1 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]">
+                  v{product.version}
+                </span>
+              </div>
+              <p className="mt-2.5 whitespace-pre-line text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+                {product.whatsNew}
+              </p>
+            </section>
+          )}
+
+          {/* Package & Release Details */}
+          <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+            <h2 className="font-display text-[17px] font-bold tracking-[-0.015em]">
+              App &amp; package info
+            </h2>
+            <dl className="mt-3 divide-y divide-[#E5E5E5] text-[13px] dark:divide-[#242424]">
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Version</dt>
+                <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                  {product.version}
+                </dd>
+              </div>
+              {latestReleaseDate && (
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-[#525252] dark:text-[#A3A3A3]">Updated on</dt>
+                  <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                    {latestReleaseDate}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Download size</dt>
+                <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                  {product.downloadSize || '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Downloads</dt>
+                <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                  {actualDownloadCount}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Platforms</dt>
+                <dd className="text-right font-semibold text-[#090909] dark:text-white">
+                  {platformsSummary}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Category</dt>
+                <dd className="font-semibold text-[#090909] dark:text-white">
+                  {product.subCategory}
+                </dd>
+              </div>
+              {product.formats.length > 0 && (
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-[#525252] dark:text-[#A3A3A3]">Formats</dt>
+                  <dd className="font-mono-tabular text-right font-semibold text-[#090909] dark:text-white">
+                    {product.formats.join(' / ')}
+                  </dd>
+                </div>
+              )}
+              {product.languages && product.languages.length > 0 && (
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-[#525252] dark:text-[#A3A3A3]">Languages</dt>
+                  <dd className="text-right font-semibold text-[#090909] dark:text-white">
+                    {product.languages.join(', ')}
+                  </dd>
+                </div>
+              )}
+              {product.pageCount && (
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-[#525252] dark:text-[#A3A3A3]">Length</dt>
+                  <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                    {product.pageCount} pages
+                  </dd>
+                </div>
+              )}
+              {product.polygonCount && (
+                <div className="flex items-center justify-between gap-4 py-3">
+                  <dt className="text-[#525252] dark:text-[#A3A3A3]">Geometry</dt>
+                  <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                    {product.polygonCount}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-4 py-3">
+                <dt className="text-[#525252] dark:text-[#A3A3A3]">Offered by</dt>
+                <dd className="text-right font-semibold text-[#090909] dark:text-white">
+                  {product.developerOrAuthor}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          {/* Permissions & Compatibility */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {product.permissions && product.permissions.length > 0 && (
+              <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+                <div className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-[#090909] dark:text-white" />
+                  <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                    App permissions
+                  </h2>
+                </div>
+                <ul className="mt-3 space-y-2 text-[14px] text-[#525252] dark:text-[#B3B3B3]">
+                  {product.permissions.map((perm) => (
+                    <li key={perm} className="flex items-start gap-2.5">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#090909] dark:bg-white" />
+                      <span>{perm}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {product.requirements.length > 0 && (
+              <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+                <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                  Compatibility &amp; requirements
+                </h2>
+                <ul className="mt-3 space-y-2 text-[14px] text-[#525252] dark:text-[#B3B3B3]">
+                  {product.requirements.map((req) => (
+                    <li key={req} className="flex items-start gap-2.5">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#090909] dark:bg-white" />
+                      <span>{req}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          {/* License, Privacy & Publisher */}
+          {(product.licenseInfo || product.privacyPolicySummary || product.publisherInfo) && (
+            <section className="space-y-4 rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+              {product.licenseInfo && (
+                <div>
+                  <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                    License
+                  </h2>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+                    {product.licenseInfo}
+                  </p>
+                </div>
+              )}
+
+              {product.privacyPolicySummary && (
+                <div className="border-t border-[#E5E5E5] pt-4 dark:border-[#242424]">
+                  <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                    Data safety &amp; privacy
+                  </h2>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+                    {product.privacyPolicySummary}
+                  </p>
+                </div>
+              )}
+
+              {product.publisherInfo && (
+                <div className="border-t border-[#E5E5E5] pt-4 dark:border-[#242424]">
+                  <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                    Developer information
+                  </h2>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+                    {product.publisherInfo}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Version History */}
+          {product.versionHistory.length > 0 && (
+            <section className="rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+              <h2 className="font-display text-[16px] font-bold tracking-[-0.015em]">
+                Version history
+              </h2>
+              <div className="mt-2 divide-y divide-[#E5E5E5] dark:divide-[#242424]">
+                {product.versionHistory.map((ver) => (
+                  <div key={ver.version} className="py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-tabular rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                        v{ver.version}
+                      </span>
+                      <span className="font-mono-tabular text-[12px] text-[#737373] dark:text-[#808080]">
+                        {ver.releaseDate} · {ver.fileSize}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[13px] text-[#525252] dark:text-[#B3B3B3]">
+                      {ver.releaseNotes}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-white pb-24 dark:bg-[#090909]">
-      {/* Compact Sticky Top Bar with 1-tap Wishlist, Share & More */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md dark:bg-[#090909]/95 pt-safe">
+    <div className="min-h-screen bg-white pb-28 text-[#090909] dark:bg-[#090909] dark:text-white">
+      {/* Sticky Top App Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6">
           <button
             type="button"
-            onClick={goBack}
+            onClick={() => goBack()}
             aria-label="Go back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
 
-          <div className="relative flex items-center gap-1">
+          <div ref={moreMenuRef} className="relative flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -356,7 +698,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                 if (res.requiresAuth) navigate('/auth');
               }}
               aria-label={inWishlist ? 'Remove from Wishlist' : 'Save to Wishlist'}
-              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+              className={`flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors ${
+                inWishlist
+                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                  : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] hover:text-[#090909] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white'
+              }`}
             >
               <Bookmark className="h-4 w-4" fill={inWishlist ? 'currentColor' : 'none'} />
             </button>
@@ -365,7 +711,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               type="button"
               onClick={handleShare}
               aria-label={`Share ${product.name}`}
-              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white"
             >
               <Share2 className="h-4 w-4" />
             </button>
@@ -375,7 +721,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               onClick={() => setMoreOpen((v) => !v)}
               aria-label="More options"
               aria-expanded={moreOpen}
-              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+              className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white"
             >
               <MoreHorizontal className="h-5 w-5" />
             </button>
@@ -383,8 +729,20 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             {moreOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-2xl bg-white shadow-lg dark:bg-[#141414]"
+                className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-[22px] border border-[#E5E5E5] bg-white p-1.5 shadow-xl dark:border-[#242424] dark:bg-[#141414]"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setAboutPageOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#1E1E1E]"
+                >
+                  <ArrowRight className="h-4 w-4 text-[#525252] dark:text-[#A3A3A3]" />
+                  <span>{aboutHeading}</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -393,9 +751,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                     const res = toggleWishlist(product.id);
                     if (res.requiresAuth) navigate('/auth');
                   }}
-                  className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-xs font-medium text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+                  className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#1E1E1E]"
                 >
-                  <Bookmark className="h-4 w-4" />
+                  <Bookmark className="h-4 w-4 text-[#525252] dark:text-[#A3A3A3]" />
                   <span>{inWishlist ? 'Remove from Wishlist' : 'Save to Wishlist'}</span>
                 </button>
                 <button
@@ -405,7 +763,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                     setMoreOpen(false);
                     setReportOpen(true);
                   }}
-                  className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-xs font-medium text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#252525]"
+                  className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white"
                 >
                   <Flag className="h-4 w-4" />
                   <span>Report Listing</span>
@@ -416,13 +774,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pt-5 sm:px-6 sm:pt-6">
-        {/* Product Header: Icon + Name + Developer */}
-        <section className="flex items-center gap-4">
+      <main className="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
+        {/* Clean Monochrome Hero Lockup (Published = inherently verified, no extra verification badge) */}
+        <section className="flex items-start gap-4 sm:items-center">
           <div
-            className={`shrink-0 overflow-hidden ${
+            className={`shrink-0 overflow-hidden border border-[#E5E5E5] shadow-xs dark:border-[#242424] ${
               product.category === 'books'
-                ? 'w-20 rounded-xl sm:w-24'
+                ? 'w-20 rounded-[14px] sm:w-24'
                 : 'h-20 w-20 rounded-[22px] sm:h-24 sm:w-24'
             }`}
           >
@@ -434,53 +792,127 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </div>
 
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[28px] line-clamp-2 text-balance">
+            <h1 className="font-display text-[22px] font-bold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[28px] line-clamp-2 text-balance">
               {product.name}
             </h1>
             <button
               type="button"
-              onClick={handleDeveloperClick}
-              className="mt-1 block truncate text-left text-[14px] font-medium text-[#555555] hover:text-[#090909] hover:underline dark:text-[#AAAAAA] dark:hover:text-white"
+              onClick={() => handleSearchTerm(product.developerOrAuthor)}
+              className="mt-1 inline-flex items-center rounded-full text-left text-[14px] font-semibold text-[#090909] hover:underline dark:text-white"
             >
               {product.developerOrAuthor}
             </button>
-            <p className="mt-1 font-mono-tabular text-[12px] text-[#888888]">
-              {product.subCategory} · v{product.version} · {formatPrice(product.priceCents)}
-            </p>
           </div>
         </section>
 
-        {/* 4-Column Statistics Row: Downloads | Size | Rating | Devices */}
+        {/* Clean Horizontal Scrolling Capsule Package Details Strip */}
         <section
-          aria-label="Product statistics"
-          className="mt-4 rounded-2xl bg-[#FAFAFA] py-3 dark:bg-[#121212]"
+          aria-label="App package details"
+          className="mt-6 overflow-hidden rounded-full border border-[#E5E5E5] bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414]"
         >
-          <div className="grid grid-cols-4 items-center">
-            {statsItems.map((stat) => (
-              <div
-                key={stat.label}
-                className="flex flex-col items-center justify-center px-1.5 text-center sm:px-4"
-              >
-                <span className="font-mono-tabular max-w-full truncate text-[13px] sm:text-sm font-semibold text-[#090909] dark:text-white">
-                  {stat.value}
+          <div className="flex flex-nowrap items-stretch divide-x divide-[#E5E5E5] overflow-x-auto px-2 py-3 no-scrollbar dark:divide-[#242424]">
+            {/* 1. Ratings */}
+            <div className="flex shrink-0 flex-col items-center justify-center pl-6 pr-5 text-center">
+              <span className="font-mono-tabular inline-flex items-center gap-1 whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
+                {reviewStats.average !== null ? reviewStats.average.toFixed(1) : '—'}
+                <Star
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    reviewStats.average !== null ? 'fill-current' : 'text-[#737373]'
+                  }`}
+                />
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                {reviewStats.count > 0
+                  ? `${reviewStats.count} ${reviewStats.count === 1 ? 'review' : 'reviews'}`
+                  : 'Ratings'}
+              </span>
+            </div>
+
+            {/* 2. Size */}
+            <div className="flex shrink-0 flex-col items-center justify-center px-5 text-center">
+              <span className="font-mono-tabular whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
+                {product.downloadSize || '—'}
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                Size
+              </span>
+            </div>
+
+            {/* 3. Downloads */}
+            <div className="flex shrink-0 flex-col items-center justify-center px-5 text-center">
+              <span className="font-mono-tabular whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
+                {actualDownloadCount}
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                Downloads
+              </span>
+            </div>
+
+            {/* 4. Platforms (Official Android, Windows, macOS Icons) */}
+            <div
+              className="flex shrink-0 flex-col items-center justify-center px-5 text-center"
+              title={platformsSummary}
+            >
+              {supportedPlatforms.length > 0 ? (
+                <div
+                  aria-label={platformsSummary}
+                  className="flex h-[20px] items-center justify-center gap-1.5 text-[#090909] dark:text-white"
+                >
+                  {supportedPlatforms.map((platform) => (
+                    <span
+                      key={platform}
+                      title={platform}
+                      aria-label={platform}
+                      className="inline-flex items-center justify-center"
+                    >
+                      <PlatformGlyph platform={platform} />
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
+                  —
                 </span>
-                <span className="mt-0.5 text-[11px] text-[#888888] whitespace-nowrap">
-                  {stat.label}
-                </span>
-              </div>
-            ))}
+              )}
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                {supportedPlatforms.length === 1 ? 'Platform' : 'Platforms'}
+              </span>
+            </div>
+
+            {/* 5. App Category */}
+            <div className="flex shrink-0 flex-col items-center justify-center pl-5 pr-6 text-center">
+              <span className="whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
+                {product.subCategory || '—'}
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                Category
+              </span>
+            </div>
           </div>
         </section>
 
-        {/* Full-Width Primary "Get" Action + Contextual Viewers */}
-        <section ref={primaryCtaRef} className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        {/* Primary "Get" CTA + Contextual Viewers */}
+        <section
+          ref={primaryCtaRef}
+          className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center"
+        >
           <button
             type="button"
             disabled={isDownloading || isUnavailable}
             onClick={handlePrimaryAction}
-            className="relative flex min-h-[46px] w-full items-center justify-center overflow-hidden rounded-full bg-[#090909] px-8 py-2.5 text-sm font-semibold tracking-wide text-white transition-all hover:bg-[#252525] active:scale-[0.99] disabled:opacity-55 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:flex-1"
+            className={`relative flex min-h-[48px] w-full items-center justify-center overflow-hidden rounded-full px-8 py-2.5 font-bold transition-all active:scale-[0.99] sm:flex-1 ${
+              isUnavailable
+                ? 'bg-[#EBEBEB] text-[14px] text-[#737373] dark:bg-[#1E1E1E] dark:text-[#737373]'
+                : 'bg-[#090909] text-[17px] tracking-normal text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
+            }`}
           >
-            <span className="relative z-10">{isUnavailable ? 'Unavailable' : 'Get'}</span>
+            <span className="relative z-10 font-mono-tabular">
+              {isUnavailable
+                ? 'Unavailable'
+                : isPaidLocked
+                ? formatPrice(product.priceCents)
+                : 'Get'}
+            </span>
             {isDownloading && (
               <span
                 aria-hidden="true"
@@ -496,7 +928,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               <button
                 type="button"
                 onClick={() => setReadingPreviewOpen(true)}
-                className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#F5F5F5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-6 py-2 text-xs font-bold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Reading Preview</span>
@@ -507,7 +939,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             <button
               type="button"
               onClick={() => setAsset3dMode(true)}
-              className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#F5F5F5] px-5 py-2 text-xs font-semibold text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-6 py-2 text-xs font-bold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E]"
             >
               <Box className="h-4 w-4" />
               <span>3D Wireframe Viewer</span>
@@ -515,9 +947,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           )}
         </section>
 
-        {/* Screenshots */}
+        {/* Screenshots Carousel */}
         {product.screenshots.length > 0 && (
-          <section className="mt-6 pb-6">
+          <section className="mt-7">
             <SectionHeader title="Screenshots" />
             <div className="mt-3.5 flex gap-3.5 overflow-x-auto pb-1 no-scrollbar">
               {product.screenshots.map((src, idx) => (
@@ -526,7 +958,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   type="button"
                   onClick={() => setViewerImage(src)}
                   aria-label={`Open screenshot ${idx + 1} fullscreen`}
-                  className="group relative aspect-[16/9] w-[270px] shrink-0 overflow-hidden rounded-2xl bg-[#121212] sm:w-[360px]"
+                  className="group relative aspect-[16/9] w-[270px] shrink-0 overflow-hidden rounded-[22px] border border-[#E5E5E5] bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] sm:w-[360px]"
                 >
                   <img
                     src={src}
@@ -534,7 +966,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
-                  <span className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white">
+                  <span className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur-xs">
                     <Maximize2 className="h-3.5 w-3.5" />
                   </span>
                 </button>
@@ -543,166 +975,91 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </section>
         )}
 
-        {/* About */}
-        <section className="py-5">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-              {aboutHeading}
-            </h2>
-            {product.about.length > 180 && (
-              <button
-                type="button"
-                onClick={() => setAboutExpanded((v) => !v)}
-                aria-label={aboutExpanded ? 'Collapse description' : 'Expand description'}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#191919]"
-              >
-                <ArrowRight
-                  className={`h-4 w-4 transition-transform ${aboutExpanded ? 'rotate-90' : ''}`}
-                />
-              </button>
-            )}
-          </div>
-          <p className="mt-2.5 text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
-            {aboutExpanded
-              ? product.about
-              : product.about.length > 180
-              ? `${product.about.slice(0, 180)}...`
-              : product.about}
-          </p>
-          {product.keywords.length > 0 && (
-            <p className="mt-3 text-[12px] text-[#888888]">
-              {product.keywords.join(' · ')}
+        {/* About this App Trigger + Horizontal Scrolling Tag Details */}
+        <section className="mt-7 rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+          <button
+            type="button"
+            onClick={() => setAboutPageOpen(true)}
+            className="flex w-full items-center justify-between gap-4 text-left group"
+          >
+            <div className="min-w-0">
+              <h2 className="font-display text-[18px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
+                {aboutHeading}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
+                Version, permissions, compatibility &amp; release notes
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#090909] transition-colors group-hover:bg-[#090909] group-hover:text-white dark:bg-[#1E1E1E] dark:text-white dark:group-hover:bg-white dark:group-hover:text-[#090909]">
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+
+          {product.shortDescription && (
+            <p className="mt-3 text-[14px] font-medium leading-relaxed text-[#090909] dark:text-white">
+              {product.shortDescription}
             </p>
           )}
+          {product.about && product.about !== product.shortDescription && (
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3] line-clamp-3">
+              {product.about}
+            </p>
+          )}
+
+          {/* Horizontal Scrolling Tags Row (Always horizontally scrolling) */}
+          {tagList.length > 0 && (
+            <div
+              aria-label="Tags"
+              className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            >
+              {tagList.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleSearchTerm(tag)}
+                  className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:border-[#242424] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setAboutPageOpen(true)}
+            className="mt-4 flex w-full items-center justify-between rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
+          >
+            <span>Open full details &amp; permissions</span>
+            <ChevronRight className="h-4 w-4 shrink-0" />
+          </button>
         </section>
 
-        {/* What's New Editorial Card + Key Features */}
-        <section className="grid grid-cols-1 gap-6 py-5 md:grid-cols-2">
-          <div className="rounded-2xl bg-[#FAFAFA] p-4.5 dark:bg-[#121212]">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                What&apos;s New
-              </h2>
-              <span className="font-mono-tabular text-[12px] text-[#888888]">
-                v{product.version}
-              </span>
-            </div>
-            <p className="mt-2.5 text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
-              {product.whatsNew}
-            </p>
-          </div>
-
-          <div className="py-1">
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
+        {/* Key Features */}
+        {product.features.length > 0 && (
+          <section className="mt-6 rounded-[24px] border border-[#E5E5E5] bg-[#F5F5F5] p-5 dark:border-[#242424] dark:bg-[#141414]">
+            <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
               Key features
             </h2>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {product.features.map((feat) => (
                 <li
                   key={feat}
-                  className="flex items-start gap-2.5 text-[14px] text-[#252525] dark:text-[#CCCCCC]"
+                  className="flex items-start gap-2.5 text-[14px] text-[#525252] dark:text-[#B3B3B3]"
                 >
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#090909] text-white dark:bg-white dark:text-[#090909]">
+                    <Check className="h-3 w-3" strokeWidth={2.5} />
+                  </span>
                   <span>{feat}</span>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* Compatibility, Permissions, Developer Info, Version History, Privacy */}
-        <section className="grid grid-cols-1 gap-6 py-5 md:grid-cols-2">
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                Compatibility and requirements
-              </h2>
-              <ul className="mt-2 space-y-1 text-[14px] text-[#252525] dark:text-[#CCCCCC]">
-                {product.requirements.map((req) => (
-                  <li key={req}>{req}</li>
-                ))}
-              </ul>
-              <p className="mt-2 font-mono-tabular text-[12px] text-[#888888]">
-                {product.platforms.join(', ')} · {product.formats.join(', ')}
-                {product.pageCount ? ` · ${product.pageCount} pages` : ''}
-                {product.polygonCount ? ` · ${product.polygonCount}` : ''}
-              </p>
-            </div>
-
-            {product.permissions && product.permissions.length > 0 && (
-              <div>
-                <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                  Permissions
-                </h2>
-                <ul className="mt-2 space-y-1 text-[14px] text-[#252525] dark:text-[#CCCCCC]">
-                  {product.permissions.map((perm) => (
-                    <li key={perm}>{perm}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {product.licenseInfo && (
-              <div>
-                <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                  License
-                </h2>
-                <p className="mt-2 text-[14px] text-[#252525] dark:text-[#CCCCCC]">
-                  {product.licenseInfo}
-                </p>
-              </div>
-            )}
-
-            {product.privacyPolicySummary && (
-              <div>
-                <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                  Privacy information
-                </h2>
-                <p className="mt-2 text-[14px] text-[#252525] dark:text-[#CCCCCC]">
-                  {product.privacyPolicySummary}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                Developer information
-              </h2>
-              <p className="mt-2 text-[14px] text-[#252525] dark:text-[#CCCCCC]">
-                {product.publisherInfo}
-              </p>
-            </div>
-
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
-                Version history
-              </h2>
-              <div className="mt-2">
-                {product.versionHistory.map((ver) => (
-                  <div key={ver.version} className="py-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono-tabular text-[12px] font-medium text-[#090909] dark:text-white">
-                        v{ver.version}
-                      </span>
-                      <span className="font-mono-tabular text-[12px] text-[#888888]">
-                        {ver.releaseDate} · {ver.fileSize}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[12px] text-[#252525] dark:text-[#CCCCCC]">
-                      {ver.releaseNotes}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* More by Developer / Similar Releases */}
+        {/* Similar / More by Developer */}
         {relatedProducts.length > 0 && (
-          <section className="pt-6">
+          <section className="mt-8">
             <SectionHeader
               title={
                 hasMoreFromDeveloper
@@ -710,7 +1067,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   : `Similar ${product.category}`
               }
               actionLabel="Explore related releases"
-              onAction={handleDeveloperClick}
+              onAction={() => handleSearchTerm(product.developerOrAuthor)}
             />
             <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
               {relatedProducts.map((rel) => (
@@ -720,31 +1077,44 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </section>
         )}
 
-        <StoreFooter compact />
       </main>
 
-      {/* Sticky Bottom Download Action (appears once scrolled past main Get CTA, always shows "Get") */}
+      {/* Floating Bottom Bar (never touches bottom viewport edge) */}
       {showStickyBar && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 px-4 py-3 backdrop-blur-md dark:bg-[#090909]/95 pb-safe">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
-            <div className="hidden min-w-0 sm:block">
-              <p className="truncate text-[14px] font-semibold text-[#090909] dark:text-white">
-                {product.name}
-              </p>
-              <p className="font-mono-tabular text-[12px] text-[#888888]">
-                {product.fileName} · {product.downloadSize}
-                {product.priceCents > 0 ? ` · ${formatPrice(product.priceCents)}` : ''}
-              </p>
+        <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 pb-safe">
+          <div className="pointer-events-auto mx-auto flex max-w-4xl items-center justify-between gap-4 rounded-full border border-[#E5E5E5] bg-white/95 p-1.5 shadow-xl backdrop-blur-md dark:border-[#242424] dark:bg-[#141414]/95 sm:pl-4">
+            <div className="hidden min-w-0 sm:flex sm:items-center sm:gap-3">
+              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E5E5E5] dark:border-[#242424]">
+                <ProductArtwork product={product} aspect="square" className="h-full w-full" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[14px] font-bold text-[#090909] dark:text-white">
+                  {product.name}
+                </p>
+                <p className="font-mono-tabular text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                  {product.downloadSize} · {product.subCategory}
+                  {product.priceCents > 0 ? ` · ${formatPrice(product.priceCents)}` : ''}
+                </p>
+              </div>
             </div>
 
             <button
               type="button"
               disabled={isDownloading || isUnavailable}
               onClick={handlePrimaryAction}
-              className="relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-[#090909] px-8 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-55 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] sm:w-auto sm:min-w-[180px]"
+              className={`relative flex min-h-[44px] w-full items-center justify-center overflow-hidden rounded-full px-8 py-2 font-bold transition-colors sm:w-auto sm:min-w-[180px] ${
+                isUnavailable
+                  ? 'bg-[#EBEBEB] text-[13px] text-[#737373] dark:bg-[#1E1E1E] dark:text-[#737373]'
+                  : 'bg-[#090909] text-[16px] text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
+              }`}
             >
-              <Download className="relative z-10 h-4 w-4" />
-              <span className="relative z-10">{isUnavailable ? 'Unavailable' : 'Get'}</span>
+              <span className="relative z-10 font-mono-tabular">
+                {isUnavailable
+                  ? 'Unavailable'
+                  : isPaidLocked
+                  ? formatPrice(product.priceCents)
+                  : 'Get'}
+              </span>
               {isDownloading && (
                 <span
                   aria-hidden="true"
@@ -766,12 +1136,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           className="fixed inset-0 z-50 flex flex-col bg-black text-white"
         >
           <div className="flex items-center justify-between p-4">
-            <span className="font-display text-sm font-semibold">{product.name}</span>
+            <span className="font-display text-sm font-bold">{product.name}</span>
             <button
               type="button"
               onClick={() => setViewerImage(null)}
               aria-label="Close fullscreen viewer"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white hover:bg-[#262626]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -781,7 +1151,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               src={viewerImage}
               alt={product.name}
               referrerPolicy="no-referrer"
-              className="max-h-full max-w-full rounded-xl object-contain"
+              className="max-h-full max-w-full rounded-[20px] object-contain"
             />
           </div>
         </div>
@@ -797,8 +1167,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         >
           <div className="flex items-center justify-between p-4">
             <div>
-              <p className="font-display text-sm font-semibold">{product.name}</p>
-              <p className="font-mono-tabular text-xs text-[#888888]">
+              <p className="font-display text-sm font-bold">{product.name}</p>
+              <p className="font-mono-tabular text-xs text-[#A3A3A3]">
                 Drag horizontally to orbit · {product.polygonCount ?? 'Quad Mesh'}
               </p>
             </div>
@@ -806,7 +1176,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               type="button"
               onClick={() => setAsset3dMode(false)}
               aria-label="Close 3D viewer"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#141414] text-white hover:bg-[#262626]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -816,7 +1186,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               ref={canvasRef}
               width={720}
               height={480}
-              className="max-h-full max-w-full cursor-grab rounded-2xl"
+              className="max-h-full max-w-full cursor-grab rounded-[24px]"
             />
           </div>
         </div>
@@ -835,7 +1205,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             {product.readingPreview?.map((para, idx) => (
               <p
                 key={idx}
-                className="text-[14px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]"
+                className="text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]"
               >
                 {para}
               </p>
@@ -852,18 +1222,20 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           closeLabel="Close checkout dialog"
           onClose={() => setCheckoutNoticeOpen(false)}
         >
-          <div className="rounded-2xl bg-[#FAFAFA] p-4 dark:bg-[#191919]">
+          <div className="rounded-[20px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
             <div className="flex items-center justify-between text-[14px]">
-              <span className="font-medium text-[#090909] dark:text-white">{product.name}</span>
-              <span className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+              <span className="font-semibold text-[#090909] dark:text-white">
+                {product.name}
+              </span>
+              <span className="font-mono-tabular font-bold text-[#090909] dark:text-white">
                 {formatPrice(product.priceCents)}
               </span>
             </div>
-            <p className="mt-1 text-[12px] text-[#888888]">
+            <p className="mt-1 text-[12px] text-[#525252] dark:text-[#A3A3A3]">
               v{product.version} · {product.downloadSize}
             </p>
           </div>
-          <p className="mt-4 text-[13px] leading-relaxed text-[#252525] dark:text-[#CCCCCC]">
+          <p className="mt-4 text-[13px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
             Paid product access requires server-verified purchase completion before the Google Drive
             package download unlocks for your account.
           </p>
@@ -871,7 +1243,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             <button
               type="button"
               onClick={() => setCheckoutNoticeOpen(false)}
-              className="min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-[12px] font-medium text-white dark:bg-white dark:text-[#090909]"
+              className="min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-[12px] font-bold text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               Understood
             </button>
@@ -898,19 +1270,19 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               value={reportText}
               onChange={(e) => setReportText(e.target.value)}
               placeholder="Provide details..."
-              className="w-full rounded-2xl bg-[#F5F5F5] p-3 text-[14px] text-[#090909] focus:outline-none dark:bg-[#191919] dark:text-white"
+              className="w-full rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[14px] text-[#090909] focus:outline-2 focus:outline-[#090909] dark:border-[#242424] dark:bg-[#1E1E1E] dark:text-white dark:focus:outline-white"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReportOpen(false)}
-                className="min-h-[40px] rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] font-medium text-[#090909] dark:bg-[#191919] dark:text-white"
+                className="min-h-[40px] rounded-full bg-[#F5F5F5] px-4 py-2 text-[12px] font-semibold text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-[40px] rounded-full bg-[#090909] px-5 py-2 text-[12px] font-medium text-white dark:bg-white dark:text-[#090909]"
+                className="min-h-[40px] rounded-full bg-[#090909] px-5 py-2 text-[12px] font-semibold text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
                 Submit Report
               </button>

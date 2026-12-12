@@ -3,7 +3,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { StoreFooter } from '../components/StoreFooter';
+import { chunkIntoTriples } from '../utils/catalog';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -34,8 +34,11 @@ export const GamesPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredGames = useMemo(() => games.filter((g) => g.featured), [games]);
-  const popularGames = useMemo(() => games.filter((g) => g.popular), [games]);
+  const featuredGames = useMemo(() => games.filter((g) => g.featured).slice(0, 3), [games]);
+  const popularGameColumns = useMemo(
+    () => chunkIntoTriples(games.filter((g) => g.popular)),
+    [games]
+  );
 
   const filteredGames = useMemo(
     () =>
@@ -50,9 +53,7 @@ export const GamesPage: React.FC = () => {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-2.5 sm:px-5 sm:pt-3">
-      <h1 className="sr-only">Games</h1>
-
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
       <CategoryFilterBar
         options={filterOptions}
         activeFilter={activeGenre}
@@ -75,13 +76,9 @@ export const GamesPage: React.FC = () => {
           {activeGenre === 'For You' && featuredGames.length > 0 && (
             <section className="py-4 sm:py-5">
               <SectionHeader title="Spotlight" />
-              <div
-                className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
-                  featuredGames.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-                }`}
-              >
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {featuredGames.map((game) => (
-                  <div key={game.id} className="w-[280px] shrink-0 md:w-auto">
+                  <div key={game.id} className="w-[268px] shrink-0 snap-start sm:w-[300px]">
                     <ProductCard product={game} variant="spotlight" />
                   </div>
                 ))}
@@ -89,12 +86,19 @@ export const GamesPage: React.FC = () => {
             </section>
           )}
 
-          {activeGenre === 'For You' && popularGames.length > 0 && (
+          {activeGenre === 'For You' && popularGameColumns.length > 0 && (
             <section className="py-4 sm:py-5">
               <SectionHeader title="Recommended" />
-              <div className="mt-2 grid grid-cols-1 gap-x-8 md:grid-cols-2">
-                {popularGames.map((game) => (
-                  <ProductCard key={game.id} product={game} variant="app-row" />
+              <div className="mt-2.5 flex gap-5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
+                {popularGameColumns.map((col, colIdx) => (
+                  <div
+                    key={`game-rec-col-${colIdx}`}
+                    className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[44%]"
+                  >
+                    {col.map((game) => (
+                      <ProductCard key={game.id} product={game} variant="app-row" />
+                    ))}
+                  </div>
                 ))}
               </div>
             </section>
@@ -111,23 +115,21 @@ export const GamesPage: React.FC = () => {
                 onAction={() => setCategoryFilter('games', 'For You')}
               />
             ) : activeGenre === 'Top Charts' ? (
-              <div className="mt-2.5">
+              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {filteredGames.map((game, idx) => (
                   <ProductCard key={game.id} product={game} variant="ranked" rank={idx + 1} />
                 ))}
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {filteredGames.map((game) => (
-                  <ProductCard key={game.id} product={game} variant="game" />
+                  <ProductCard key={game.id} product={game} variant="app-row" />
                 ))}
               </div>
             )}
           </section>
         </>
       )}
-
-      <StoreFooter />
     </main>
   );
 };

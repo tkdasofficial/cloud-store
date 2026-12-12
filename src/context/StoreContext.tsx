@@ -21,11 +21,14 @@ import type {
 import { validateEmailFormat, validatePasswordStrength } from '../utils/auth';
 import { normalizeSearchHistory } from '../utils/search';
 import {
+  LAST_ACTIVE_PAGE_STORAGE_KEY,
   createInitialHistory,
+  isRestorableActiveRoute,
   normalizePathname,
   pushHistoryEntry,
   replaceHistoryEntry,
   resolveBackAction,
+  resolveInitialActivePath,
   syncPopHistoryEntry,
   type InAppHistoryState,
 } from '../utils/navigation';
@@ -55,6 +58,7 @@ const LOCAL_STORAGE_KEYS = {
   guestDownloads: 'heaven_store_guest_downloads_v1',
   recentSearches: 'heaven_store_recent_searches_v1',
   settings: 'heaven_store_settings_v1',
+  lastActivePage: LAST_ACTIVE_PAGE_STORAGE_KEY,
 };
 
 interface SavedSearchState {
@@ -385,12 +389,22 @@ function parseFilenameFromDisposition(header: string | null): string | null {
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [pathname, setPathname] = useState<string>(() =>
-    normalizePathname(window.location.pathname || '/')
-  );
-  const historyRef = useRef<InAppHistoryState>(
-    createInitialHistory(window.location.pathname || '/')
-  );
+  const startupPathRef = useRef<string | null>(null);
+  if (startupPathRef.current === null) {
+    let savedLastPath: string | null = null;
+    try {
+      savedLastPath = localStorage.getItem(LOCAL_STORAGE_KEYS.lastActivePage);
+    } catch {
+      savedLastPath = null;
+    }
+    startupPathRef.current = resolveInitialActivePath(
+      window.location.pathname || '/',
+      savedLastPath,
+      window.location.hash
+    );
+  }
+  const [pathname, setPathname] = useState<string>(startupPathRef.current);
+  const historyRef = useRef<InAppHistoryState>(createInitialHistory(startupPathRef.current));
   const [isExpandedSearch, setExpandedSearch] = useState(false);
   const [isFullscreenViewer, setFullscreenViewer] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -790,20 +804,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [loadCatalogFromSupabase, syncUserSessionData]);
 
   useEffect(() => {
+    const initialPath = startupPathRef.current ?? normalizePathname(window.location.pathname || '/');
+    const browserPath = normalizePathname(window.location.pathname || '/');
     const currentState = window.history.state as { heavenIdx?: number } | null;
-    if (typeof currentState?.heavenIdx === 'number' && currentState.heavenIdx > 0) {
+
+    if (
+      initialPath === browserPath &&
+      typeof currentState?.heavenIdx === 'number' &&
+      currentState.heavenIdx > 0
+    ) {
       const idx = currentState.heavenIdx;
       const seededEntries = Array.from({ length: idx + 1 }, (_, i) =>
-        i === idx ? normalizePathname(window.location.pathname || '/') : '/'
+        i === idx ? initialPath : '/'
       );
       historyRef.current = { entries: seededEntries, index: idx };
     } else {
-      historyRef.current = createInitialHistory(window.location.pathname || '/');
-      window.history.replaceState(
-        { ...(currentState ?? {}), heavenIdx: 0 },
-        '',
-        window.location.pathname + window.location.search + window.location.hash
-      );
+      historyRef.current = createInitialHistory(initialPath);
+      const nextUrl =
+        initialPath !== browserPath
+          ? initialPath
+          : window.location.pathname + window.location.search + window.location.hash;
+      window.history.replaceState({ ...(currentState ?? {}), heavenIdx: 0 }, '', nextUrl);
     }
 
     const onPopState = (event: PopStateEvent) => {
@@ -821,6 +842,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!isRestorableActiveRoute(pathname)) return;
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.lastActivePage, pathname);
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [pathname]);
 
   const navigate = useCallback(
     (to: string, opts?: { replace?: boolean }) => {
@@ -882,13 +912,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       if (action.type === 'history-back') {
-        window.history.back();
+        const prevIndex = Math.max(0, historyRef.current.index - 1);
+        const prevPath = normalizePathname(
+          historyRef.current.entries[prevIndex] ?? action.target
+        );
+        historyRef.current = {
+          entries: historyRef.current.entries.slice(0, prevIndex + 1),
+          index: prevIndex,
+        };
+        window.history.replaceState({ heavenIdx: prevIndex }, '', prevPath);
+        setPathname(prevPath);
+        setExpandedSearch(false);
+        setFullscreenViewer(false);
+        if (prevPath === '/search/results') {
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: searchState.scrollY });
+          });
+        } else {
+          window.scrollTo({ top: 0 });
+        }
         return;
       }
 
       navigate(action.target, { replace: action.replace });
     },
-    [navigate, pathname, products]
+    [navigate, pathname, products, searchState.scrollY]
   );
 
   const persistUserSettings = useCallback(

@@ -18,7 +18,13 @@ import type {
   ProductMediaItem,
   PublishStatus,
 } from '../../types/store';
-import { formatPrice, validatePublishReadiness } from '../../utils/catalog';
+import {
+  SUPPORTED_PLATFORMS,
+  formatPrice,
+  normalizeSupportedPlatforms,
+  validatePublishReadiness,
+  type SupportedPlatform,
+} from '../../utils/catalog';
 import {
   formatBytesReadable,
   getAllowedFormatsForProduct,
@@ -176,14 +182,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         ? (form.formats ?? []).filter((f) => nextAllowed.includes(f))
         : [nextAllowed[0]];
 
+    const currentPlatforms = normalizeSupportedPlatforms(form.platforms ?? []);
     const defaultPlatforms =
       nextCategory === 'apps'
         ? ['Android']
-        : nextCategory === 'books'
-        ? ['All Devices']
-        : form.platforms && form.platforms.length > 0
-        ? form.platforms
-        : ['Cross-platform'];
+        : currentPlatforms.length > 0
+        ? currentPlatforms
+        : ['Android', 'Windows', 'macOS'];
 
     setForm((prev) => ({
       ...prev,
@@ -207,6 +212,20 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     });
   };
 
+  const togglePlatform = (platform: SupportedPlatform) => {
+    setForm((prev) => {
+      const current = normalizeSupportedPlatforms(prev.platforms ?? []);
+      const exists = current.includes(platform);
+      const next = exists ? current.filter((p) => p !== platform) : [...current, platform];
+      return {
+        ...prev,
+        platforms: SUPPORTED_PLATFORMS.filter((p) => next.includes(p)).length > 0
+          ? SUPPORTED_PLATFORMS.filter((p) => next.includes(p))
+          : [platform],
+      };
+    });
+  };
+
   const toggleCollection = (colId: string) => {
     setForm((prev) => {
       const current = prev.collectionIds ?? [];
@@ -225,6 +244,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         : form.formats && form.formats.length > 0
         ? form.formats.filter((f) => allowedFormats.includes(f))
         : [allowedFormats[0]];
+    const normalizedPlatforms = normalizeSupportedPlatforms(form.platforms ?? []);
 
     return {
       ...form,
@@ -237,7 +257,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       about: form.about?.trim() || form.shortDescription?.trim() || '',
       whatsNew: form.whatsNew?.trim() || 'Initial release.',
       formats: normalizedFormats.length > 0 ? normalizedFormats : [allowedFormats[0]],
-      platforms: form.platforms && form.platforms.length > 0 ? form.platforms : ['Cross-platform'],
+      platforms: normalizedPlatforms.length > 0 ? normalizedPlatforms : ['Android'],
       languages: form.languages && form.languages.length > 0 ? form.languages : ['English'],
       tags: form.tags ?? [],
       keywords:
@@ -493,6 +513,9 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   const publishChecklist = validatePublishReadiness(buildSavePayload('published'));
   const hasBinary = Boolean(form.downloadAvailable);
 
+  const inputCls =
+    'mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white';
+
   return (
     <div className="space-y-5 pb-20">
       {/* Top Bar */}
@@ -502,18 +525,18 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             type="button"
             onClick={() => goBack({ preferTarget: '/admin/products' })}
             aria-label="Back to Products"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#121212] dark:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-[18px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
+              <h1 className="font-display truncate text-[19px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                 {activeProductId ? form.name || 'Edit Product' : 'Create Product'}
               </h1>
               <AdminStatusBadge label={form.status || 'draft'} />
             </div>
-            <p className="font-mono-tabular truncate text-[11px] text-[#888888]">
+            <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
               Step {step} of 8 · {EDITOR_STEPS[step - 1].title}
               {activeProductId ? ` · ID: ${activeProductId.slice(0, 12)}` : ''}
             </p>
@@ -525,7 +548,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             type="button"
             disabled={syncingJson}
             onClick={handleManualSyncJson}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] hover:bg-[#F5F5F5] disabled:opacity-50 dark:border-[#242424] dark:bg-[#121212] dark:text-white"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white"
           >
             <FolderSync className="h-3.5 w-3.5" />
             <span>{syncingJson ? 'Syncing...' : 'Sync product.json'}</span>
@@ -542,10 +565,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               key={item.number}
               type="button"
               onClick={() => setStep(item.number)}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
                 active
                   ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                  : 'border border-[#E5E5E5] bg-white text-[#666666] hover:text-[#090909] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
               }`}
             >
               <span className="font-mono-tabular text-[11px]">{item.number}.</span>
@@ -558,7 +581,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       {formErrors.length > 0 && (
         <div
           role="alert"
-          className="rounded-2xl border border-[#090909]/25 bg-[#F5F5F5] p-4 text-[12px] text-[#090909] dark:border-white/25 dark:bg-[#191919] dark:text-white"
+          className="rounded-[22px] border border-[#090909]/25 bg-[#F5F5F5] p-4 text-[12px] font-medium text-[#090909] dark:border-white/25 dark:bg-[#1E1E1E] dark:text-white"
         >
           <ul className="list-disc space-y-1 pl-4">
             {formErrors.map((err) => (
@@ -569,19 +592,21 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       )}
 
       {/* Step Content Card */}
-      <section className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:p-6">
+      <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-6">
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">1. Product Identity &amp; Category</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                1. Product Identity &amp; Category
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Assign the product name, top-level type, and Google Drive category folder.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Product Name *
                 </label>
                 <input
@@ -589,18 +614,18 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   value={form.name ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Obsidian Notes"
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#191919] dark:focus:border-white"
+                  className={inputCls}
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Product Type *
                 </label>
                 <select
                   value={activeCategoryType}
                   onChange={(e) => handleCategoryTypeChange(e.target.value as ProductCategory)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 >
                   <option value="apps">Apps (.apk only)</option>
                   <option value="games">Games</option>
@@ -610,13 +635,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Category Folder *
                 </label>
                 <select
                   value={form.subCategory ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, subCategory: e.target.value }))}
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 >
                   {availableSubCategories.map((sub) => (
                     <option key={sub} value={sub}>
@@ -627,7 +652,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div className="sm:col-span-2">
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Create New Category Folder in Drive (HEAVEN/App/{activeCategoryType}/)
                 </label>
                 <div className="mt-1.5 flex gap-2">
@@ -636,13 +661,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     value={inlineCategoryName}
                     onChange={(e) => setInlineCategoryName(e.target.value)}
                     placeholder={`New ${activeCategoryType} category name...`}
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[13px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
                   />
                   <button
                     type="button"
                     disabled={creatingInlineCategory || !inlineCategoryName.trim()}
                     onClick={handleCreateInlineCategory}
-                    className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[#090909] px-4 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+                    className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
                     <span>{creatingInlineCategory ? 'Creating...' : 'Create'}</span>
@@ -651,7 +676,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Developer / Author *
                 </label>
                 <input
@@ -661,12 +686,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     setForm((p) => ({ ...p, developerOrAuthor: e.target.value }))
                   }
                   placeholder="Studio or author name"
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Publisher Info
                 </label>
                 <input
@@ -674,7 +699,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   value={form.publisherInfo ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, publisherInfo: e.target.value }))}
                   placeholder="HEAVEN Cloud Labs"
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -684,14 +709,16 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">2. Descriptions &amp; Requirements</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                2. Descriptions &amp; Requirements
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Editorial copy displayed on the storefront product page.
               </p>
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Short Description *
               </label>
               <input
@@ -699,12 +726,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 value={form.shortDescription ?? ''}
                 onChange={(e) => setForm((p) => ({ ...p, shortDescription: e.target.value }))}
                 placeholder="Concise one-line value summary"
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Detailed About Description *
               </label>
               <textarea
@@ -712,13 +739,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 value={form.about ?? ''}
                 onChange={(e) => setForm((p) => ({ ...p, about: e.target.value }))}
                 placeholder="Full overview of capabilities, workflow, and technical design..."
-                className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Key Features (one per line)
                 </label>
                 <textarea
@@ -733,12 +760,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         .filter(Boolean),
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[13px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   System Requirements (one per line)
                 </label>
                 <textarea
@@ -753,7 +780,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         .filter(Boolean),
                     }))
                   }
-                  className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[13px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
                 />
               </div>
             </div>
@@ -763,8 +790,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">3. Formats, Platforms &amp; Specs</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                3. Formats, Platforms &amp; Specs
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 {activeCategoryType === 'apps'
                   ? 'Apps strictly require compiled .apk packages (.aab rejected).'
                   : `Supported formats for ${activeCategoryType}.`}
@@ -772,7 +801,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Allowed File Formats
               </label>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -783,10 +812,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                       key={fmt}
                       type="button"
                       onClick={() => toggleFormat(fmt)}
-                      className={`min-h-[36px] rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
+                      className={`min-h-[36px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
                         selected
                           ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                          : 'border border-[#E5E5E5] bg-[#FAFAFA] text-[#555555] dark:border-[#242424] dark:bg-[#191919] dark:text-[#AAAAAA]'
+                          : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
                       }`}
                     >
                       .{fmt.toLowerCase()}
@@ -798,27 +827,34 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
-                  Platforms (comma-separated)
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Supported App Platforms
                 </label>
-                <input
-                  type="text"
-                  value={(form.platforms ?? []).join(', ')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      platforms: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
-                />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {SUPPORTED_PLATFORMS.map((platform) => {
+                    const selected = normalizeSupportedPlatforms(form.platforms ?? []).includes(
+                      platform
+                    );
+                    return (
+                      <button
+                        key={platform}
+                        type="button"
+                        onClick={() => togglePlatform(platform)}
+                        className={`min-h-[36px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
+                          selected
+                            ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                            : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
+                        }`}
+                      >
+                        {platform}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Languages (comma-separated)
                 </label>
                 <input
@@ -833,24 +869,24 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         .filter(Boolean),
                     }))
                   }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   License Type
                 </label>
                 <input
                   type="text"
                   value={form.licenseType ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, licenseType: e.target.value }))}
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Search Keywords / Tags (comma-separated)
                 </label>
                 <input
@@ -865,13 +901,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         .filter(Boolean),
                     }))
                   }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
 
               {activeCategoryType === 'books' && (
                 <div>
-                  <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                     Page Count
                   </label>
                   <input
@@ -884,14 +920,14 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         pageCount: e.target.value ? Number(e.target.value) : undefined,
                       }))
                     }
-                    className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                    className={`font-mono-tabular ${inputCls}`}
                   />
                 </div>
               )}
 
               {activeCategoryType === 'assets' && (
                 <div>
-                  <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                     Polygon / Mesh Spec
                   </label>
                   <input
@@ -899,7 +935,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     value={form.polygonCount ?? ''}
                     onChange={(e) => setForm((p) => ({ ...p, polygonCount: e.target.value }))}
                     placeholder="e.g. 24k tris PBR"
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                    className={inputCls}
                   />
                 </div>
               )}
@@ -910,15 +946,17 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">4. Pricing &amp; Merchandising</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                4. Pricing &amp; Merchandising
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Configure free or paid pricing and curated collection placement.
               </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Price (USD, 0 = Free)
                 </label>
                 <input
@@ -930,13 +968,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     const usd = Math.max(0, Number(e.target.value) || 0);
                     setForm((p) => ({ ...p, priceCents: Math.round(usd * 100) }));
                   }}
-                  className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={`font-mono-tabular ${inputCls}`}
                 />
               </div>
 
               <div className="flex flex-col justify-end gap-2">
-                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]">
-                  <span className="text-[13px] font-medium">Featured Listing</span>
+                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+                  <span className="text-[13px] font-semibold">Featured Listing</span>
                   <input
                     type="checkbox"
                     checked={Boolean(form.featured)}
@@ -944,8 +982,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     className="h-4 w-4 accent-[#090909] dark:accent-white"
                   />
                 </label>
-                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]">
-                  <span className="text-[13px] font-medium">Popular / Highlighted</span>
+                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+                  <span className="text-[13px] font-semibold">Popular / Highlighted</span>
                   <input
                     type="checkbox"
                     checked={Boolean(form.popular)}
@@ -957,11 +995,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             </div>
 
             <div>
-              <p className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Assign to Curated Collections
               </p>
               {collections.length === 0 ? (
-                <p className="mt-1.5 text-[12px] text-[#888888]">
+                <p className="mt-1.5 text-[12px] text-[#737373] dark:text-[#808080]">
                   No collections created yet. Manage collections from the Collections tab.
                 </p>
               ) : (
@@ -971,11 +1009,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     return (
                       <label
                         key={col.id}
-                        className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]"
+                        className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]"
                       >
                         <div className="min-w-0 pr-2">
-                          <p className="truncate text-[13px] font-medium">{col.title}</p>
-                          <p className="truncate text-[11px] text-[#888888]">{col.subtitle}</p>
+                          <p className="truncate text-[13px] font-semibold">{col.title}</p>
+                          <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                            {col.subtitle}
+                          </p>
                         </div>
                         <input
                           type="checkbox"
@@ -995,14 +1035,16 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 5 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">5. Product Icon (Google Drive Public/Icon)</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                5. Product Icon (Google Drive Public/Icon)
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Accepted formats: PNG, WebP, or SVG. Stored in Google Drive &amp; served securely.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#191919]">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white dark:bg-[#121212]">
+            <div className="flex flex-wrap items-center gap-4 rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[20px] bg-white dark:bg-[#141414]">
                 <ProductArtwork
                   product={previewProductModel}
                   aspect="square"
@@ -1011,10 +1053,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-[13px] font-medium">
-                  {form.artworkUrl ? 'Custom icon uploaded to Drive' : 'Default monochrome emblem'}
+                <p className="text-[13px] font-semibold">
+                  {form.artworkUrl ? 'Custom icon uploaded to Drive' : 'Generated Play artwork emblem'}
                 </p>
-                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]">
+                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
                   <ImageIcon className="h-4 w-4" />
                   <span>{mediaUploading === 'icon' ? 'Uploading...' : 'Upload Icon'}</span>
                   <input
@@ -1033,8 +1075,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 6 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">6. Storefront Media Gallery (WebP)</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">
+                6. Storefront Media Gallery (WebP)
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Upload WebP screenshots, previews, or promotional banners directly to Google Drive.
               </p>
             </div>
@@ -1046,14 +1090,14 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 onChange={(e) =>
                   setGalleryType(e.target.value as 'screenshot' | 'preview' | 'promotional')
                 }
-                className="min-h-[42px] rounded-full border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-[12px] font-medium dark:border-[#242424] dark:bg-[#191919]"
+                className="min-h-[42px] rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[12px] font-semibold dark:border-[#242424] dark:bg-[#090909]"
               >
                 <option value="screenshot">Screenshot (.webp)</option>
                 <option value="preview">Preview (.webp)</option>
                 <option value="promotional">Promotional (.webp)</option>
               </select>
 
-              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]">
+              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
                 <Plus className="h-4 w-4" />
                 <span>
                   {mediaUploading === galleryType ? 'Uploading...' : `Add ${galleryType}`}
@@ -1069,7 +1113,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             </div>
 
             {mediaItems.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[#E5E5E5] px-4 py-6 text-center text-[12px] text-[#888888] dark:border-[#2A2A2A]">
+              <p className="rounded-[20px] border border-dashed border-[#E5E5E5] px-4 py-6 text-center text-[12px] text-[#737373] dark:border-[#242424] dark:text-[#808080]">
                 No Drive media files uploaded for this product yet.
               </p>
             ) : (
@@ -1077,9 +1121,9 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 {mediaItems.map((item) => (
                   <div
                     key={item.id}
-                    className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#191919]"
+                    className="overflow-hidden rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#090909]"
                   >
-                    <div className="aspect-[16/9] bg-[#121212]">
+                    <div className="aspect-[16/9] bg-[#1E1E1E]">
                       <img
                         src={item.url}
                         alt={item.fileName}
@@ -1088,8 +1132,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     </div>
                     <div className="flex items-center justify-between gap-2 p-3">
                       <div className="min-w-0">
-                        <p className="truncate text-[12px] font-medium">{item.fileName}</p>
-                        <p className="font-mono-tabular text-[11px] capitalize text-[#888888]">
+                        <p className="truncate text-[12px] font-semibold">{item.fileName}</p>
+                        <p className="font-mono-tabular text-[11px] capitalize text-[#737373] dark:text-[#808080]">
                           {item.mediaType} · {formatBytesReadable(item.fileSizeBytes)}
                         </p>
                       </div>
@@ -1098,7 +1142,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         disabled={mediaUploading === item.id}
                         onClick={() => handleDeleteMedia(item)}
                         aria-label={`Remove ${item.fileName}`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#121212] dark:text-white"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1113,8 +1157,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 7 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-semibold">7. Release Package Upload</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">7. Release Package Upload</h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Chunked resumable binary upload to Google Drive Versions/{form.version || '1.0.0'}/.
                 {activeCategoryType === 'apps' && ' Apps enforce release .apk only (.aab rejected).'}
               </p>
@@ -1122,7 +1166,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Release Version *
                 </label>
                 <input
@@ -1130,12 +1174,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   value={form.version ?? '1.0.0'}
                   onChange={(e) => setForm((p) => ({ ...p, version: e.target.value }))}
                   placeholder="1.0.0"
-                  className="font-mono-tabular mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={`font-mono-tabular ${inputCls}`}
                 />
               </div>
 
               <div>
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Release Notes (What&apos;s New)
                 </label>
                 <input
@@ -1143,25 +1187,25 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   value={form.whatsNew ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, whatsNew: e.target.value }))}
                   placeholder="Initial release."
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+                  className={inputCls}
                 />
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#191919]">
+            <div className="rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold">
+                  <p className="text-[13px] font-bold">
                     {form.downloadAvailable
                       ? `Active Package: ${form.fileName} (${form.downloadSize})`
                       : 'No Release Binary Uploaded Yet'}
                   </p>
-                  <p className="mt-0.5 font-mono-tabular text-[11px] text-[#888888]">
+                  <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
                     Accepts: {getPackageAcceptAttr(activeCategoryType, form.subCategory)}
                   </p>
                 </div>
 
-                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]">
+                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
                   <Upload className="h-4 w-4" />
                   <span>
                     {packageProgress !== null
@@ -1185,22 +1229,22 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               {packageProgress !== null && (
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2A2A2A]">
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#242424]">
                   <div
-                    className="h-full bg-[#090909] transition-all duration-150 dark:bg-white"
+                    className="h-full rounded-full bg-[#090909] transition-all duration-150 dark:bg-white"
                     style={{ width: `${packageProgress}%` }}
                   />
                 </div>
               )}
 
               {packageError && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#090909]/20 bg-white px-3.5 py-2.5 text-[12px] dark:border-white/20 dark:bg-[#121212]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#090909]/25 bg-white px-3.5 py-2.5 text-[12px] font-medium text-[#090909] dark:border-white/25 dark:bg-[#141414] dark:text-white">
                   <span>{packageError}</span>
                   {lastPackageFile && (
                     <button
                       type="button"
                       onClick={() => runPackageUpload(lastPackageFile)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#090909] px-3 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#090909] px-3.5 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>Retry</span>
@@ -1215,15 +1259,15 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         {step === 8 && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-[16px] font-semibold">8. Review &amp; Publish</h2>
-              <p className="mt-0.5 text-[12px] text-[#888888]">
+              <h2 className="font-display text-[17px] font-bold">8. Review &amp; Publish</h2>
+              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
                 Verify listing metadata, binary readiness, and publish status before going live.
               </p>
             </div>
 
             {/* Live Storefront Card Preview */}
-            <div className="flex items-center gap-4 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#191919]">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white dark:bg-[#121212]">
+            <div className="flex items-center gap-4 rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] bg-white dark:bg-[#141414]">
                 <ProductArtwork
                   product={previewProductModel}
                   aspect="square"
@@ -1231,24 +1275,28 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">{previewProductModel.name}</p>
-                <p className="truncate text-[12px] text-[#666666] dark:text-[#888888]">
+                <p className="truncate text-[15px] font-bold">{previewProductModel.name}</p>
+                <p className="truncate text-[12px] text-[#525252] dark:text-[#B3B3B3]">
                   {previewProductModel.developerOrAuthor} · {previewProductModel.subCategory} ·{' '}
-                  {formatPrice(previewProductModel.priceCents)}
+                  <span className="font-semibold text-[#090909] dark:text-white">
+                    {formatPrice(previewProductModel.priceCents)}
+                  </span>
                 </p>
-                <p className="mt-0.5 font-mono-tabular text-[11px] text-[#888888]">
+                <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
                   v{previewProductModel.version} · {previewProductModel.downloadSize}
                 </p>
               </div>
             </div>
 
             {/* Readiness Checklist */}
-            <div className="space-y-2 rounded-2xl border border-[#E5E5E5] p-4 dark:border-[#242424]">
-              <p className="text-[12px] font-semibold">Publish Readiness Checks</p>
+            <div className="space-y-2 rounded-[20px] border border-[#E5E5E5] p-4 dark:border-[#242424]">
+              <p className="text-[12px] font-bold">Publish Readiness Checks</p>
               <div className="flex items-center gap-2 text-[12px]">
                 <CheckCircle2
                   className={`h-4 w-4 ${
-                    publishChecklist.ready ? 'text-[#090909] dark:text-white' : 'text-[#888888]'
+                    publishChecklist.ready
+                      ? 'text-[#090909] dark:text-white'
+                      : 'text-[#A3A3A3] dark:text-[#666666]'
                   }`}
                 />
                 <span>
@@ -1260,7 +1308,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               <div className="flex items-center gap-2 text-[12px]">
                 <CheckCircle2
                   className={`h-4 w-4 ${
-                    hasBinary ? 'text-[#090909] dark:text-white' : 'text-[#888888]'
+                    hasBinary ? 'text-[#090909] dark:text-white' : 'text-[#A3A3A3] dark:text-[#666666]'
                   }`}
                 />
                 <span>
@@ -1276,7 +1324,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 type="button"
                 disabled={saving}
                 onClick={() => handleSaveStatus('draft', true)}
-                className="min-h-[44px] rounded-full border border-[#E5E5E5] bg-white px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] disabled:opacity-50 dark:border-[#242424] dark:bg-[#191919] dark:text-white"
+                className="min-h-[44px] rounded-full border border-[#E5E5E5] bg-white px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] disabled:opacity-50 dark:border-[#242424] dark:bg-[#141414] dark:text-white"
               >
                 Save as Draft
               </button>
@@ -1284,7 +1332,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 type="button"
                 disabled={saving}
                 onClick={() => handleSaveStatus('review', true)}
-                className="min-h-[44px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EAEAEA] disabled:opacity-50 dark:bg-[#1F1F1F] dark:text-white"
+                className="min-h-[44px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white"
               >
                 Save for Review
               </button>
@@ -1293,7 +1341,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   type="button"
                   disabled={saving}
                   onClick={() => handleQuickStatus('unpublished')}
-                  className="min-h-[44px] rounded-full border border-[#E5E5E5] px-5 text-[12px] font-semibold dark:border-[#2A2A2A]"
+                  className="min-h-[44px] rounded-full border border-[#090909] bg-white px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-white dark:bg-[#141414] dark:text-white"
                 >
                   Unpublish
                 </button>
@@ -1302,7 +1350,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 type="button"
                 disabled={saving || !publishChecklist.ready || !hasBinary}
                 onClick={() => handleSaveStatus('published', true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#090909] px-6 text-[12px] font-semibold text-white hover:bg-[#252525] disabled:opacity-45 dark:bg-white dark:text-[#090909]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#090909] px-6 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-45 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
                 <Check className="h-4 w-4" />
                 <span>{saving ? 'Publishing...' : 'Publish Live'}</span>
@@ -1313,12 +1361,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       </section>
 
       {/* Bottom Stepper Footer */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-4 py-3 dark:border-[#242424] dark:bg-[#121212]">
+      <div className="flex items-center justify-between gap-2 rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 shadow-sm dark:border-[#242424] dark:bg-[#141414]">
         <button
           type="button"
           disabled={step <= 1}
           onClick={() => setStep((s) => Math.max(1, s - 1))}
-          className="min-h-[42px] rounded-full border border-[#E5E5E5] bg-white px-5 text-[12px] font-semibold text-[#090909] disabled:opacity-40 dark:border-[#242424] dark:bg-[#191919] dark:text-white"
+          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-5 text-[12px] font-semibold text-[#090909] disabled:opacity-40 dark:border-[#242424] dark:bg-[#141414] dark:text-white"
         >
           Previous
         </button>
@@ -1327,7 +1375,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           type="button"
           disabled={saving}
           onClick={() => handleSaveStatus((form.status as PublishStatus) || 'draft', false)}
-          className="min-h-[42px] rounded-full bg-[#F0F0F0] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#E5E5E5] disabled:opacity-50 dark:bg-[#1F1F1F] dark:text-white"
+          className="min-h-[40px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white"
         >
           {saving ? 'Saving...' : 'Save Progress'}
         </button>
@@ -1336,7 +1384,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           <button
             type="button"
             onClick={() => setStep((s) => Math.min(8, s + 1))}
-            className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]"
+            className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             Next Step
           </button>
@@ -1345,7 +1393,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             type="button"
             disabled={saving || !publishChecklist.ready || !hasBinary}
             onClick={() => handleSaveStatus('published', true)}
-            className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#090909]"
+            className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#090909]"
           >
             Publish
           </button>

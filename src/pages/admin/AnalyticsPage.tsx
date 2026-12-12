@@ -23,6 +23,13 @@ interface DownloadAnalyticsRow {
   downloaded_at: string;
 }
 
+const CATEGORY_BAR_COLORS: Record<ProductCategory, string> = {
+  apps: 'bg-[#090909] dark:bg-white',
+  games: 'bg-[#404040] dark:bg-[#D4D4D4]',
+  books: 'bg-[#737373] dark:bg-[#9E9E9E]',
+  assets: 'bg-[#A3A3A3] dark:bg-[#737373]',
+};
+
 export const AnalyticsPage: React.FC = () => {
   const { products } = useStore();
 
@@ -198,10 +205,10 @@ export const AnalyticsPage: React.FC = () => {
               key={r.id}
               type="button"
               onClick={() => setRange(r.id)}
-              className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+              className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
                 range === r.id
                   ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                  : 'border border-[#E5E5E5] bg-white text-[#666666] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
               }`}
             >
               {r.label}
@@ -213,7 +220,7 @@ export const AnalyticsPage: React.FC = () => {
           aria-label="Filter analytics by product type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
-          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
         >
           <option value="all">All Product Types</option>
           <option value="apps">Apps</option>
@@ -244,8 +251,8 @@ export const AnalyticsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Top Products */}
-            <section className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212]">
-              <h2 className="text-[14px] font-semibold">Top Products</h2>
+            <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
+              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Top Products</h2>
               {topProducts.length === 0 ? (
                 <div className="mt-4">
                   <AdminEmptyState
@@ -254,21 +261,21 @@ export const AnalyticsPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="mt-4 space-y-3.5">
                   {topProducts.map((item) => {
                     const pct = Math.round((item.downloads / maxProductDownloads) * 100);
                     return (
                       <div key={item.id}>
                         <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <span className="truncate font-medium">{item.name}</span>
-                          <span className="font-mono-tabular shrink-0 text-[#666666] dark:text-[#888888]">
+                          <span className="truncate font-semibold text-[#090909] dark:text-white">{item.name}</span>
+                          <span className="font-mono-tabular shrink-0 text-[#737373] dark:text-[#808080]">
                             {item.downloads} dl
                             {item.revenue > 0 ? ` · ${formatPrice(item.revenue)}` : ''}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0] dark:bg-[#1E1E1E]">
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F5F5F5] dark:bg-[#262626]">
                           <div
-                            className="h-full bg-[#090909] dark:bg-white"
+                            className="h-full rounded-full bg-[#090909] dark:bg-white"
                             style={{ width: `${Math.max(4, pct)}%` }}
                           />
                         </div>
@@ -280,9 +287,9 @@ export const AnalyticsPage: React.FC = () => {
             </section>
 
             {/* Category Breakdown */}
-            <section className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212]">
-              <h2 className="text-[14px] font-semibold">Breakdown by Product Type</h2>
-              <div className="mt-4 space-y-3">
+            <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
+              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Breakdown by Product Type</h2>
+              <div className="mt-4 space-y-3.5">
                 {categoryPerformance.map((row) => {
                   const pct =
                     row.downloads > 0
@@ -291,20 +298,20 @@ export const AnalyticsPage: React.FC = () => {
                   return (
                     <div key={row.type}>
                       <div className="flex items-center justify-between gap-2 text-[12px]">
-                        <span className="font-medium capitalize">
+                        <span className="font-semibold capitalize text-[#090909] dark:text-white">
                           {row.type}{' '}
-                          <span className="font-mono-tabular text-[#888888]">
+                          <span className="font-mono-tabular font-normal text-[#737373] dark:text-[#808080]">
                             ({row.listings} listings)
                           </span>
                         </span>
-                        <span className="font-mono-tabular text-[#666666] dark:text-[#888888]">
+                        <span className="font-mono-tabular text-[#737373] dark:text-[#808080]">
                           {row.downloads} dl
                           {row.revenue > 0 ? ` · ${formatPrice(row.revenue)}` : ''}
                         </span>
                       </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0] dark:bg-[#1E1E1E]">
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#F5F5F5] dark:bg-[#262626]">
                         <div
-                          className="h-full bg-[#090909] dark:bg-white"
+                          className={`h-full rounded-full ${CATEGORY_BAR_COLORS[row.type]}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>

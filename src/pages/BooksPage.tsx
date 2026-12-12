@@ -3,7 +3,6 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { StoreFooter } from '../components/StoreFooter';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -34,7 +33,7 @@ export const BooksPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredBooks = useMemo(() => books.filter((b) => b.featured), [books]);
+  const featuredBooks = useMemo(() => books.filter((b) => b.featured).slice(0, 6), [books]);
 
   const filteredBooks = useMemo(
     () =>
@@ -49,9 +48,7 @@ export const BooksPage: React.FC = () => {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-2.5 sm:px-5 sm:pt-3">
-      <h1 className="sr-only">Books</h1>
-
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
       <CategoryFilterBar
         options={filterOptions}
         activeFilter={activeCategory}
@@ -74,9 +71,9 @@ export const BooksPage: React.FC = () => {
           {activeCategory === 'For You' && featuredBooks.length > 0 && (
             <section className="py-4 sm:py-5">
               <SectionHeader title="Featured reads" />
-              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 no-scrollbar md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-4">
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {featuredBooks.map((book) => (
-                  <div key={book.id} className="w-[178px] shrink-0 sm:w-[205px] md:w-auto">
+                  <div key={book.id} className="w-[168px] shrink-0 snap-start sm:w-[196px]">
                     <ProductCard product={book} variant="book" />
                   </div>
                 ))}
@@ -95,7 +92,7 @@ export const BooksPage: React.FC = () => {
                 onAction={() => setCategoryFilter('books', 'For You')}
               />
             ) : activeCategory === 'Popular' ? (
-              <div className="mt-2.5">
+              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {filteredBooks.map((book, idx) => (
                   <ProductCard key={book.id} product={book} variant="ranked" rank={idx + 1} />
                 ))}
@@ -110,8 +107,6 @@ export const BooksPage: React.FC = () => {
           </section>
         </>
       )}
-
-      <StoreFooter />
     </main>
   );
 };

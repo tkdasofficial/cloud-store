@@ -118,7 +118,7 @@ export const DashboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/admin/products/new')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             <Plus className="h-4 w-4" />
             <span>New Product</span>
@@ -143,22 +143,34 @@ export const DashboardPage: React.FC = () => {
       />
 
       {/* Drive Storage & Health Summary */}
-      <section className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#121212] sm:p-5">
+      <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#090909] dark:bg-[#191919] dark:text-white">
-              <Cloud className="h-4 w-4" />
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                driveStatus.checked && !driveStatus.connected
+                  ? 'border border-[#090909] bg-white text-[#090909] dark:border-white dark:bg-[#1E1E1E] dark:text-white'
+                  : 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+              }`}
+            >
+              <Cloud className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
-                Google Drive Storage{' '}
-                {driveStatus.checked
-                  ? driveStatus.connected
-                    ? '· Connected'
-                    : '· Attention Needed'
-                  : '· Checking...'}
-              </p>
-              <p className="truncate text-[12px] text-[#666666] dark:text-[#888888]">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[14px] font-bold text-[#090909] dark:text-white">
+                  Google Drive Storage
+                </p>
+                <AdminStatusBadge
+                  label={
+                    driveStatus.checked
+                      ? driveStatus.connected
+                        ? 'Connected'
+                        : 'Attention Needed'
+                      : 'Checking...'
+                  }
+                />
+              </div>
+              <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                 {driveStatus.accountEmail
                   ? `Account: ${driveStatus.accountEmail} · ${metrics.downloads} recorded downloads`
                   : `${metrics.downloads} recorded downloads across HEAVEN Cloud Store`}
@@ -170,7 +182,7 @@ export const DashboardPage: React.FC = () => {
             type="button"
             disabled={reconciling}
             onClick={handleSyncDrive}
-            className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] disabled:opacity-50 dark:border-[#2A2A2A] dark:bg-[#191919] dark:text-white"
+            className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${reconciling ? 'animate-spin' : ''}`} />
             <span>{reconciling ? 'Auditing Drive...' : 'Verify Drive Sync'}</span>
@@ -178,7 +190,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {reconcileReport && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-[12px] dark:border-[#242424] dark:bg-[#191919]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[#F5F5F5] px-4 py-3 text-[12px] dark:bg-[#1E1E1E]">
             <span className="font-mono-tabular text-[#090909] dark:text-white">
               Checked {reconcileReport.totalProducts} products ·{' '}
               {reconcileReport.repairedProductFoldersOrJson.length} repaired ·{' '}
@@ -188,7 +200,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setReconcileReport(null)}
-              className="text-[11px] font-semibold text-[#666666] hover:text-[#090909] dark:text-[#AAAAAA] dark:hover:text-white"
+              className="min-h-[30px] rounded-full bg-white px-3 text-[11px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
             >
               Dismiss
             </button>
@@ -201,64 +213,74 @@ export const DashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/products')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 text-left transition-colors hover:bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#121212] dark:hover:bg-[#191919]"
+          className="flex items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-white px-5 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
         >
           <div className="min-w-0">
-            <p className="text-[12px] text-[#666666] dark:text-[#888888]">Pending Drafts</p>
-            <p className="font-mono-tabular mt-1 text-[18px] font-semibold text-[#090909] dark:text-white">
+            <p className="text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+              Pending Drafts
+            </p>
+            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
               {metrics.drafts}
             </p>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#888888]" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
+            <ArrowRight className="h-4 w-4" />
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/admin/files')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 text-left transition-colors hover:bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#121212] dark:hover:bg-[#191919]"
+          className="flex items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-white px-5 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
         >
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[12px] text-[#666666] dark:text-[#888888]">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
               {metrics.missingBinaries > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#090909] dark:text-white" />
               ) : (
-                <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
+                <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-[#090909] dark:text-white" />
               )}
               <span>Missing Packages</span>
             </div>
-            <p className="font-mono-tabular mt-1 text-[18px] font-semibold text-[#090909] dark:text-white">
+            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
               {metrics.missingBinaries}
             </p>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#888888]" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
+            <ArrowRight className="h-4 w-4" />
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/admin/reports')}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 text-left transition-colors hover:bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#121212] dark:hover:bg-[#191919]"
+          className="flex items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-white px-5 py-3.5 text-left transition-colors hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]"
         >
           <div className="min-w-0">
-            <p className="text-[12px] text-[#666666] dark:text-[#888888]">Open Reports</p>
-            <p className="font-mono-tabular mt-1 text-[18px] font-semibold text-[#090909] dark:text-white">
+            <p className="text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+              Open Reports
+            </p>
+            <p className="font-mono-tabular mt-0.5 text-[18px] font-bold text-[#090909] dark:text-white">
               {metrics.openReports}
             </p>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-[#888888]" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
+            <ArrowRight className="h-4 w-4" />
+          </span>
         </button>
       </section>
 
       {/* Recent Admin Activity */}
-      <section className="rounded-2xl border border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#121212]">
-        <div className="flex items-center justify-between border-b border-[#E5E5E5] px-4 py-3.5 dark:border-[#242424]">
-          <h2 className="text-[14px] font-semibold text-[#090909] dark:text-white">
+      <section className="rounded-[24px] border border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#141414]">
+        <div className="flex items-center justify-between border-b border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
+          <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
             Recent Activity
           </h2>
           <AdminStatusBadge label={`${adminLogs.length} events`} />
         </div>
 
         {adminLogs.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[12px] text-[#888888]">
+          <p className="px-5 py-8 text-center text-[12px] text-[#737373] dark:text-[#808080]">
             No administrative actions recorded yet.
           </p>
         ) : (
@@ -266,17 +288,17 @@ export const DashboardPage: React.FC = () => {
             {adminLogs.slice(0, 10).map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium text-[#090909] dark:text-white">
                     {log.action} · <span className="font-semibold">{log.targetName}</span>
                   </p>
-                  <p className="truncate text-[11px] text-[#666666] dark:text-[#888888]">
+                  <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
                     {log.actorEmail}
                   </p>
                 </div>
-                <span className="font-mono-tabular shrink-0 text-[11px] text-[#888888]">
+                <span className="font-mono-tabular shrink-0 rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-medium text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]">
                   {formatShortDateTime(log.timestamp)}
                 </span>
               </div>

@@ -1,5 +1,29 @@
 import type { DownloadRecord, Product, PurchaseRecord } from '../types/store';
 
+export const SUPPORTED_PLATFORMS = ['Android', 'Windows', 'macOS'] as const;
+export type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
+
+export function normalizeSupportedPlatforms(platforms: string[]): SupportedPlatform[] {
+  if (!Array.isArray(platforms) || platforms.length === 0) return [];
+  const selected = new Set<SupportedPlatform>();
+  for (const raw of platforms) {
+    const key = String(raw || '').trim().toLowerCase();
+    if (!key) continue;
+    if (key.includes('android')) {
+      selected.add('Android');
+    } else if (key.includes('win')) {
+      selected.add('Windows');
+    } else if (key.includes('mac') || key.includes('osx') || key.includes('apple')) {
+      selected.add('macOS');
+    } else if (key === 'cross-platform' || key === 'all' || key === 'all devices') {
+      selected.add('Android');
+      selected.add('Windows');
+      selected.add('macOS');
+    }
+  }
+  return SUPPORTED_PLATFORMS.filter((platform) => selected.has(platform));
+}
+
 export type ProductActionState =
   | 'GET'
   | 'PURCHASE'

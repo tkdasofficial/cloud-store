@@ -47,7 +47,7 @@ export const SecurityPage: React.FC = () => {
   if (authLoading || !pendingAdminSecurity) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#090909]">
-        <div className="h-6 w-6 animate-spin rounded-full bg-[#090909]/20 dark:bg-white/20" />
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#090909]/20 border-t-[#090909] dark:border-white/20 dark:border-t-white" />
       </div>
     );
   }
@@ -99,12 +99,12 @@ export const SecurityPage: React.FC = () => {
       subtitle={`Enter the 8-digit verification code sent to ${pendingAdminSecurity.email}.`}
       onBackClick={handleCancel}
     >
-      <div className="mb-5 rounded-2xl bg-[#F5F5F5] p-4 dark:bg-[#141414]">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#090909] dark:text-white">
+      <div className="mb-5 rounded-[22px] border border-[#E5E5E5] bg-[#F5F5F5] p-4 dark:border-[#242424] dark:bg-[#1E1E1E]">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#090909] dark:text-white">
           <ShieldCheck className="h-4 w-4" />
           <span>Mandatory Two-Factor Authentication</span>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-[#888888]">
+        <p className="mt-1 text-xs leading-relaxed text-[#737373] dark:text-[#B3B3B3]">
           Administrator access requires an 8-digit single-use verification code before any
           dashboard controls are unlocked. Codes expire after 5 minutes.
         </p>
@@ -115,11 +115,11 @@ export const SecurityPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <label
               htmlFor="admin-security-otp"
-              className="block text-xs font-semibold text-[#090909] dark:text-white"
+              className="block text-xs font-bold text-[#090909] dark:text-white"
             >
               8-Digit Security Code
             </label>
-            <span className="font-mono-tabular text-xs text-[#888888]">
+            <span className="font-mono-tabular rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
               {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
             </span>
           </div>
@@ -134,9 +134,9 @@ export const SecurityPage: React.FC = () => {
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
             placeholder="00000000"
-            className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-semibold tracking-[0.24em] text-[#090909] placeholder-[#888888] focus:outline-none dark:bg-[#141414] dark:text-white"
+            className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-bold tracking-[0.24em] text-[#090909] placeholder-[#737373] focus:outline-2 focus:outline-[#090909] dark:bg-[#141414] dark:sm:bg-[#262626] dark:text-white dark:placeholder-[#808080] dark:focus:outline-white"
           />
-          <p className="mt-1.5 text-[11px] text-[#888888]">
+          <p className="mt-1.5 text-[11px] font-medium text-[#737373] dark:text-[#808080]">
             {pendingAdminSecurity.attemptsRemaining} verification{' '}
             {pendingAdminSecurity.attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining
           </p>
@@ -145,27 +145,31 @@ export const SecurityPage: React.FC = () => {
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-xs font-medium text-[#090909] dark:bg-[#191919] dark:text-white"
+            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]"
           >
             {error}
           </p>
         )}
-        {info && <p className="text-xs text-[#888888]">{info}</p>}
+        {info && (
+          <p className="rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 py-2 text-xs font-semibold text-[#090909] dark:border-[#333333] dark:bg-[#262626] dark:text-white">
+            {info}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={busy || code.length !== 8}
-          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
         >
           {busy ? 'Verifying Code...' : 'Verify & Open Dashboard'}
         </button>
 
-        <div className="flex flex-col items-center gap-1 pt-2">
+        <div className="flex flex-col items-center gap-1.5 pt-2">
           <button
             type="button"
             disabled={resending || cooldownSeconds > 0}
             onClick={handleResend}
-            className="min-h-[40px] text-xs font-medium text-[#888888] hover:text-[#090909] disabled:opacity-50 dark:hover:text-white"
+            className="inline-flex min-h-[38px] items-center rounded-full px-4 text-xs font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:text-white dark:hover:bg-[#262626]"
           >
             {resending
               ? 'Sending verification code...'
@@ -176,7 +180,7 @@ export const SecurityPage: React.FC = () => {
           <button
             type="button"
             onClick={handleCancel}
-            className="min-h-[36px] text-xs font-medium text-[#888888] hover:text-[#090909] dark:hover:text-white"
+            className="inline-flex min-h-[36px] items-center rounded-full px-4 text-xs font-semibold text-[#525252] hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#262626] dark:hover:text-white"
           >
             Cancel &amp; Sign Out
           </button>

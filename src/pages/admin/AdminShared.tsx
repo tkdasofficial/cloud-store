@@ -8,11 +8,11 @@ export const AdminPageHeader: React.FC<{
 }> = ({ title, subtitle, action }) => (
   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
     <div className="min-w-0 flex-1">
-      <h1 className="truncate text-[20px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white sm:text-[22px]">
+      <h1 className="font-display truncate text-[21px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white sm:text-[24px]">
         {title}
       </h1>
       {subtitle && (
-        <p className="mt-0.5 line-clamp-2 text-[12px] text-[#666666] dark:text-[#999999]">
+        <p className="mt-0.5 line-clamp-2 text-[12px] text-[#737373] dark:text-[#808080]">
           {subtitle}
         </p>
       )}
@@ -39,16 +39,18 @@ export const AdminStatStrip: React.FC<{
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-3 dark:border-[#242424] dark:bg-[#121212]"
+          className="rounded-[22px] border border-[#E5E5E5] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-[#242424] dark:bg-[#141414]"
         >
-          <p className="truncate text-[11px] font-medium text-[#666666] dark:text-[#888888]">
+          <p className="truncate text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
             {item.label}
           </p>
-          <p className="font-mono-tabular mt-1 truncate text-[20px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
+          <p className="font-mono-tabular mt-1 truncate text-[20px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
             {item.value}
           </p>
           {item.hint && (
-            <p className="mt-0.5 truncate text-[11px] text-[#888888]">{item.hint}</p>
+            <p className="mt-0.5 truncate text-[11px] font-medium text-[#525252] dark:text-[#B3B3B3]">
+              {item.hint}
+            </p>
           )}
         </div>
       ))}
@@ -65,14 +67,14 @@ export const AdminFilterBar: React.FC<{
   <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
     {onSearchChange !== undefined && (
       <div className="relative min-w-0 flex-1 sm:max-w-xs">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#888888]" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#808080]" />
         <input
           type="search"
           value={searchValue ?? ''}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
-          className="min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-white pl-9 pr-4 text-[13px] text-[#090909] placeholder:text-[#888888] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+          className="min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-white pl-10 pr-4 text-[13px] text-[#090909] placeholder:text-[#737373] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:placeholder:text-[#808080] dark:focus:border-white"
         />
       </div>
     )}
@@ -80,25 +82,82 @@ export const AdminFilterBar: React.FC<{
   </div>
 );
 
+function resolveBadgeColors(label: string, emphasis: 'solid' | 'subtle'): string {
+  const key = label.trim().toLowerCase();
+
+  if (
+    (key.includes('publish') && !key.includes('unpublish')) ||
+    key === 'active' ||
+    key === 'ready' ||
+    key === 'paid' ||
+    key === 'verified' ||
+    key === 'resolved' ||
+    key === 'connected' ||
+    key === 'current' ||
+    key.includes('ok') ||
+    key.includes('always enabled') ||
+    key === 'visible'
+  ) {
+    return emphasis === 'solid'
+      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+      : 'bg-[#EBEBEB] text-[#090909] dark:bg-[#262626] dark:text-white';
+  }
+
+  if (
+    key.includes('review') ||
+    key === 'pending' ||
+    key === 'draft' ||
+    key === 'featured' ||
+    key.includes('role:')
+  ) {
+    return emphasis === 'solid'
+      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+      : 'border border-[#D4D4D4] bg-[#F5F5F5] text-[#525252] dark:border-[#333333] dark:bg-[#1E1E1E] dark:text-[#D4D4D4]';
+  }
+
+  if (
+    key === 'flagged' ||
+    key === 'restricted' ||
+    key === 'open' ||
+    key === 'missing'
+  ) {
+    return 'border border-[#090909] bg-white text-[#090909] dark:border-white dark:bg-[#141414] dark:text-white';
+  }
+
+  if (
+    key === 'suspended' ||
+    key === 'failed' ||
+    key === 'error' ||
+    key === 'offline' ||
+    key === 'refunded' ||
+    key.includes('revoked')
+  ) {
+    return 'border border-dashed border-[#090909] bg-[#F5F5F5] text-[#090909] dark:border-white dark:bg-[#1E1E1E] dark:text-white';
+  }
+
+  return emphasis === 'solid'
+    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+    : 'bg-[#F5F5F5] text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]';
+}
+
 export const AdminStatusBadge: React.FC<{ label: string; emphasis?: 'solid' | 'subtle' }> = ({
   label,
   emphasis = 'subtle',
 }) => (
   <span
-    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
-      emphasis === 'solid'
-        ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-        : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#444444] dark:border-[#2A2A2A] dark:bg-[#191919] dark:text-[#CCCCCC]'
-    }`}
+    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${resolveBadgeColors(
+      label,
+      emphasis
+    )}`}
   >
     {label}
   </span>
 );
 
 export const AdminLoadingState: React.FC<{ label?: string }> = ({ label = 'Loading...' }) => (
-  <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] p-6 text-center dark:border-[#242424] dark:bg-[#121212]">
-    <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#090909]/20 border-t-[#090909] dark:border-white/20 dark:border-t-white" />
-    <p className="mt-3 text-[12px] text-[#666666] dark:text-[#888888]">{label}</p>
+  <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[24px] border border-[#E5E5E5] bg-white p-6 text-center dark:border-[#242424] dark:bg-[#141414]">
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#090909]/20 border-t-[#090909] dark:border-white/20 dark:border-t-white" />
+    <p className="mt-3 text-[12px] font-medium text-[#737373] dark:text-[#808080]">{label}</p>
   </div>
 );
 
@@ -107,9 +166,9 @@ export const AdminEmptyState: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ title, description, action }) => (
-  <div className="rounded-2xl border border-[#E5E5E5] bg-[#FAFAFA] px-5 py-10 text-center dark:border-[#242424] dark:bg-[#121212]">
-    <p className="text-[14px] font-semibold text-[#090909] dark:text-white">{title}</p>
-    <p className="mx-auto mt-1 max-w-md text-[12px] leading-relaxed text-[#666666] dark:text-[#888888]">
+  <div className="rounded-[24px] border border-[#E5E5E5] bg-white px-5 py-10 text-center dark:border-[#242424] dark:bg-[#141414]">
+    <p className="font-display text-[15px] font-bold text-[#090909] dark:text-white">{title}</p>
+    <p className="mx-auto mt-1 max-w-md text-[12px] leading-relaxed text-[#737373] dark:text-[#808080]">
       {description}
     </p>
     {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -122,7 +181,7 @@ export const AdminErrorBanner: React.FC<{
 }> = ({ message, onRetry }) => (
   <div
     role="alert"
-    className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#090909]/20 bg-[#F5F5F5] px-4 py-3 text-[12px] text-[#090909] dark:border-white/20 dark:bg-[#191919] dark:text-white"
+    className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#090909]/25 bg-[#F5F5F5] px-4 py-3 text-[12px] font-medium text-[#090909] dark:border-white/25 dark:bg-[#1E1E1E] dark:text-white"
   >
     <div className="flex items-center gap-2">
       <AlertCircle className="h-4 w-4 shrink-0" />
@@ -132,7 +191,7 @@ export const AdminErrorBanner: React.FC<{
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-[34px] rounded-full bg-[#090909] px-3.5 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+        className="min-h-[34px] rounded-full bg-[#090909] px-4 text-[11px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
       >
         Retry
       </button>
@@ -167,15 +226,15 @@ export const AdminDrawerModal: React.FC<{
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
     >
       <div
-        className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl border border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#121212] sm:rounded-3xl ${maxWidthClass}`}
+        className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-[#E5E5E5] bg-white shadow-xl dark:border-[#242424] dark:bg-[#141414] sm:rounded-[28px] ${maxWidthClass}`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
           <div className="min-w-0">
-            <h2 className="truncate text-[16px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
+            <h2 className="font-display truncate text-[17px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[12px] text-[#666666] dark:text-[#888888]">
+              <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                 {subtitle}
               </p>
             )}
@@ -184,7 +243,7 @@ export const AdminDrawerModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+            className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -213,13 +272,13 @@ export const AdminConfirmDialog: React.FC<{
   onConfirm,
 }) => (
   <AdminDrawerModal open={open} title={title} onClose={onCancel} maxWidthClass="sm:max-w-md">
-    <p className="text-[13px] leading-relaxed text-[#444444] dark:text-[#CCCCCC]">{description}</p>
+    <p className="text-[13px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">{description}</p>
     <div className="mt-5 flex justify-end gap-2">
       <button
         type="button"
         disabled={busy}
         onClick={onCancel}
-        className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EAEAEA] disabled:opacity-50 dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+        className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:bg-[#262626] dark:text-white"
       >
         Cancel
       </button>
@@ -227,7 +286,7 @@ export const AdminConfirmDialog: React.FC<{
         type="button"
         disabled={busy}
         onClick={onConfirm}
-        className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#252525] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+        className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
       >
         {busy ? 'Working...' : confirmLabel}
       </button>

@@ -3,7 +3,7 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { StoreFooter } from '../components/StoreFooter';
+import { chunkIntoTriples } from '../utils/catalog';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -34,7 +34,7 @@ export const AppsPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredApps = useMemo(() => apps.filter((p) => p.featured), [apps]);
+  const featuredApps = useMemo(() => apps.filter((p) => p.featured).slice(0, 3), [apps]);
 
   const displayedApps = useMemo(
     () =>
@@ -48,10 +48,13 @@ export const AppsPage: React.FC = () => {
     [publishedProducts, activeFilter, downloads, purchases]
   );
 
-  return (
-    <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-2.5 sm:px-5 sm:pt-3">
-      <h1 className="sr-only">Applications</h1>
+  const recommendedColumns = useMemo(
+    () => chunkIntoTriples(displayedApps),
+    [displayedApps]
+  );
 
+  return (
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
       <CategoryFilterBar
         options={filterOptions}
         activeFilter={activeFilter}
@@ -74,13 +77,9 @@ export const AppsPage: React.FC = () => {
           {activeFilter === 'For You' && featuredApps.length > 0 && (
             <section className="py-4 sm:py-5">
               <SectionHeader title="Spotlight" />
-              <div
-                className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
-                  featuredApps.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-                }`}
-              >
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {featuredApps.map((app) => (
-                  <div key={app.id} className="w-[280px] shrink-0 md:w-auto">
+                  <div key={app.id} className="w-[268px] shrink-0 snap-start sm:w-[300px]">
                     <ProductCard product={app} variant="spotlight" />
                   </div>
                 ))}
@@ -98,8 +97,21 @@ export const AppsPage: React.FC = () => {
                 actionLabel="Back to For You"
                 onAction={() => setCategoryFilter('apps', 'For You')}
               />
+            ) : activeFilter === 'For You' ? (
+              <div className="mt-2.5 flex gap-5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
+                {recommendedColumns.map((col, colIdx) => (
+                  <div
+                    key={`app-rec-col-${colIdx}`}
+                    className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[44%]"
+                  >
+                    {col.map((app) => (
+                      <ProductCard key={app.id} product={app} variant="app-row" />
+                    ))}
+                  </div>
+                ))}
+              </div>
             ) : (
-              <div className="mt-2.5">
+              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {displayedApps.map((app, idx) => (
                   <ProductCard
                     key={app.id}
@@ -113,8 +125,6 @@ export const AppsPage: React.FC = () => {
           </section>
         </>
       )}
-
-      <StoreFooter />
     </main>
   );
 };

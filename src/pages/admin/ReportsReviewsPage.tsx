@@ -184,7 +184,7 @@ export const ReportsReviewsPage: React.FC = () => {
           className={`min-h-[38px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
             tab === 'reports'
               ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-              : 'border border-[#E5E5E5] bg-white text-[#666666] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+              : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
           }`}
         >
           User Reports ({reports.length})
@@ -195,7 +195,7 @@ export const ReportsReviewsPage: React.FC = () => {
           className={`min-h-[38px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
             tab === 'reviews'
               ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-              : 'border border-[#E5E5E5] bg-white text-[#666666] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+              : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
           }`}
         >
           Product Reviews ({reviews.length})
@@ -216,7 +216,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 e.target.value as 'all' | 'open' | 'reviewing' | 'resolved' | 'dismissed'
               )
             }
-            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
           >
             <option value="all">All Reports</option>
             <option value="open">Open</option>
@@ -231,7 +231,7 @@ export const ReportsReviewsPage: React.FC = () => {
             onChange={(e) =>
               setReviewStatusFilter(e.target.value as 'all' | 'published' | 'hidden' | 'flagged')
             }
-            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+            className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
           >
             <option value="all">All Reviews</option>
             <option value="published">Published</option>
@@ -254,24 +254,24 @@ export const ReportsReviewsPage: React.FC = () => {
             {filteredReports.map((r) => (
               <article
                 key={r.id}
-                className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                     <Flag className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h2 className="truncate text-[14px] font-semibold">{r.productName}</h2>
+                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{r.productName}</h2>
                       <AdminStatusBadge
                         label={r.status}
                         emphasis={r.status === 'open' ? 'solid' : 'subtle'}
                       />
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[12px] text-[#444444] dark:text-[#CCCCCC]">
+                    <p className="mt-0.5 line-clamp-2 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
                       {r.details}
                     </p>
-                    <p className="mt-1 font-mono-tabular text-[11px] text-[#888888]">
+                    <p className="font-mono-tabular mt-1 text-[11px] text-[#737373] dark:text-[#808080]">
                       By {r.reporter_email} · {formatShortDateTime(r.created_at)}
                     </p>
                   </div>
@@ -280,7 +280,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openReport(r)}
-                  className="min-h-[38px] shrink-0 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-medium hover:bg-[#EAEAEA] dark:bg-[#191919]"
+                  className="min-h-[38px] shrink-0 rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                 >
                   Review
                 </button>
@@ -298,28 +298,28 @@ export const ReportsReviewsPage: React.FC = () => {
           {filteredReviews.map((rv) => (
             <article
               key={rv.id}
-              className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
-                  <Star className="h-4 w-4" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
+                  <Star className="h-4 w-4 fill-current" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-[14px] font-semibold">{rv.productName}</h2>
-                    <span className="font-mono-tabular text-[12px] font-semibold">
-                      {rv.rating}/5
+                    <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{rv.productName}</h2>
+                    <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
+                      {rv.rating}/5 ★
                     </span>
                     <AdminStatusBadge
                       label={rv.status}
                       emphasis={rv.status === 'flagged' ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-[12px] text-[#444444] dark:text-[#CCCCCC]">
+                  <p className="mt-0.5 line-clamp-2 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
                     {rv.title ? `${rv.title} — ` : ''}
                     {rv.body}
                   </p>
-                  <p className="mt-1 font-mono-tabular text-[11px] text-[#888888]">
+                  <p className="font-mono-tabular mt-1 text-[11px] text-[#737373] dark:text-[#808080]">
                     {rv.user_name} ({rv.user_email}) · {formatShortDateTime(rv.created_at)}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openReview(rv)}
-                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-medium hover:bg-[#EAEAEA] dark:bg-[#191919]"
+                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                 >
                   Moderate
                 </button>
@@ -337,7 +337,7 @@ export const ReportsReviewsPage: React.FC = () => {
                   type="button"
                   aria-label="Delete review"
                   onClick={() => setDeleteReviewTarget(rv)}
-                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] dark:bg-[#191919]"
+                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -356,12 +356,12 @@ export const ReportsReviewsPage: React.FC = () => {
       >
         {selectedReport && (
           <form onSubmit={handleSaveReport} className="space-y-4">
-            <div className="rounded-xl bg-[#FAFAFA] p-3.5 text-[13px] leading-relaxed dark:bg-[#191919]">
+            <div className="rounded-[20px] bg-[#F5F5F5] p-4 text-[13px] leading-relaxed text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
               {selectedReport.details}
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Resolution Status
               </label>
               <select
@@ -371,7 +371,7 @@ export const ReportsReviewsPage: React.FC = () => {
                     e.target.value as 'open' | 'reviewing' | 'resolved' | 'dismissed'
                   )
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               >
                 <option value="open">Open</option>
                 <option value="reviewing">Reviewing</option>
@@ -381,7 +381,7 @@ export const ReportsReviewsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Admin Resolution Note
               </label>
               <textarea
@@ -389,7 +389,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 value={reportNoteInput}
                 onChange={(e) => setReportNoteInput(e.target.value)}
                 placeholder="Document findings or action taken..."
-                className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               />
             </div>
 
@@ -397,14 +397,14 @@ export const ReportsReviewsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingModeration}
-                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
                 {savingModeration ? 'Saving...' : 'Update Report'}
               </button>
@@ -422,13 +422,13 @@ export const ReportsReviewsPage: React.FC = () => {
       >
         {selectedReview && (
           <form onSubmit={handleSaveReview} className="space-y-4">
-            <div className="rounded-xl bg-[#FAFAFA] p-3.5 text-[13px] leading-relaxed dark:bg-[#191919]">
-              {selectedReview.title && <p className="font-semibold">{selectedReview.title}</p>}
+            <div className="rounded-[20px] bg-[#F5F5F5] p-4 text-[13px] leading-relaxed text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+              {selectedReview.title && <p className="font-bold">{selectedReview.title}</p>}
               <p className="mt-1">{selectedReview.body}</p>
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Visibility Status
               </label>
               <select
@@ -436,7 +436,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 onChange={(e) =>
                   setReviewStatusInput(e.target.value as 'published' | 'hidden' | 'flagged')
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               >
                 <option value="published">Published</option>
                 <option value="hidden">Hidden</option>
@@ -445,14 +445,14 @@ export const ReportsReviewsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Moderation Note
               </label>
               <textarea
                 rows={2}
                 value={reviewNoteInput}
                 onChange={(e) => setReviewNoteInput(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
               />
             </div>
 
@@ -460,14 +460,14 @@ export const ReportsReviewsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedReview(null)}
-                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+                className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingModeration}
-                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+                className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
                 {savingModeration ? 'Saving...' : 'Save Status'}
               </button>

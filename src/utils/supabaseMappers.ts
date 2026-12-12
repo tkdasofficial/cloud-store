@@ -14,6 +14,7 @@ import type {
   UserAccount,
   UserRole,
 } from '../types/store';
+import { normalizeSupportedPlatforms } from './catalog';
 
 export interface ProductRow {
   id: string;
@@ -173,7 +174,7 @@ export function mapRowToProduct(row: ProductRow): Product {
     pageCount: row.page_count ?? undefined,
     readingPreview: Array.isArray(row.reading_preview) ? row.reading_preview : undefined,
     formats: Array.isArray(row.formats) ? row.formats : [],
-    platforms: Array.isArray(row.platforms) ? row.platforms : [],
+    platforms: normalizeSupportedPlatforms(Array.isArray(row.platforms) ? row.platforms : []),
     languages: Array.isArray(row.languages) ? row.languages : ['English'],
     tags: Array.isArray(row.tags) ? row.tags : [],
     version: row.version,

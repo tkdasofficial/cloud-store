@@ -122,7 +122,7 @@ export const OrdersPaymentsPage: React.FC = () => {
           aria-label="Filter by payment status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | OrderPaymentStatus)}
-          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium dark:border-[#242424] dark:bg-[#121212]"
+          className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white"
         >
           <option value="all">All Payments</option>
           <option value="paid">Paid</option>
@@ -144,25 +144,28 @@ export const OrdersPaymentsPage: React.FC = () => {
           {filtered.map((order) => (
             <article
               key={order.id}
-              className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                   <Receipt className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-[14px] font-semibold">{order.productName}</h2>
+                    <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{order.productName}</h2>
                     <AdminStatusBadge
                       label={order.paymentStatus}
                       emphasis={order.paymentStatus === 'paid' ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] text-[#666666] dark:text-[#888888]">
+                  <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                     {order.buyerEmail} · <span className="font-mono-tabular">{order.receiptCode}</span>
                   </p>
-                  <p className="mt-0.5 font-mono-tabular text-[11px] text-[#888888]">
-                    {formatPrice(order.priceCents)} · {formatShortDateTime(order.purchasedAt)}
+                  <p className="font-mono-tabular mt-0.5 text-[11px] font-semibold text-[#090909] dark:text-white">
+                    {formatPrice(order.priceCents)}{' '}
+                    <span className="font-normal text-[#737373] dark:text-[#808080]">
+                      · {formatShortDateTime(order.purchasedAt)}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -171,7 +174,7 @@ export const OrdersPaymentsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(order)}
-                  className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-medium hover:bg-[#F5F5F5] dark:border-[#2A2A2A] dark:bg-[#191919]"
+                  className="min-h-[38px] rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
                 >
                   Details
                 </button>
@@ -179,7 +182,7 @@ export const OrdersPaymentsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setRefundTarget(order)}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium hover:bg-[#EAEAEA] dark:bg-[#191919]"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#090909] bg-white px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-white dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Refund</span>
@@ -200,37 +203,39 @@ export const OrdersPaymentsPage: React.FC = () => {
       >
         {selectedOrder && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#FAFAFA] p-3.5 text-[12px] dark:bg-[#191919]">
+            <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-[#F5F5F5] p-4 text-[12px] dark:bg-[#1E1E1E]">
               <div>
-                <p className="text-[11px] text-[#888888]">Amount</p>
-                <p className="font-mono-tabular mt-0.5 text-[15px] font-semibold">
+                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Amount</p>
+                <p className="font-mono-tabular mt-0.5 text-[15px] font-bold text-[#090909] dark:text-white">
                   {formatPrice(selectedOrder.priceCents)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#888888]">Payment Status</p>
-                <p className="mt-0.5 font-semibold capitalize">{selectedOrder.paymentStatus}</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Payment Status</p>
+                <p className="mt-0.5 font-bold capitalize text-[#090909] dark:text-white">{selectedOrder.paymentStatus}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[#888888]">Buyer</p>
-                <p className="mt-0.5 truncate font-medium">{selectedOrder.buyerName}</p>
-                <p className="truncate text-[11px] text-[#888888]">{selectedOrder.buyerEmail}</p>
+                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Buyer</p>
+                <p className="mt-0.5 truncate font-semibold text-[#090909] dark:text-white">{selectedOrder.buyerName}</p>
+                <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                  {selectedOrder.buyerEmail}
+                </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#888888]">Provider &amp; Ref</p>
-                <p className="mt-0.5 font-medium">{selectedOrder.paymentProvider}</p>
-                <p className="font-mono-tabular truncate text-[11px] text-[#888888]">
+                <p className="text-[11px] text-[#737373] dark:text-[#808080]">Provider &amp; Ref</p>
+                <p className="mt-0.5 font-semibold text-[#090909] dark:text-white">{selectedOrder.paymentProvider}</p>
+                <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
                   {selectedOrder.transactionRef}
                 </p>
               </div>
             </div>
 
             {selectedOrder.paymentStatus === 'refunded' && (
-              <div className="rounded-xl border border-[#E5E5E5] p-3 text-[12px] dark:border-[#242424]">
-                <p className="font-semibold">
+              <div className="rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[12px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
+                <p className="font-bold">
                   Refunded on {formatShortDateTime(selectedOrder.refundedAt)}
                 </p>
-                <p className="mt-0.5 text-[#666666] dark:text-[#888888]">
+                <p className="mt-0.5 text-[#525252] dark:text-[#B3B3B3]">
                   Reason: {selectedOrder.refundReason || 'Admin issued refund'}
                 </p>
               </div>
@@ -238,20 +243,20 @@ export const OrdersPaymentsPage: React.FC = () => {
 
             {selectedOrder.paymentStatus === 'paid' && (
               <div className="space-y-2 pt-2">
-                <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                   Refund Reason
                 </label>
                 <input
                   type="text"
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                  className="min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
                 />
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
                     onClick={() => setRefundTarget(selectedOrder)}
-                    className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+                    className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                   >
                     Process Refund
                   </button>

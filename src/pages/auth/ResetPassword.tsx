@@ -83,14 +83,14 @@ export const ResetPasswordPage: React.FC = () => {
       }
       backTo="/auth/forgot-password"
     >
-      <div className="mb-5 rounded-2xl bg-[#F5F5F5] p-4 dark:bg-[#141414]">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#090909] dark:text-white">
+      <div className="mb-5 rounded-[22px] border border-[#E5E5E5] bg-[#F5F5F5] p-4 dark:border-[#242424] dark:bg-[#1E1E1E]">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#090909] dark:text-white">
           <ShieldCheck className="h-4 w-4" />
           <span>
             {recoverySessionReady ? 'Recovery Session Verified' : 'Check Your Inbox'}
           </span>
         </div>
-        <p className="mt-1 text-xs text-[#888888]">
+        <p className="mt-1 text-xs text-[#737373] dark:text-[#B3B3B3]">
           {recoverySessionReady
             ? 'After saving your new password, sign in normally to complete authentication.'
             : 'Enter the verification code sent to your email or click the recovery link in your inbox.'}
@@ -103,7 +103,7 @@ export const ResetPasswordPage: React.FC = () => {
             <div>
               <label
                 htmlFor="reset-confirm-email"
-                className="block text-xs font-semibold text-[#090909] dark:text-white"
+                className="block text-xs font-bold text-[#090909] dark:text-white"
               >
                 Email Address
               </label>
@@ -114,14 +114,14 @@ export const ResetPasswordPage: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@domain.com"
-                className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] placeholder-[#888888] focus:outline-none dark:bg-[#141414] dark:text-white"
+                className="mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-sm text-[#090909] placeholder-[#737373] focus:outline-2 focus:outline-[#090909] dark:bg-[#141414] dark:sm:bg-[#262626] dark:text-white dark:placeholder-[#808080] dark:focus:outline-white"
               />
             </div>
 
             <div>
               <label
                 htmlFor="reset-otp-code"
-                className="block text-xs font-semibold text-[#090909] dark:text-white"
+                className="block text-xs font-bold text-[#090909] dark:text-white"
               >
                 Recovery Code
               </label>
@@ -134,7 +134,7 @@ export const ResetPasswordPage: React.FC = () => {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
                 placeholder="00000000"
-                className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-semibold tracking-[0.24em] text-[#090909] focus:outline-none dark:bg-[#141414] dark:text-white"
+                className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-bold tracking-[0.24em] text-[#090909] focus:outline-2 focus:outline-[#090909] dark:bg-[#141414] dark:sm:bg-[#262626] dark:text-white dark:focus:outline-white"
               />
             </div>
           </>
@@ -143,12 +143,12 @@ export const ResetPasswordPage: React.FC = () => {
         <div>
           <label
             htmlFor="reset-new-password"
-            className="block text-xs font-semibold text-[#090909] dark:text-white"
+            className="block text-xs font-bold text-[#090909] dark:text-white"
           >
             New Password
           </label>
-          <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl bg-[#F5F5F5] px-4 dark:bg-[#141414]">
-            <KeyRound className="h-4 w-4 text-[#888888]" />
+          <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl bg-[#F5F5F5] px-4 focus-within:ring-2 focus-within:ring-[#090909]/30 dark:bg-[#141414] dark:sm:bg-[#262626] dark:focus-within:ring-white/30">
+            <KeyRound className="h-4 w-4 text-[#090909] dark:text-white" />
             <input
               id="reset-new-password"
               type="password"
@@ -156,7 +156,7 @@ export const ResetPasswordPage: React.FC = () => {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Min 8 chars, letter + number"
-              className="w-full bg-transparent text-sm text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
+              className="w-full bg-transparent text-sm text-[#090909] placeholder-[#737373] focus:outline-none dark:text-white dark:placeholder-[#808080]"
             />
           </div>
         </div>
@@ -164,12 +164,12 @@ export const ResetPasswordPage: React.FC = () => {
         <div>
           <label
             htmlFor="reset-confirm-password"
-            className="block text-xs font-semibold text-[#090909] dark:text-white"
+            className="block text-xs font-bold text-[#090909] dark:text-white"
           >
             Confirm Password
           </label>
-          <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl bg-[#F5F5F5] px-4 dark:bg-[#141414]">
-            <KeyRound className="h-4 w-4 text-[#888888]" />
+          <div className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl bg-[#F5F5F5] px-4 focus-within:ring-2 focus-within:ring-[#090909]/30 dark:bg-[#141414] dark:sm:bg-[#262626] dark:focus-within:ring-white/30">
+            <KeyRound className="h-4 w-4 text-[#090909] dark:text-white" />
             <input
               id="reset-confirm-password"
               type="password"
@@ -177,7 +177,7 @@ export const ResetPasswordPage: React.FC = () => {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              className="w-full bg-transparent text-sm text-[#090909] placeholder-[#888888] focus:outline-none dark:text-white"
+              className="w-full bg-transparent text-sm text-[#090909] placeholder-[#737373] focus:outline-none dark:text-white dark:placeholder-[#808080]"
             />
           </div>
         </div>
@@ -185,28 +185,32 @@ export const ResetPasswordPage: React.FC = () => {
         {error && (
           <p
             role="alert"
-            className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-xs font-medium text-[#090909] dark:bg-[#191919] dark:text-white"
+            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]"
           >
             {error}
           </p>
         )}
-        {info && <p className="text-xs text-[#888888]">{info}</p>}
+        {info && (
+          <p className="rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 py-2 text-xs font-semibold text-[#090909] dark:border-[#333333] dark:bg-[#262626] dark:text-white">
+            {info}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={busy}
-          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
         >
           {busy ? 'Updating password...' : 'Update Password'}
         </button>
 
         {!recoverySessionReady && activeOtpRecord && (
-          <div className="pt-2 text-center">
+          <div className="pt-1 text-center">
             <button
               type="button"
               disabled={cooldownSeconds > 0}
               onClick={handleResend}
-              className="min-h-[40px] text-xs font-medium text-[#888888] hover:text-[#090909] disabled:opacity-50 dark:hover:text-white"
+              className="inline-flex min-h-[40px] items-center rounded-full px-4 text-xs font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:text-white dark:hover:bg-[#262626]"
             >
               {cooldownSeconds > 0
                 ? `Resend code available in ${cooldownSeconds}s`

@@ -3,7 +3,6 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { StoreFooter } from '../components/StoreFooter';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -12,7 +11,6 @@ import {
 export const AssetsPage: React.FC = () => {
   const {
     publishedProducts,
-    collections,
     downloads,
     purchases,
     catalogLoading,
@@ -30,7 +28,10 @@ export const AssetsPage: React.FC = () => {
     [publishedProducts, categoryConfig.assets]
   );
 
-  const assetCollection = collections.find((c) => c.category === 'assets');
+  const featuredAssets = useMemo(
+    () => publishedProducts.filter((p) => p.category === 'assets' && p.featured).slice(0, 4),
+    [publishedProducts]
+  );
 
   const filteredAssets = useMemo(
     () =>
@@ -45,9 +46,7 @@ export const AssetsPage: React.FC = () => {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-2.5 sm:px-5 sm:pt-3">
-      <h1 className="sr-only">Digital Assets</h1>
-
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
       <CategoryFilterBar
         options={filterOptions}
         activeFilter={activeType}
@@ -67,34 +66,21 @@ export const AssetsPage: React.FC = () => {
         />
       ) : (
         <>
-          {activeType === 'For You' && assetCollection && (
+          {activeType === 'For You' && featuredAssets.length > 0 && (
             <section className="py-4 sm:py-5">
-              <div className="overflow-hidden rounded-3xl bg-[#111111] text-white md:grid md:grid-cols-12">
-                <div className="aspect-[16/9] md:col-span-6 md:aspect-auto md:min-h-[228px]">
-                  <img
-                    src={assetCollection.heroImageUrl}
-                    alt={assetCollection.title}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="flex flex-col justify-center p-4 sm:p-6 md:col-span-6">
-                  <p className="text-[12px] font-medium text-[#A3A3A3]">
-                    {assetCollection.subtitle}
-                  </p>
-                  <h2 className="mt-1 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[22px]">
-                    {assetCollection.title}
-                  </h2>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#CCCCCC]">
-                    {assetCollection.description}
-                  </p>
-                </div>
+              <SectionHeader title="Spotlight" />
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
+                {featuredAssets.map((asset) => (
+                  <div key={asset.id} className="w-[244px] shrink-0 snap-start sm:w-[272px]">
+                    <ProductCard product={asset} variant="asset" />
+                  </div>
+                ))}
               </div>
             </section>
           )}
 
           <section className="pt-4 sm:pt-5">
-            <SectionHeader title={activeType === 'For You' ? 'Catalog' : activeType} />
+            <SectionHeader title={activeType === 'For You' ? 'All assets' : activeType} />
             {filteredAssets.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
@@ -104,17 +90,15 @@ export const AssetsPage: React.FC = () => {
                 onAction={() => setCategoryFilter('assets', 'For You')}
               />
             ) : (
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {filteredAssets.map((asset) => (
-                  <ProductCard key={asset.id} product={asset} variant="asset" />
+                  <ProductCard key={asset.id} product={asset} variant="app-row" />
                 ))}
               </div>
             )}
           </section>
         </>
       )}
-
-      <StoreFooter />
     </main>
   );
 };

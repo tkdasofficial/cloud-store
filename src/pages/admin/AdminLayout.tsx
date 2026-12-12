@@ -8,9 +8,21 @@ import {
   isAdminNavActive,
 } from './adminNav';
 
+import { HEAVEN_LOGO_URL } from '../../components/GlobalHeader';
+
 interface AdminLayoutProps {
   children: React.ReactNode;
 }
+
+const PlayConsoleBrandMark: React.FC = () => (
+  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#090909] dark:bg-white">
+    <img
+      src={HEAVEN_LOGO_URL}
+      alt="HEAVEN"
+      className="h-4.5 w-4.5 object-contain brightness-0 invert dark:invert-0"
+    />
+  </span>
+);
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const { pathname, navigate, signOut, currentUser } = useStore();
@@ -42,7 +54,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
         const groupItems = ADMIN_NAV_ITEMS.filter((item) => item.group === group);
         return (
           <div key={group}>
-            <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#888888]">
+            <p className="px-3.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#737373] dark:text-[#808080]">
               {group}
             </p>
             <div className="mt-1.5 space-y-1">
@@ -55,13 +67,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     type="button"
                     onClick={() => handleSelectNav(item.path)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13px] font-medium transition-colors ${
+                    className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-full px-3.5 text-left text-[13px] font-semibold transition-colors ${
                       active
                         ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                        : 'text-[#444444] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#BBBBBB] dark:hover:bg-[#191919] dark:hover:text-white'
+                        : 'text-[#525252] hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#262626] dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                    <Icon className="h-4 w-4 shrink-0" strokeWidth={active ? 2.2 : 1.9} />
                     <span className="truncate whitespace-nowrap">{item.label}</span>
                   </button>
                 );
@@ -74,21 +86,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   );
 
   return (
-    <div className="min-h-screen bg-white text-[#090909] dark:bg-[#090909] dark:text-white">
+    <div className="min-h-screen bg-[#F5F5F5] text-[#090909] dark:bg-[#090909] dark:text-white">
       <div className="flex min-h-screen w-full">
-        {/* Desktop Persistent Sidebar */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E5] lg:bg-[#FAFAFA] dark:lg:border-[#222222] dark:lg:bg-[#0E0E0E]">
-          <div className="flex h-14 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#222222]">
+        {/* Desktop Persistent Console Sidebar */}
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E5] lg:bg-white dark:lg:border-[#242424] dark:lg:bg-[#141414]">
+          <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
             <button
               type="button"
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 text-left"
+              className="flex items-center gap-2.5 rounded-full py-1 pr-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5"
             >
-              <span className="text-[14px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
+              <PlayConsoleBrandMark />
+              <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                 HEAVEN
               </span>
-              <span className="rounded-full border border-[#E5E5E5] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#666666] dark:border-[#2A2A2A] dark:text-[#AAAAAA]">
-                Admin
+              <span className="rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#090909] dark:bg-[#262626] dark:text-white">
+                Console
               </span>
             </button>
           </div>
@@ -97,13 +110,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
             {renderNavSections()}
           </nav>
 
-          <div className="border-t border-[#E5E5E5] p-3 dark:border-[#222222]">
-            <div className="rounded-xl bg-white px-3 py-2.5 dark:bg-[#141414]">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#090909] dark:text-white">
+          <div className="border-t border-[#E5E5E5] p-3 dark:border-[#242424]">
+            <div className="rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 py-3 dark:border-[#242424] dark:bg-[#1E1E1E]">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#090909] dark:text-white">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 <span>2FA Active</span>
               </div>
-              <p className="mt-0.5 truncate text-[11px] text-[#888888]">{currentUser?.email}</p>
+              <p className="mt-0.5 truncate text-[11px] text-[#525252] dark:text-[#B3B3B3]">
+                {currentUser?.email}
+              </p>
             </div>
           </div>
         </aside>
@@ -111,23 +126,23 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
         {/* Main Workspace */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Dedicated Admin Header */}
-          <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#222222] dark:bg-[#090909]/95 pt-safe">
-            <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-              <div className="flex min-w-0 items-center gap-2">
+          <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
+            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
                   aria-label="Open Admin menu"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#191919] lg:hidden"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626] lg:hidden"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
                 <div className="min-w-0">
-                  <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#090909] dark:text-white">
+                  <p className="font-display truncate text-[16px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
                     {pageTitle}
                   </p>
-                  <p className="hidden truncate text-[11px] text-[#888888] sm:block lg:hidden">
-                    HEAVEN Admin · {currentUser?.email}
+                  <p className="hidden truncate text-[11px] text-[#737373] dark:text-[#808080] sm:block lg:hidden">
+                    HEAVEN Console · {currentUser?.email}
                   </p>
                 </div>
               </div>
@@ -136,7 +151,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 <button
                   type="button"
                   onClick={() => navigate('/')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-medium text-[#090909] hover:bg-[#F5F5F5] dark:border-[#262626] dark:bg-[#121212] dark:text-white dark:hover:bg-[#1F1F1F]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Storefront</span>
@@ -144,7 +159,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 <button
                   type="button"
                   onClick={signOut}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium text-[#090909] hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F5F5F5] px-4 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
@@ -154,10 +169,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           </header>
 
           {/* Compact Mobile Quick-Scroll Section Strip */}
-          <div className="border-b border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#222222] dark:bg-[#0D0D0D] lg:hidden">
+          <div className="border-b border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#141414] lg:hidden">
             <nav
               aria-label="Quick admin sections"
-              className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 py-2 no-scrollbar sm:px-6"
+              className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-3 py-2.5 no-scrollbar sm:px-6"
             >
               {ADMIN_NAV_ITEMS.map((item) => {
                 const active = isAdminNavActive(item, pathname);
@@ -167,10 +182,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     type="button"
                     onClick={() => navigate(item.path)}
                     aria-current={active ? 'page' : undefined}
-                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors ${
+                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
                       active
                         ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                        : 'bg-white text-[#555555] dark:bg-[#161616] dark:text-[#AAAAAA]'
+                        : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-[#B3B3B3]'
                     }`}
                   >
                     {item.label}
@@ -198,21 +213,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
             onClick={() => setDrawerOpen(false)}
             className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#0E0E0E]">
-            <div className="flex h-14 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#141414]">
+            <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
               <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold tracking-[-0.02em] text-[#090909] dark:text-white">
+                <PlayConsoleBrandMark />
+                <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                   HEAVEN
                 </span>
-                <span className="rounded-full border border-[#E5E5E5] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#666666] dark:border-[#2A2A2A] dark:text-[#AAAAAA]">
-                  Admin
+                <span className="rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#090909] dark:bg-[#262626] dark:text-white">
+                  Console
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close Admin menu"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -221,10 +237,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
             <nav className="flex-1 overflow-y-auto px-3 py-4">{renderNavSections()}</nav>
 
             <div className="border-t border-[#E5E5E5] p-4 dark:border-[#242424]">
-              <p className="truncate text-[11px] font-medium text-[#090909] dark:text-white">
-                {currentUser?.email}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#888888]">Mandatory Admin 2FA verified</p>
+              <div className="rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3 dark:border-[#242424] dark:bg-[#1E1E1E]">
+                <p className="truncate text-[11px] font-semibold text-[#090909] dark:text-white">
+                  {currentUser?.email}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#525252] dark:text-[#B3B3B3]">
+                  Mandatory Admin 2FA verified
+                </p>
+              </div>
             </div>
           </aside>
         </div>

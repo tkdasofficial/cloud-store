@@ -1,11 +1,58 @@
 export type PrimaryNavTab = 'apps' | 'games' | 'search' | 'books' | 'assets';
 
+export const LAST_ACTIVE_PAGE_STORAGE_KEY = 'heaven_store_last_active_page_v1';
+
 const MAIN_BROWSING_PATHS = new Set(['/', '/apps', '/games', '/books', '/assets']);
 
 export function normalizePathname(pathname: string): string {
   if (!pathname) return '/';
   const cleaned = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '');
   return cleaned === '' ? '/' : cleaned;
+}
+
+export function isRestorableActiveRoute(pathname: string): boolean {
+  const clean = normalizePathname(pathname);
+  if (
+    clean === '/' ||
+    clean === '/apps' ||
+    clean === '/games' ||
+    clean === '/books' ||
+    clean === '/assets' ||
+    clean === '/search' ||
+    clean === '/search/results' ||
+    clean === '/account' ||
+    clean === '/settings' ||
+    clean === '/downloads' ||
+    clean === '/purchases' ||
+    clean === '/wishlist' ||
+    clean === '/privacy-policy' ||
+    clean === '/terms-of-service' ||
+    clean === '/contact'
+  ) {
+    return true;
+  }
+  if (clean.startsWith('/product/') && clean.length > '/product/'.length) {
+    return true;
+  }
+  return false;
+}
+
+export function resolveInitialActivePath(
+  browserPathname: string,
+  savedLastActivePath: string | null | undefined,
+  locationHash?: string
+): string {
+  const browserClean = normalizePathname(browserPathname || '/');
+  if (locationHash && locationHash.includes('type=recovery')) {
+    return browserClean;
+  }
+  if (browserClean === '/' && savedLastActivePath) {
+    const savedClean = normalizePathname(savedLastActivePath);
+    if (isRestorableActiveRoute(savedClean)) {
+      return savedClean;
+    }
+  }
+  return browserClean;
 }
 
 export function shouldShowBottomNav(

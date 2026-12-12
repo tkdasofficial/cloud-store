@@ -1,10 +1,18 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Box,
+  Gamepad2,
+  LayoutGrid,
+  Sparkles,
+  Star,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
-import { StoreFooter } from '../components/StoreFooter';
 import { chunkIntoTriples, formatPrice } from '../utils/catalog';
 import { computeProductRankScore, getProductReleaseTimestamp } from '../utils/catalogFilters';
 
@@ -22,6 +30,7 @@ export const HomePage: React.FC = () => {
     navigate,
   } = useStore();
   const [showAllCharts, setShowAllCharts] = useState(false);
+  const [heroImgError, setHeroImgError] = useState(false);
   const recScrollerRef = useRef<HTMLDivElement | null>(null);
 
   const heroCollection = collections.find((c) => c.featured) ?? collections[0];
@@ -38,7 +47,6 @@ export const HomePage: React.FC = () => {
     });
   }, [publishedProducts, downloads, purchases]);
 
-  // 9 products -> 3 columns of 3 stacked apps (Up/Down) scrolling horizontally
   const recommendedColumns = useMemo(
     () => chunkIntoTriples(rankedAll.slice(0, 9)),
     [rankedAll]
@@ -77,6 +85,16 @@ export const HomePage: React.FC = () => {
   const heroDownloading = heroSpotlightProduct
     ? activeDownloads[heroSpotlightProduct.id] !== undefined
     : false;
+  const heroUnavailable = Boolean(
+    heroSpotlightProduct &&
+      heroSpotlightProduct.priceCents <= 0 &&
+      heroSpotlightProduct.downloadAvailable === false
+  );
+  const heroPaidLocked = Boolean(
+    heroSpotlightProduct &&
+      heroSpotlightProduct.priceCents > 0 &&
+      !purchases.some((p) => p.productId === heroSpotlightProduct.id)
+  );
 
   const handleHeroGet = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -91,7 +109,7 @@ export const HomePage: React.FC = () => {
 
   if (catalogLoading) {
     return (
-      <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-3.5 sm:px-5 sm:pt-4">
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6">
         <CatalogStatePlaceholder mode="loading" title="Loading Cloud Store catalog" />
       </main>
     );
@@ -99,7 +117,7 @@ export const HomePage: React.FC = () => {
 
   if (catalogError) {
     return (
-      <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-3.5 sm:px-5 sm:pt-4">
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6">
         <CatalogStatePlaceholder
           mode="error"
           title="Unable to load Cloud Store"
@@ -112,51 +130,85 @@ export const HomePage: React.FC = () => {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-[18px] pb-28 pt-3.5 sm:px-5 sm:pt-4">
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6">
+      {/* Quick Category Jump Pills */}
+      <section aria-label="Store categories" className="pb-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {[
+            { label: 'Apps', path: '/apps', icon: LayoutGrid },
+            { label: 'Games', path: '/games', icon: Gamepad2 },
+            { label: 'Books', path: '/books', icon: BookOpen },
+            { label: 'Assets', path: '/assets', icon: Box },
+          ].map((cat) => {
+            const Icon = cat.icon;
+            return (
+              <button
+                key={cat.label}
+                type="button"
+                onClick={() => navigate(cat.path)}
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] font-semibold text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
+              >
+                <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Hero Spotlight Banner + Integrated Product Lockup */}
       <section className="pb-5">
         {heroCollection && (
-          <div className="overflow-hidden rounded-3xl bg-[#FAFAFA] dark:bg-[#121212]">
+          <div className="overflow-hidden rounded-[28px] border border-[#E5E5E5] bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414]">
             <div className="lg:grid lg:grid-cols-12 lg:items-stretch">
-              <div className="relative aspect-[16/9] lg:col-span-7 lg:aspect-auto lg:min-h-[276px]">
-                <img
-                  src={heroCollection.heroImageUrl}
-                  alt={heroCollection.title}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent lg:hidden" />
+              <div className="relative aspect-[16/9] overflow-hidden bg-[#141414] lg:col-span-7 lg:aspect-auto lg:min-h-[286px]">
+                {heroCollection.heroImageUrl && !heroImgError ? (
+                  <img
+                    src={heroCollection.heroImageUrl}
+                    alt={heroCollection.title}
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroImgError(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center p-8 text-white/90">
+                    <Sparkles className="h-14 w-14 opacity-70" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent lg:hidden" />
+                <div className="absolute left-4 top-4">
+                  <span className="inline-flex items-center rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#090909] backdrop-blur-sm">
+                    {heroCollection.subtitle || 'Featured Collection'}
+                  </span>
+                </div>
                 <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5 lg:hidden">
-                  <p className="text-[12px] font-medium text-[#E5E5E5]">
-                    {heroCollection.subtitle}
-                  </p>
-                  <h1 className="mt-1 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-white text-balance">
+                  <h1 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em] text-white text-balance">
                     {heroCollection.title}
                   </h1>
                 </div>
               </div>
 
-              <div className="flex flex-col justify-center gap-3.5 p-4 sm:p-5 lg:col-span-5 lg:p-6">
+              <div className="flex flex-col justify-center gap-4 p-4 sm:p-5 lg:col-span-5 lg:p-6">
                 <div className="hidden lg:block">
-                  <p className="text-[12px] font-medium text-[#888888]">
-                    {heroCollection.subtitle}
-                  </p>
-                  <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white xl:text-[26px] text-balance">
+                  <span className="inline-flex items-center rounded-full bg-[#090909] px-3 py-1 text-[11px] font-bold text-white dark:bg-white dark:text-[#090909]">
+                    {heroCollection.subtitle || 'Editor’s Choice'}
+                  </span>
+                  <h1 className="mt-2.5 font-display text-[24px] font-bold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white xl:text-[26px] text-balance">
                     {heroCollection.title}
                   </h1>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#555555] dark:text-[#AAAAAA]">
+                  <p className="mt-2 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
                     {heroCollection.description}
                   </p>
                 </div>
 
                 {heroSpotlightProduct && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 dark:bg-[#191919]">
+                  <div className="flex items-center justify-between gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-3.5 shadow-xs dark:border-[#242424] dark:bg-[#1E1E1E]">
                     <button
                       type="button"
                       onClick={() => navigate(`/product/${heroSpotlightProduct.id}`)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
                     >
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[14px] ring-1 ring-black/5 dark:ring-white/10">
                         <ProductArtwork
                           product={heroSpotlightProduct}
                           aspect="square"
@@ -164,12 +216,22 @@ export const HomePage: React.FC = () => {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[#090909] dark:text-white">
+                        <p className="truncate font-display text-[14px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
                           {heroSpotlightProduct.name}
                         </p>
-                        <p className="mt-0.5 truncate text-[12px] text-[#888888]">
-                          {heroSpotlightProduct.developerOrAuthor} ·{' '}
-                          {heroSpotlightProduct.downloadSize}
+                        <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                          <span>{heroSpotlightProduct.developerOrAuthor}</span>
+                          <span aria-hidden="true">·</span>
+                          {heroSpotlightProduct.popular ? (
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-[#090909] dark:text-white">
+                              Top
+                              <Star className="h-3 w-3 fill-current" />
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-[#090909] dark:text-white">
+                              {heroSpotlightProduct.subCategory}
+                            </span>
+                          )}
                           {heroSpotlightProduct.priceCents > 0
                             ? ` · ${formatPrice(heroSpotlightProduct.priceCents)}`
                             : ''}
@@ -178,18 +240,23 @@ export const HomePage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={
-                        heroDownloading ||
-                        (heroSpotlightProduct.priceCents <= 0 &&
-                          heroSpotlightProduct.downloadAvailable === false)
-                      }
+                      disabled={heroDownloading || heroUnavailable}
                       onClick={handleHeroGet}
-                      aria-label={`Get ${heroSpotlightProduct.name}`}
-                      className="min-h-[36px] min-w-[66px] shrink-0 rounded-full bg-[#090909] px-4 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#252525] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                      aria-label={
+                        heroPaidLocked && heroSpotlightProduct
+                          ? `${heroSpotlightProduct.name} ${formatPrice(heroSpotlightProduct.priceCents)}`
+                          : `Get ${heroSpotlightProduct.name}`
+                      }
+                      className={`font-mono-tabular min-h-[38px] min-w-[70px] shrink-0 rounded-full px-4 py-1.5 text-[12px] font-semibold transition-colors ${
+                        heroUnavailable
+                          ? 'bg-[#EBEBEB] text-[#737373] dark:bg-[#262626] dark:text-[#737373]'
+                          : 'bg-[#090909] text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
+                      }`}
                     >
-                      {heroSpotlightProduct.priceCents <= 0 &&
-                      heroSpotlightProduct.downloadAvailable === false
+                      {heroUnavailable
                         ? 'Unavailable'
+                        : heroPaidLocked
+                        ? formatPrice(heroSpotlightProduct.priceCents)
                         : 'Get'}
                     </button>
                   </div>
@@ -200,7 +267,7 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      {/* Recommended for you — 3 vertical rows (Up/Down) per column, horizontal scrolling between columns */}
+      {/* Recommended for you — Play Store 3-row columns */}
       <section className="py-5">
         <SectionHeader
           title="Recommended for you"
@@ -210,17 +277,17 @@ export const HomePage: React.FC = () => {
                 type="button"
                 onClick={() => scrollRecommendations(-1)}
                 aria-label="Previous recommendations"
-                className="hidden h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525] sm:flex"
+                className="hidden h-9 w-9 min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#090909] hover:text-white dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-white dark:hover:text-[#090909] sm:flex"
               >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={() => scrollRecommendations(1)}
                 aria-label="Next recommendations"
-                className="flex h-9 w-9 min-h-[38px] min-w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EAEAEA] dark:bg-[#191919] dark:text-white dark:hover:bg-[#252525]"
+                className="flex h-9 w-9 min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#090909] hover:text-white dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-white dark:hover:text-[#090909]"
               >
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
           }
@@ -254,13 +321,9 @@ export const HomePage: React.FC = () => {
             onAction={() => navigate('/games')}
           />
 
-          <div
-            className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
-              spotlightCards.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-            }`}
-          >
+          <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
             {spotlightCards.map((item) => (
-              <div key={item.id} className="w-[280px] shrink-0 md:w-auto">
+              <div key={item.id} className="w-[268px] shrink-0 snap-start sm:w-[300px]">
                 <ProductCard product={item} variant="spotlight" />
               </div>
             ))}
@@ -292,9 +355,9 @@ export const HomePage: React.FC = () => {
             actionLabel="Browse all books"
             onAction={() => navigate('/books')}
           />
-          <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 no-scrollbar md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-4">
+          <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
             {curatedBooks.map((book) => (
-              <div key={book.id} className="w-[178px] shrink-0 sm:w-[205px] md:w-auto">
+              <div key={book.id} className="w-[168px] shrink-0 snap-start sm:w-[196px]">
                 <ProductCard product={book} variant="book" />
               </div>
             ))}
@@ -310,21 +373,15 @@ export const HomePage: React.FC = () => {
             actionLabel="Browse all digital assets"
             onAction={() => navigate('/assets')}
           />
-          <div
-            className={`mt-3 flex gap-4 overflow-x-auto pb-1 no-scrollbar md:grid md:overflow-visible ${
-              curatedAssets.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-            }`}
-          >
+          <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
             {curatedAssets.map((asset) => (
-              <div key={asset.id} className="w-[250px] shrink-0 md:w-auto">
+              <div key={asset.id} className="w-[244px] shrink-0 snap-start sm:w-[272px]">
                 <ProductCard product={asset} variant="asset" />
               </div>
             ))}
           </div>
         </section>
       )}
-
-      <StoreFooter />
     </main>
   );
 };

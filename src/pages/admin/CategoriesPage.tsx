@@ -176,7 +176,7 @@ export const CategoriesPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#252525] dark:bg-white dark:text-[#090909]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             <Plus className="h-4 w-4" />
             <span>Add Category</span>
@@ -192,10 +192,10 @@ export const CategoriesPage: React.FC = () => {
             key={t}
             type="button"
             onClick={() => setTypeFilter(t)}
-            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium capitalize transition-colors ${
+            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold capitalize transition-colors ${
               typeFilter === t
                 ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                : 'border border-[#E5E5E5] bg-white text-[#666666] dark:border-[#242424] dark:bg-[#121212] dark:text-[#AAAAAA]'
+                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
             }`}
           >
             {t}
@@ -219,7 +219,7 @@ export const CategoriesPage: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+              className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               Add Category
             </button>
@@ -230,27 +230,27 @@ export const CategoriesPage: React.FC = () => {
           {filtered.map((item) => (
             <article
               key={item.id}
-              className="flex flex-col gap-3 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#121212] sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F5F5] text-[#090909] dark:bg-[#191919] dark:text-white">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                   <FolderTree className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-[14px] font-semibold">{item.name}</h2>
+                    <h2 className="truncate text-[14px] font-bold">{item.name}</h2>
                     <AdminStatusBadge label={item.product_type} />
                     <AdminStatusBadge
                       label={item.is_visible ? 'active' : 'hidden'}
                       emphasis={item.is_visible ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="mt-0.5 font-mono-tabular text-[11px] text-[#666666] dark:text-[#888888]">
+                  <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
                     {item.productCount} product{item.productCount === 1 ? '' : 's'} · Drive ID:{' '}
                     {item.drive_folder_id || 'Pending'}
                   </p>
                   {item.description && (
-                    <p className="mt-1 line-clamp-1 text-[12px] text-[#888888]">
+                    <p className="mt-1 line-clamp-1 text-[12px] text-[#737373] dark:text-[#808080]">
                       {item.description}
                     </p>
                   )}
@@ -262,7 +262,7 @@ export const CategoriesPage: React.FC = () => {
                   type="button"
                   onClick={() => handleToggleVisible(item)}
                   aria-label={item.is_visible ? `Hide ${item.name}` : `Show ${item.name}`}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-3 text-[12px] font-medium hover:bg-[#F5F5F5] dark:border-[#2A2A2A] dark:bg-[#191919]"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white"
                 >
                   {item.is_visible ? (
                     <>
@@ -279,7 +279,7 @@ export const CategoriesPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openEdit(item)}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#F5F5F5] px-3.5 text-[12px] font-medium hover:bg-[#EAEAEA] dark:bg-[#191919]"
+                  className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-3.5 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   <span>Edit</span>
@@ -288,7 +288,7 @@ export const CategoriesPage: React.FC = () => {
                   type="button"
                   onClick={() => setDeleteTarget(item)}
                   aria-label={`Delete ${item.name}`}
-                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] dark:bg-[#191919]"
+                  className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -306,13 +306,13 @@ export const CategoriesPage: React.FC = () => {
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Product Type *
             </label>
             <select
               value={formType}
               onChange={(e) => setFormType(e.target.value as ProductCategory)}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             >
               <option value="apps">Apps</option>
               <option value="games">Games</option>
@@ -322,7 +322,7 @@ export const CategoriesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Category Name *
             </label>
             <input
@@ -331,12 +331,12 @@ export const CategoriesPage: React.FC = () => {
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               placeholder="e.g. Developer Tools"
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 text-[14px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
               Description
             </label>
             <textarea
@@ -344,26 +344,26 @@ export const CategoriesPage: React.FC = () => {
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Optional description..."
-              className="mt-1.5 w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[13px] focus:outline-none dark:border-[#242424] dark:bg-[#191919]"
+              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[12px] font-medium text-[#666666] dark:text-[#AAAAAA]">
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                 Display Order
               </label>
               <input
                 type="number"
                 value={formOrder}
                 onChange={(e) => setFormOrder(Number(e.target.value) || 0)}
-                className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3 text-[13px] dark:border-[#242424] dark:bg-[#191919]"
+                className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
               />
             </div>
 
             <div className="flex items-end">
-              <label className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 dark:border-[#242424] dark:bg-[#191919]">
-                <span className="text-[12px] font-medium">Visible</span>
+              <label className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+                <span className="text-[12px] font-semibold">Visible</span>
                 <input
                   type="checkbox"
                   checked={formVisible}
@@ -378,14 +378,14 @@ export const CategoriesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold dark:bg-[#191919]"
+              className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-[#090909]"
+              className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
               {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Category'}
             </button>
