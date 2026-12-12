@@ -160,12 +160,20 @@ export interface PurchaseRecord {
   refundReason?: string | null;
 }
 
+export interface ProductRatingSummary {
+  average: number;
+  count: number;
+}
+
 export interface SearchFilters {
   category: 'all' | ProductCategory;
   subCategory?: string;
-  sortBy: 'relevance' | 'newest' | 'name';
+  sortBy: 'relevance' | 'newest' | 'name' | 'rating';
   pricing: 'all' | 'free' | 'paid';
   format: string;
+  minRating?: number;
+  network?: 'all' | 'offline' | 'online';
+  platform?: 'all' | 'Android' | 'Windows' | 'macOS';
 }
 
 export interface AdminActivityLog {

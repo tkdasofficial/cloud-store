@@ -15,6 +15,7 @@ import {
 } from './navigation';
 import {
   getAvailableSubCategories,
+  getDynamicSearchFilters,
   getLiveSuggestions,
   normalizeSearchHistory,
   searchProducts,
@@ -799,6 +800,206 @@ test('last active page persistence restores storefront routes cleanly without ov
     '/'
   );
 });
+
+test('multi-word search queries like Adventure Survival return relevant apps, games, books, and assets automatically', () => {
+  const mixedCatalog: Product[] = [
+    {
+      ...sampleProducts[0],
+      id: 'game-surv',
+      slug: 'alpine-survival',
+      name: 'Alpine Drift',
+      category: 'games',
+      subCategory: 'Adventure',
+      shortDescription: 'Open-world wilderness survival expedition.',
+      keywords: ['survival', 'expedition'],
+      formats: ['APK'],
+    },
+    {
+      ...sampleProducts[0],
+      id: 'app-surv',
+      slug: 'trail-compass',
+      name: 'Trail Survival Compass',
+      category: 'apps',
+      subCategory: 'Navigation',
+      shortDescription: 'Offline adventure map and route planner.',
+      keywords: ['adventure', 'outdoor'],
+      formats: ['APK'],
+    },
+    {
+      ...sampleProducts[0],
+      id: 'book-surv',
+      slug: 'wild-handbook',
+      name: 'Wilderness Field Handbook',
+      category: 'books',
+      subCategory: 'Guides',
+      shortDescription: 'Complete backcountry survival and adventure guide.',
+      keywords: ['survival'],
+      formats: ['PDF'],
+    },
+    {
+      ...sampleProducts[1],
+      id: 'asset-surv',
+      slug: 'forest-kit',
+      name: 'Forest Survival Kit',
+      category: 'assets',
+      subCategory: '3D Models',
+      shortDescription: 'Modular camp props.',
+      keywords: ['camp'],
+      formats: ['GLB'],
+    },
+  ];
+
+  const matches = searchProducts(mixedCatalog, 'Adventure Survival', {
+    category: 'all',
+    sortBy: 'relevance',
+    pricing: 'all',
+    format: 'all',
+  });
+
+  assert.equal(matches.length, 4);
+  assert.deepEqual(
+    new Set(matches.map((m) => m.category)),
+    new Set(['games', 'apps', 'books', 'assets'])
+  );
+  // Asset matching only one token ('survival') should rank after full two-token matches
+  assert.equal(matches[3].id, 'asset-surv');
+});
+
+test('dynamic search filters automatically adapt to apps, games, books, assets and support rating, network, platform, and pricing filtering', () => {
+  const catalog: Product[] = [
+    {
+      ...sampleProducts[0],
+      id: 'g1',
+      name: 'Shadow Peaks',
+      category: 'games',
+      subCategory: 'Adventure',
+      platforms: ['Android', 'Windows'],
+      features: ['Offline campaign'],
+      keywords: ['adventure', 'offline'],
+      priceCents: 0,
+      formats: ['APK'],
+    },
+    {
+      ...sampleProducts[0],
+      id: 'g2',
+      name: 'Dead Signal',
+      category: 'games',
+      subCategory: 'Horror',
+      shortDescription: 'Online multiplayer horror survival.',
+      about: 'Requires an active internet connection for co-op sessions.',
+      platforms: ['Windows', 'macOS'],
+      features: ['Online multiplayer co-op'],
+      keywords: ['horror', 'multiplayer', 'online'],
+      priceCents: 999,
+      formats: ['ZIP'],
+    },
+    {
+      ...sampleProducts[0],
+      id: 'b1',
+      name: 'Field Notes',
+      category: 'books',
+      subCategory: 'Guides',
+      platforms: [],
+      features: ['Illustrated chapters'],
+      keywords: ['handbook'],
+      priceCents: 0,
+      formats: ['PDF'],
+    },
+    {
+      ...sampleProducts[1],
+      id: 'a1',
+      name: 'Rock Pack',
+      category: 'assets',
+      subCategory: '3D Models',
+      platforms: [],
+      priceCents: 1500,
+      formats: ['GLB'],
+    },
+  ];
+
+  const ratingsMap = {
+    g1: { average: 4.6, count: 10 },
+    g2: { average: 3.7, count: 5 },
+    b1: { average: 4.2, count: 3 },
+  };
+
+  // Games query automatically surfaces Network, Platform, Category, Rating, Pricing, Sort
+  const gameMatches = searchProducts(
+    catalog,
+    'games',
+    { category: 'all', sortBy: 'relevance', pricing: 'all', format: 'all' },
+    ratingsMap
+  );
+  const gameFilters = getDynamicSearchFilters(gameMatches, 'games', ratingsMap);
+  assert.equal(gameFilters.showNetwork, true);
+  assert.equal(gameFilters.showPlatform, true);
+  assert.equal(gameFilters.showRating, true);
+  assert.equal(gameFilters.showPricing, true);
+  assert.deepEqual(gameFilters.categoryOptions, ['Adventure', 'Horror']);
+
+  // Books query hides Network, Platform & Format while showing Rating & Category
+  const bookMatches = searchProducts(
+    catalog,
+    'books',
+    { category: 'all', sortBy: 'relevance', pricing: 'all', format: 'all' },
+    ratingsMap
+  );
+  const bookFilters = getDynamicSearchFilters(bookMatches, 'books', ratingsMap);
+  assert.equal(bookFilters.showNetwork, false);
+  assert.equal(bookFilters.showPlatform, false);
+  assert.equal(bookFilters.showFormat, false);
+  assert.equal(bookFilters.showRating, true);
+
+  // Rating >= 4.0 excludes Dead Signal (3.7) and unrated Rock Pack
+  const highRated = searchProducts(
+    catalog,
+    '',
+    { category: 'all', sortBy: 'rating', pricing: 'all', format: 'all', minRating: 4.0 },
+    ratingsMap
+  );
+  assert.deepEqual(
+    highRated.map((p) => p.id),
+    ['g1', 'b1']
+  );
+
+  // Network Online filter matches Dead Signal
+  const onlineOnly = searchProducts(
+    catalog,
+    'games',
+    { category: 'all', sortBy: 'relevance', pricing: 'all', format: 'all', network: 'online' },
+    ratingsMap
+  );
+  assert.deepEqual(
+    onlineOnly.map((p) => p.id),
+    ['g2']
+  );
+
+  // Network Offline filter matches Shadow Peaks
+  const offlineOnly = searchProducts(
+    catalog,
+    'games',
+    { category: 'all', sortBy: 'relevance', pricing: 'all', format: 'all', network: 'offline' },
+    ratingsMap
+  );
+  assert.deepEqual(
+    offlineOnly.map((p) => p.id),
+    ['g1']
+  );
+
+  // Platform macOS filter matches Dead Signal
+  const macOnly = searchProducts(
+    catalog,
+    'games',
+    { category: 'all', sortBy: 'relevance', pricing: 'all', format: 'all', platform: 'macOS' },
+    ratingsMap
+  );
+  assert.deepEqual(
+    macOnly.map((p) => p.id),
+    ['g2']
+  );
+});
+
+
 
 
 

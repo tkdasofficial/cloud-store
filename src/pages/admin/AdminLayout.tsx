@@ -8,21 +8,9 @@ import {
   isAdminNavActive,
 } from './adminNav';
 
-import { HEAVEN_LOGO_URL } from '../../components/GlobalHeader';
-
 interface AdminLayoutProps {
   children: React.ReactNode;
 }
-
-const PlayConsoleBrandMark: React.FC = () => (
-  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#090909] dark:bg-white">
-    <img
-      src={HEAVEN_LOGO_URL}
-      alt="HEAVEN"
-      className="h-4.5 w-4.5 object-contain brightness-0 invert dark:invert-0"
-    />
-  </span>
-);
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const { pathname, navigate, signOut, currentUser } = useStore();
@@ -96,7 +84,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               onClick={() => navigate('/admin/dashboard')}
               className="flex items-center gap-2.5 rounded-full py-1 pr-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5"
             >
-              <PlayConsoleBrandMark />
               <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                 HEAVEN
               </span>
@@ -216,7 +203,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#141414]">
             <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
               <div className="flex items-center gap-2">
-                <PlayConsoleBrandMark />
                 <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                   HEAVEN
                 </span>

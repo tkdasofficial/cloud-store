@@ -34,7 +34,7 @@ export const AppsPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredApps = useMemo(() => apps.filter((p) => p.featured).slice(0, 3), [apps]);
+  const featuredApps = useMemo(() => apps.filter((p) => p.featured).slice(0, 6), [apps]);
 
   const displayedApps = useMemo(
     () =>
@@ -87,17 +87,9 @@ export const AppsPage: React.FC = () => {
             </section>
           )}
 
-          <section className="pt-4 sm:pt-5">
-            <SectionHeader title={activeFilter === 'For You' ? 'Recommended' : activeFilter} />
-            {displayedApps.length === 0 ? (
-              <CatalogStatePlaceholder
-                mode="empty"
-                title={`No apps in ${activeFilter}`}
-                description="No published applications match this category yet."
-                actionLabel="Back to For You"
-                onAction={() => setCategoryFilter('apps', 'For You')}
-              />
-            ) : activeFilter === 'For You' ? (
+          {activeFilter === 'For You' && recommendedColumns.length > 0 && (
+            <section className="py-4 sm:py-5">
+              <SectionHeader title="Recommended" />
               <div className="mt-2.5 flex gap-5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {recommendedColumns.map((col, colIdx) => (
                   <div
@@ -110,6 +102,19 @@ export const AppsPage: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          <section className="pt-4 sm:pt-5">
+            <SectionHeader title={activeFilter === 'For You' ? 'All apps' : activeFilter} />
+            {displayedApps.length === 0 ? (
+              <CatalogStatePlaceholder
+                mode="empty"
+                title={`No apps in ${activeFilter}`}
+                description="No published applications match this category yet."
+                actionLabel="Back to For You"
+                onAction={() => setCategoryFilter('apps', 'For You')}
+              />
             ) : (
               <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {displayedApps.map((app, idx) => (

@@ -172,9 +172,13 @@ export const SearchPage: React.FC = () => {
       query: clean,
       filters: {
         category: 'all',
+        subCategory: 'all',
         sortBy: 'relevance',
         pricing: 'all',
         format: 'all',
+        minRating: 0,
+        network: 'all',
+        platform: 'all',
       },
       scrollY: 0,
     });
@@ -187,12 +191,8 @@ export const SearchPage: React.FC = () => {
     submitSearch(draftQuery);
   };
 
-  const categoryColorChips = [
-    'bg-[#EBEBEB] text-[#090909] dark:bg-[#262626] dark:text-white',
-    'bg-[#090909] text-white dark:bg-white dark:text-[#090909]',
-    'border border-[#E5E5E5] bg-white text-[#090909] dark:border-[#333333] dark:bg-[#1E1E1E] dark:text-white',
-    'bg-[#E5E5E5] text-[#090909] dark:bg-[#333333] dark:text-white',
-  ];
+  const matteIconBadgeClass =
+    'border border-[#E5E5E5] bg-white text-[#090909] dark:border-[#2A2A2A] dark:bg-[#1E1E1E] dark:text-[#E5E5E5]';
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#090909]">
@@ -214,10 +214,10 @@ export const SearchPage: React.FC = () => {
               Search Cloud Store
             </label>
             <div
-              className={`flex h-[46px] items-center gap-2.5 rounded-full transition-all duration-200 ${
+              className={`flex h-[46px] items-center gap-2.5 rounded-full border transition-colors duration-200 ${
                 isExpandedSearch
-                  ? 'w-full bg-[#EBEBEB] px-4 ring-2 ring-[#090909]/25 dark:bg-[#1E1E1E] dark:ring-white/25'
-                  : 'max-w-[660px] bg-[#F5F5F5] px-4 hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]'
+                  ? 'w-full border-[#D4D4D4] bg-[#EBEBEB] px-4 dark:border-[#333333] dark:bg-[#1E1E1E]'
+                  : 'max-w-[660px] border-transparent bg-[#F5F5F5] px-4 hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]'
               }`}
             >
               <Search
@@ -398,7 +398,7 @@ export const SearchPage: React.FC = () => {
                   What are you looking for?
                 </h1>
                 <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                  {quickTopics.map((topic, idx) => (
+                  {quickTopics.map((topic) => (
                     <button
                       key={topic.label}
                       type="button"
@@ -409,9 +409,7 @@ export const SearchPage: React.FC = () => {
                         {topic.label}
                       </span>
                       <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                          categoryColorChips[idx % categoryColorChips.length]
-                        }`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${matteIconBadgeClass}`}
                       >
                         <Search className="h-3.5 w-3.5" strokeWidth={2} />
                       </span>
@@ -424,7 +422,7 @@ export const SearchPage: React.FC = () => {
             {trendingItems.length > 0 && (
               <section>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#090909] text-white dark:bg-white dark:text-[#090909]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#F5F5F5] text-[#090909] dark:border-[#242424] dark:bg-[#1E1E1E] dark:text-white">
                     <TrendingUp className="h-3.5 w-3.5" strokeWidth={2.25} />
                   </span>
                   <h2 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[21px]">
@@ -505,7 +503,7 @@ export const SearchPage: React.FC = () => {
                     icon: [Cpu, Compass, Layers, Sparkles][idx % 4],
                     onClick: () => submitSearch(topic.query),
                   })),
-                ].map((cat, idx) => {
+                ].map((cat) => {
                   const Icon = cat.icon;
                   return (
                     <button
@@ -523,9 +521,7 @@ export const SearchPage: React.FC = () => {
                         </span>
                       </div>
                       <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                          categoryColorChips[idx % categoryColorChips.length]
-                        }`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${matteIconBadgeClass}`}
                       >
                         <Icon className="h-4 w-4" strokeWidth={2} />
                       </span>

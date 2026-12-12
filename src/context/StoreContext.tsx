@@ -10,6 +10,7 @@ import type {
   Product,
   ProductCategory,
   ProductMediaItem,
+  ProductRatingSummary,
   PublishStatus,
   PurchaseRecord,
   SearchFilters,
@@ -111,6 +112,7 @@ interface StoreContextValue {
   // Catalog
   products: Product[];
   publishedProducts: Product[];
+  productRatings: Record<string, ProductRatingSummary>;
   collections: StoreCollection[];
   catalogLoading: boolean;
   catalogError: string | null;
@@ -450,6 +452,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Real Supabase-backed Catalog & Collections (zero hardcoded mock items)
   const [products, setProducts] = useState<Product[]>([]);
+  const [productRatings, setProductRatings] = useState<Record<string, ProductRatingSummary>>({});
   const [collections, setCollections] = useState<StoreCollection[]>([]);
   const [categoryConfig, setCategoryConfig] =
     useState<CategoryFilterConfigMap>(DEFAULT_CATEGORY_FILTERS);
@@ -530,7 +533,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const [prodRes, colRes, cfgRes, catRes] = await Promise.all([
+      const [prodRes, colRes, cfgRes, catRes, revRes] = await Promise.all([
         supabase.from('products').select('*').order('updated_at', { ascending: false }),
         supabase
           .from('collections')
@@ -541,6 +544,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           .from('product_categories')
           .select('product_type, name, is_visible')
           .order('display_order', { ascending: true }),
+        supabase
+          .from('product_reviews')
+          .select('product_id, rating')
+          .eq('status', 'published'),
       ]);
 
       if (prodRes.error) {
@@ -548,6 +555,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setProducts([]);
       } else {
         setProducts(((prodRes.data ?? []) as ProductRow[]).map(mapRowToProduct));
+      }
+
+      if (!revRes.error && Array.isArray(revRes.data)) {
+        const totals: Record<string, { sum: number; count: number }> = {};
+        for (const row of revRes.data as Array<{ product_id: string; rating: number }>) {
+          if (!row.product_id) continue;
+          const val = Number(row.rating || 0);
+          if (!totals[row.product_id]) {
+            totals[row.product_id] = { sum: 0, count: 0 };
+          }
+          totals[row.product_id].sum += val;
+          totals[row.product_id].count += 1;
+        }
+        const computed: Record<string, ProductRatingSummary> = {};
+        Object.entries(totals).forEach(([pid, entry]) => {
+          computed[pid] = {
+            average: entry.count > 0 ? entry.sum / entry.count : 0,
+            count: entry.count,
+          };
+        });
+        setProductRatings(computed);
       }
 
       if (!colRes.error && Array.isArray(colRes.data)) {
@@ -2014,6 +2042,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setFullscreenViewer,
         products,
         publishedProducts,
+        productRatings,
         collections,
         catalogLoading,
         catalogError,

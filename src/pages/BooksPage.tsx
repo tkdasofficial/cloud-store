@@ -33,7 +33,10 @@ export const BooksPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredBooks = useMemo(() => books.filter((b) => b.featured).slice(0, 6), [books]);
+  const featuredBooks = useMemo(
+    () => books.filter((b) => b.featured).slice(0, 12),
+    [books]
+  );
 
   const filteredBooks = useMemo(
     () =>
@@ -43,7 +46,7 @@ export const BooksPage: React.FC = () => {
         activeCategory,
         downloads,
         purchases
-      ),
+      ).filter((p) => p.category === 'books'),
     [publishedProducts, activeCategory, downloads, purchases]
   );
 
@@ -91,16 +94,12 @@ export const BooksPage: React.FC = () => {
                 actionLabel="Back to For You"
                 onAction={() => setCategoryFilter('books', 'For You')}
               />
-            ) : activeCategory === 'Popular' ? (
-              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
-                {filteredBooks.map((book, idx) => (
-                  <ProductCard key={book.id} product={book} variant="ranked" rank={idx + 1} />
-                ))}
-              </div>
             ) : (
-              <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {filteredBooks.map((book) => (
-                  <ProductCard key={book.id} product={book} variant="book" />
+                  <div key={book.id} className="w-[168px] shrink-0 snap-start sm:w-[196px]">
+                    <ProductCard product={book} variant="book" />
+                  </div>
                 ))}
               </div>
             )}

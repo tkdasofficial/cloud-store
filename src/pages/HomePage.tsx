@@ -47,31 +47,38 @@ export const HomePage: React.FC = () => {
     });
   }, [publishedProducts, downloads, purchases]);
 
+  const rankedAppsAndGames = useMemo(() => {
+    const filtered = rankedAll.filter(
+      (p) => p.category === 'apps' || p.category === 'games'
+    );
+    return filtered.length > 0 ? filtered : rankedAll;
+  }, [rankedAll]);
+
   const recommendedColumns = useMemo(
-    () => chunkIntoTriples(rankedAll.slice(0, 9)),
-    [rankedAll]
+    () => chunkIntoTriples(rankedAppsAndGames.slice(0, 9)),
+    [rankedAppsAndGames]
   );
 
   const spotlightCards = useMemo(
     () =>
       publishedProducts
         .filter((p) => p.featured && (p.category === 'apps' || p.category === 'games'))
-        .slice(0, 3),
+        .slice(0, 6),
     [publishedProducts]
   );
 
   const topCharts = useMemo(
-    () => (showAllCharts ? rankedAll : rankedAll.slice(0, 6)),
-    [rankedAll, showAllCharts]
+    () => (showAllCharts ? rankedAppsAndGames : rankedAppsAndGames.slice(0, 6)),
+    [rankedAppsAndGames, showAllCharts]
   );
 
   const curatedBooks = useMemo(
-    () => publishedProducts.filter((p) => p.category === 'books').slice(0, 3),
+    () => publishedProducts.filter((p) => p.category === 'books').slice(0, 12),
     [publishedProducts]
   );
 
   const curatedAssets = useMemo(
-    () => publishedProducts.filter((p) => p.category === 'assets').slice(0, 3),
+    () => publishedProducts.filter((p) => p.category === 'assets').slice(0, 12),
     [publishedProducts]
   );
 

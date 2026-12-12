@@ -29,7 +29,7 @@ export const AssetsPage: React.FC = () => {
   );
 
   const featuredAssets = useMemo(
-    () => publishedProducts.filter((p) => p.category === 'assets' && p.featured).slice(0, 4),
+    () => publishedProducts.filter((p) => p.category === 'assets' && p.featured).slice(0, 12),
     [publishedProducts]
   );
 
@@ -41,7 +41,7 @@ export const AssetsPage: React.FC = () => {
         activeType,
         downloads,
         purchases
-      ),
+      ).filter((p) => p.category === 'assets'),
     [publishedProducts, activeType, downloads, purchases]
   );
 
@@ -90,9 +90,11 @@ export const AssetsPage: React.FC = () => {
                 onAction={() => setCategoryFilter('assets', 'For You')}
               />
             ) : (
-              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
+              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
                 {filteredAssets.map((asset) => (
-                  <ProductCard key={asset.id} product={asset} variant="app-row" />
+                  <div key={asset.id} className="w-[244px] shrink-0 snap-start sm:w-[272px]">
+                    <ProductCard product={asset} variant="asset" />
+                  </div>
                 ))}
               </div>
             )}

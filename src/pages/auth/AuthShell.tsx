@@ -1,7 +1,6 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { HEAVEN_LOGO_URL } from '../../components/GlobalHeader';
 
 interface AuthShellProps {
   title: string;
@@ -39,12 +38,8 @@ export const AuthShell: React.FC<AuthShellProps> = ({
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#090909] p-1.5 shadow-xs dark:bg-white">
-            <img
-              src={HEAVEN_LOGO_URL}
-              alt="Cloud Store"
-              className="h-full w-full rounded-full object-contain brightness-0 invert dark:invert-0"
-            />
+          <span className="font-display text-[13px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
+            Cloud Store
           </span>
         </div>
 

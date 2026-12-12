@@ -34,11 +34,11 @@ export const GamesPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredGames = useMemo(() => games.filter((g) => g.featured).slice(0, 3), [games]);
-  const popularGameColumns = useMemo(
-    () => chunkIntoTriples(games.filter((g) => g.popular)),
-    [games]
-  );
+  const featuredGames = useMemo(() => games.filter((g) => g.featured).slice(0, 6), [games]);
+  const popularGameColumns = useMemo(() => {
+    const popular = games.filter((g) => g.popular);
+    return chunkIntoTriples(popular.length > 0 ? popular : games);
+  }, [games]);
 
   const filteredGames = useMemo(
     () =>

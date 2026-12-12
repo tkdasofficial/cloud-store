@@ -2,8 +2,6 @@ import React from 'react';
 import { Search, User } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
-export const HEAVEN_LOGO_URL = '/assets/aistudio/b7246a73-a7b5-4c12-b2df-4c295f19e3d2_faa8d4eb.png';
-
 export const GlobalHeader: React.FC = () => {
   const { navigate, currentUser, pathname } = useStore();
   const isSearchRoute = pathname === '/search' || pathname === '/search/results';
@@ -15,15 +13,8 @@ export const GlobalHeader: React.FC = () => {
           type="button"
           onClick={() => navigate('/')}
           aria-label="Cloud Store Home"
-          className="flex min-h-[40px] shrink-0 items-center gap-2.5 rounded-full pr-2 text-left transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+          className="flex min-h-[40px] shrink-0 items-center rounded-full pr-2 text-left transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#090909] p-1.5 shadow-xs dark:bg-white">
-            <img
-              src={HEAVEN_LOGO_URL}
-              alt="HEAVEN"
-              className="h-full w-full rounded-full object-contain brightness-0 invert dark:invert-0"
-            />
-          </span>
           <span className="font-display text-[19px] font-bold leading-none tracking-[-0.02em] text-[#090909] dark:text-white whitespace-nowrap">
             Cloud Store
           </span>
@@ -59,7 +50,7 @@ export const GlobalHeader: React.FC = () => {
             aria-label={currentUser ? `Account: ${currentUser.fullName}` : 'Account and Sign In'}
             className={`flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
               currentUser
-                ? 'bg-[#090909] text-white shadow-xs hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
+                ? 'bg-[#090909] text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
                 : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
             }`}
           >

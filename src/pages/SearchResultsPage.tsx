@@ -1,18 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  Check,
-  ChevronDown,
-  Heart,
-  Search,
-  Star,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getAvailableSubCategories, searchProducts } from '../utils/search';
-import { formatPrice, getProductActionState, normalizeSupportedPlatforms } from '../utils/catalog';
+import { getDynamicSearchFilters, searchProducts } from '../utils/search';
+import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
-import type { Product, ProductCategory } from '../types/store';
+import type { Product, ProductCategory, SearchFilters } from '../types/store';
 
 const CATEGORY_LABELS: Record<ProductCategory, string> = {
   apps: 'Apps',
@@ -21,17 +13,19 @@ const CATEGORY_LABELS: Record<ProductCategory, string> = {
   assets: 'Assets',
 };
 
-const CATEGORY_OPTIONS: Array<{ id: 'all' | ProductCategory; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'apps', label: 'Apps' },
-  { id: 'games', label: 'Games' },
-  { id: 'books', label: 'Books' },
-  { id: 'assets', label: 'Assets' },
-];
+type DynamicFilterKey =
+  | 'rating'
+  | 'pricing'
+  | 'category'
+  | 'network'
+  | 'platform'
+  | 'sort';
 
 export const SearchResultsPage: React.FC = () => {
   const {
     publishedProducts,
+    productRatings,
+    catalogLoading,
     searchState,
     setSearchState,
     addRecentSearch,
@@ -41,113 +35,128 @@ export const SearchResultsPage: React.FC = () => {
     purchases,
     activeDownloads,
     triggerDownload,
-    wishlistIds,
-    toggleWishlist,
   } = useStore();
 
   const [localInput, setLocalInput] = useState(searchState.query);
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [activePicker, setActivePicker] = useState<DynamicFilterKey | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setLocalInput(searchState.query);
   }, [searchState.query]);
 
-  const activeCategory = searchState.filters.category;
-  const activeSubCategory = searchState.filters.subCategory ?? 'all';
+  useEffect(() => {
+    if (!activePicker) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActivePicker(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activePicker]);
 
-  const availableSubCategories = useMemo(
-    () => getAvailableSubCategories(publishedProducts, activeCategory),
-    [publishedProducts, activeCategory]
+  const activePricing = searchState.filters.pricing;
+  const activeMinRating = searchState.filters.minRating ?? 0;
+  const activeSubCategory = searchState.filters.subCategory ?? 'all';
+  const activeNetwork = searchState.filters.network ?? 'all';
+  const activePlatform = searchState.filters.platform ?? 'all';
+  const activeSortBy = searchState.filters.sortBy;
+
+  const baseMatches = useMemo(
+    () =>
+      searchProducts(
+        publishedProducts,
+        searchState.query,
+        {
+          category: 'all',
+          subCategory: 'all',
+          sortBy: 'relevance',
+          pricing: 'all',
+          format: 'all',
+        },
+        productRatings
+      ),
+    [publishedProducts, searchState.query, productRatings]
   );
 
-  const availableFormats = useMemo(() => {
-    const set = new Set<string>();
-    publishedProducts.forEach((p) => {
-      if (activeCategory === 'all' || p.category === activeCategory) {
-        if (
-          activeSubCategory === 'all' ||
-          p.subCategory.toLowerCase() === activeSubCategory.toLowerCase()
-        ) {
-          p.formats.forEach((f) => set.add(f));
-        }
-      }
-    });
-    return ['all', ...Array.from(set).sort()];
-  }, [publishedProducts, activeCategory, activeSubCategory]);
+  const dynamicFilters = useMemo(
+    () => getDynamicSearchFilters(baseMatches, searchState.query, productRatings),
+    [baseMatches, searchState.query, productRatings]
+  );
+
+  const effectiveFilters = useMemo<SearchFilters>(
+    () => ({
+      category: 'all',
+      subCategory:
+        activeSubCategory !== 'all' && dynamicFilters.categoryOptions.includes(activeSubCategory)
+          ? activeSubCategory
+          : 'all',
+      sortBy: activeSortBy,
+      pricing: activePricing,
+      format: 'all',
+      minRating: activeMinRating,
+      network: dynamicFilters.showNetwork ? activeNetwork : 'all',
+      platform:
+        activePlatform !== 'all' && dynamicFilters.platformOptions.includes(activePlatform)
+          ? activePlatform
+          : 'all',
+    }),
+    [
+      activeSubCategory,
+      activeSortBy,
+      activePricing,
+      activeMinRating,
+      activeNetwork,
+      activePlatform,
+      dynamicFilters,
+    ]
+  );
 
   const results = useMemo(
-    () => searchProducts(publishedProducts, searchState.query, searchState.filters),
-    [publishedProducts, searchState.query, searchState.filters]
+    () => searchProducts(publishedProducts, searchState.query, effectiveFilters, productRatings),
+    [publishedProducts, searchState.query, effectiveFilters, productRatings]
   );
 
-  const topMatches = useMemo(() => results.slice(0, 3), [results]);
-  const moreResults = useMemo(() => results.slice(3), [results]);
-
-  const suggestedProducts = useMemo(() => {
-    const topIds = new Set(topMatches.map((p) => p.id));
-    const pool = publishedProducts.filter((p) => !topIds.has(p.id));
-
-    if (!searchState.query.trim() && activeCategory === 'all' && activeSubCategory === 'all') {
-      const byCat: Product[] = [];
-      const categories: ProductCategory[] = ['apps', 'games', 'books', 'assets'];
-      let round = 0;
-      while (byCat.length < 8 && round < 4) {
-        for (const cat of categories) {
-          const candidates = pool.filter(
-            (p) => p.category === cat && !byCat.some((picked) => picked.id === p.id)
-          );
-          const candidate =
-            candidates.find((c) => c.popular || c.featured) ?? candidates[0];
-          if (candidate && byCat.length < 8) {
-            byCat.push(candidate);
-          }
-        }
-        round += 1;
-      }
-      return byCat;
-    }
-
-    const sameCategory = pool.filter((p) =>
-      activeCategory === 'all' ? true : p.category === activeCategory
-    );
-    const otherCategories = pool.filter((p) =>
-      activeCategory === 'all' ? false : p.category !== activeCategory
-    );
-
-    const ordered = [
-      ...moreResults,
-      ...sameCategory.filter((p) => !moreResults.some((m) => m.id === p.id)),
-      ...otherCategories.filter((p) => p.popular || p.featured),
-    ];
-
-    return ordered.slice(0, 8);
-  }, [
-    publishedProducts,
-    topMatches,
-    moreResults,
-    searchState.query,
-    activeCategory,
-    activeSubCategory,
-  ]);
-
-  const hasActiveFilters =
-    Boolean(searchState.query.trim()) ||
-    activeCategory !== 'all' ||
+  const hasFilterSelections =
+    activePricing !== 'all' ||
+    activeMinRating > 0 ||
     activeSubCategory !== 'all' ||
-    searchState.filters.pricing !== 'all' ||
-    searchState.filters.format !== 'all' ||
-    searchState.filters.sortBy !== 'relevance';
+    activeNetwork !== 'all' ||
+    activePlatform !== 'all' ||
+    activeSortBy !== 'relevance';
+
+  const updateFilter = (patch: Partial<SearchFilters>) => {
+    setSearchState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        category: 'all',
+        ...patch,
+      },
+      scrollY: 0,
+    }));
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = localInput.trim();
     if (clean) addRecentSearch(clean);
-    setSearchState((prev) => ({
-      ...prev,
+    setActivePicker(null);
+    setSearchState({
       query: clean,
+      filters: {
+        category: 'all',
+        subCategory: 'all',
+        sortBy: 'relevance',
+        pricing: 'all',
+        format: 'all',
+        minRating: 0,
+        network: 'all',
+        platform: 'all',
+      },
       scrollY: 0,
-    }));
+    });
     inputRef.current?.blur();
   };
 
@@ -161,9 +170,27 @@ export const SearchResultsPage: React.FC = () => {
     inputRef.current?.focus();
   };
 
+  const handleResetFiltersOnly = () => {
+    setActivePicker(null);
+    setSearchState((prev) => ({
+      ...prev,
+      filters: {
+        category: 'all',
+        subCategory: 'all',
+        sortBy: 'relevance',
+        pricing: 'all',
+        format: 'all',
+        minRating: 0,
+        network: 'all',
+        platform: 'all',
+      },
+      scrollY: 0,
+    }));
+  };
+
   const handleResetAll = () => {
     setLocalInput('');
-    setExpandedIds({});
+    setActivePicker(null);
     setSearchState({
       query: '',
       filters: {
@@ -172,6 +199,9 @@ export const SearchResultsPage: React.FC = () => {
         sortBy: 'relevance',
         pricing: 'all',
         format: 'all',
+        minRating: 0,
+        network: 'all',
+        platform: 'all',
       },
       scrollY: 0,
     });
@@ -185,15 +215,252 @@ export const SearchResultsPage: React.FC = () => {
     navigate(`/product/${productId}`);
   };
 
-  const toggleExpanded = (productId: string) => {
-    setExpandedIds((prev) => ({
-      ...prev,
-      [productId]: !prev[productId],
-    }));
-  };
+  const filterChips = useMemo(() => {
+    const chips: Array<{
+      key: DynamicFilterKey;
+      label: string;
+      active: boolean;
+    }> = [];
 
-  const renderResultRow = (product: Product, showTagline: boolean) => {
-    const isExpanded = Boolean(expandedIds[product.id]);
+    if (dynamicFilters.showRating) {
+      chips.push({
+        key: 'rating',
+        label: activeMinRating > 0 ? `${activeMinRating.toFixed(1)}+ ★` : 'Rating',
+        active: activeMinRating > 0,
+      });
+    }
+
+    if (dynamicFilters.showPricing) {
+      chips.push({
+        key: 'pricing',
+        label:
+          activePricing === 'free'
+            ? 'Free'
+            : activePricing === 'paid'
+            ? 'Paid'
+            : 'Pricing',
+        active: activePricing !== 'all',
+      });
+    }
+
+    if (dynamicFilters.showCategory) {
+      chips.push({
+        key: 'category',
+        label: activeSubCategory !== 'all' ? activeSubCategory : 'Category',
+        active: activeSubCategory !== 'all',
+      });
+    }
+
+    if (dynamicFilters.showNetwork) {
+      chips.push({
+        key: 'network',
+        label:
+          activeNetwork === 'offline'
+            ? 'Offline'
+            : activeNetwork === 'online'
+            ? 'Online'
+            : 'Network',
+        active: activeNetwork !== 'all',
+      });
+    }
+
+    if (dynamicFilters.showPlatform) {
+      chips.push({
+        key: 'platform',
+        label: activePlatform !== 'all' ? activePlatform : 'Platform',
+        active: activePlatform !== 'all',
+      });
+    }
+
+    if (dynamicFilters.showSort) {
+      const sortLabel =
+        activeSortBy === 'rating'
+          ? 'Top Rated'
+          : activeSortBy === 'newest'
+          ? 'Newest'
+          : activeSortBy === 'name'
+          ? 'A–Z'
+          : 'Sort';
+      chips.push({
+        key: 'sort',
+        label: sortLabel,
+        active: activeSortBy !== 'relevance',
+      });
+    }
+
+    return chips;
+  }, [
+    dynamicFilters,
+    activeMinRating,
+    activePricing,
+    activeSubCategory,
+    activeNetwork,
+    activePlatform,
+    activeSortBy,
+  ]);
+
+  const pickerConfig = useMemo(() => {
+    if (!activePicker) return null;
+    if (activePicker === 'rating') {
+      return {
+        title: 'Minimum rating',
+        options: [
+          {
+            id: '0',
+            label: 'All ratings',
+            selected: activeMinRating === 0,
+            onSelect: () => updateFilter({ minRating: 0 }),
+          },
+          {
+            id: '3.5',
+            label: '3.5 & Above',
+            selected: activeMinRating === 3.5,
+            onSelect: () => updateFilter({ minRating: 3.5 }),
+          },
+          {
+            id: '4.0',
+            label: '4.0 & Above',
+            selected: activeMinRating === 4.0,
+            onSelect: () => updateFilter({ minRating: 4.0 }),
+          },
+          {
+            id: '4.5',
+            label: '4.5 & Above',
+            selected: activeMinRating === 4.5,
+            onSelect: () => updateFilter({ minRating: 4.5 }),
+          },
+        ],
+      };
+    }
+    if (activePicker === 'pricing') {
+      return {
+        title: 'Pricing',
+        options: [
+          {
+            id: 'all',
+            label: 'All pricing',
+            selected: activePricing === 'all',
+            onSelect: () => updateFilter({ pricing: 'all' }),
+          },
+          {
+            id: 'free',
+            label: 'Free',
+            selected: activePricing === 'free',
+            onSelect: () => updateFilter({ pricing: 'free' }),
+          },
+          {
+            id: 'paid',
+            label: 'Paid',
+            selected: activePricing === 'paid',
+            onSelect: () => updateFilter({ pricing: 'paid' }),
+          },
+        ],
+      };
+    }
+    if (activePicker === 'category') {
+      return {
+        title: 'Category',
+        options: [
+          {
+            id: 'all',
+            label: 'All categories',
+            selected: activeSubCategory === 'all',
+            onSelect: () => updateFilter({ subCategory: 'all' }),
+          },
+          ...dynamicFilters.categoryOptions.map((cat) => ({
+            id: cat,
+            label: cat,
+            selected: activeSubCategory.toLowerCase() === cat.toLowerCase(),
+            onSelect: () => updateFilter({ subCategory: cat }),
+          })),
+        ],
+      };
+    }
+    if (activePicker === 'network') {
+      return {
+        title: 'Network mode',
+        options: [
+          {
+            id: 'all',
+            label: 'All modes',
+            selected: activeNetwork === 'all',
+            onSelect: () => updateFilter({ network: 'all' }),
+          },
+          {
+            id: 'offline',
+            label: 'Offline',
+            selected: activeNetwork === 'offline',
+            onSelect: () => updateFilter({ network: 'offline' }),
+          },
+          {
+            id: 'online',
+            label: 'Online',
+            selected: activeNetwork === 'online',
+            onSelect: () => updateFilter({ network: 'online' }),
+          },
+        ],
+      };
+    }
+    if (activePicker === 'platform') {
+      return {
+        title: 'Platform',
+        options: [
+          {
+            id: 'all',
+            label: 'All platforms',
+            selected: activePlatform === 'all',
+            onSelect: () => updateFilter({ platform: 'all' }),
+          },
+          ...dynamicFilters.platformOptions.map((plat) => ({
+            id: plat,
+            label: plat,
+            selected: activePlatform === plat,
+            onSelect: () => updateFilter({ platform: plat }),
+          })),
+        ],
+      };
+    }
+    return {
+      title: 'Sort by',
+      options: [
+        {
+          id: 'relevance',
+          label: 'Relevance',
+          selected: activeSortBy === 'relevance',
+          onSelect: () => updateFilter({ sortBy: 'relevance' }),
+        },
+        {
+          id: 'rating',
+          label: 'Top Rated',
+          selected: activeSortBy === 'rating',
+          onSelect: () => updateFilter({ sortBy: 'rating' }),
+        },
+        {
+          id: 'newest',
+          label: 'Newest',
+          selected: activeSortBy === 'newest',
+          onSelect: () => updateFilter({ sortBy: 'newest' }),
+        },
+        {
+          id: 'name',
+          label: 'Name (A–Z)',
+          selected: activeSortBy === 'name',
+          onSelect: () => updateFilter({ sortBy: 'name' }),
+        },
+      ],
+    };
+  }, [
+    activePicker,
+    activeMinRating,
+    activePricing,
+    activeSubCategory,
+    activeNetwork,
+    activePlatform,
+    activeSortBy,
+    dynamicFilters,
+  ]);
+
+  const renderResultCard = (product: Product) => {
     const progress = activeDownloads[product.id];
     const actionState = getProductActionState(
       product,
@@ -204,8 +471,7 @@ export const SearchResultsPage: React.FC = () => {
     const isDownloading = actionState === 'DOWNLOADING';
     const isPaidLocked = actionState === 'PURCHASE';
     const isUnavailable = actionState === 'UNAVAILABLE';
-    const isSaved = wishlistIds.includes(product.id);
-    const isDownloaded = downloads.some((d) => d.productId === product.id);
+    const categoryLabel = product.subCategory?.trim() || CATEGORY_LABELS[product.category];
 
     const handleQuickAction = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -217,11 +483,8 @@ export const SearchResultsPage: React.FC = () => {
     };
 
     return (
-      <article
-        key={product.id}
-        className="rounded-[22px] p-2 transition-colors hover:bg-[#F5F5F5] dark:hover:bg-[#141414]"
-      >
-        <div className="flex items-center gap-3">
+      <article key={product.id} className="py-3.5">
+        <div className="flex items-center justify-between gap-3.5">
           <button
             type="button"
             onClick={() => handleOpenProduct(product.id)}
@@ -229,57 +492,25 @@ export const SearchResultsPage: React.FC = () => {
           >
             <div className="flex h-[58px] w-[58px] shrink-0 items-center justify-center">
               {product.category === 'books' ? (
-                <div className="h-[58px] w-[44px] overflow-hidden rounded-[12px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
+                <div className="h-[58px] w-[44px] overflow-hidden rounded-[10px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
                   <ProductArtwork product={product} aspect="portrait" className="h-full w-full" />
                 </div>
               ) : (
-                <div className="h-[58px] w-[58px] overflow-hidden rounded-[18px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
+                <div className="h-[58px] w-[58px] overflow-hidden rounded-[16px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
                   <ProductArtwork product={product} aspect="square" className="h-full w-full" />
                 </div>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="truncate font-display text-[15px] font-bold tracking-[-0.01em] text-[#090909] transition-colors group-hover:underline dark:text-white">
+              <h2 className="truncate font-display text-[15px] font-bold tracking-[-0.01em] text-[#090909] group-hover:underline dark:text-white">
                 {product.name}
-              </h3>
-
-              <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#B3B3B3]">
-                {product.developerOrAuthor}
+              </h2>
+              <p className="font-mono-tabular mt-0.5 truncate text-[12.5px] font-medium text-[#737373] dark:text-[#A3A3A3]">
+                {categoryLabel}
                 <span aria-hidden="true"> · </span>
-                {CATEGORY_LABELS[product.category]}
-                <span aria-hidden="true"> · </span>
-                {product.subCategory}
+                {product.downloadSize}
               </p>
-
-              {showTagline && (
-                <p className="mt-0.5 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
-                  {product.shortDescription}
-                </p>
-              )}
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {product.popular && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-[#090909] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-white dark:text-[#090909]">
-                    Top
-                    <Star className="h-3 w-3 fill-current" />
-                  </span>
-                )}
-                <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#808080]">
-                  {product.downloadSize}
-                  {product.pageCount ? ` · ${product.pageCount} pp` : ''}
-                </span>
-                <span className="font-mono-tabular inline-flex items-center gap-1 rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-medium text-[#525252] dark:bg-[#1E1E1E] dark:text-[#B3B3B3]">
-                  {isDownloaded ? (
-                    <>
-                      <Check className="h-3 w-3 text-[#090909] dark:text-white" strokeWidth={2.25} />
-                      <span>In Library</span>
-                    </>
-                  ) : (
-                    <span>{product.formats.slice(0, 2).join(' · ')}</span>
-                  )}
-                </span>
-              </div>
             </div>
           </button>
 
@@ -294,7 +525,7 @@ export const SearchResultsPage: React.FC = () => {
                 ? `${product.name} ${formatPrice(product.priceCents)}`
                 : `Get ${product.name}`
             }
-            className={`font-mono-tabular relative overflow-hidden shrink-0 rounded-full min-h-[36px] min-w-[64px] px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.97] ${
+            className={`font-mono-tabular relative overflow-hidden shrink-0 rounded-full min-h-[38px] min-w-[72px] px-4 text-[12.5px] font-semibold transition-transform active:scale-[0.97] whitespace-nowrap ${
               isUnavailable
                 ? 'bg-[#EBEBEB] text-[#737373] dark:bg-[#262626] dark:text-[#808080]'
                 : 'bg-[#090909] text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
@@ -310,100 +541,12 @@ export const SearchResultsPage: React.FC = () => {
             {isDownloading && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 top-0 bg-white/30 dark:bg-black/20 transition-all duration-150"
+                className="absolute bottom-0 left-0 top-0 bg-white/30 transition-all duration-150 dark:bg-black/20"
                 style={{ width: `${progress ?? 20}%` }}
               />
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => toggleExpanded(product.id)}
-            aria-expanded={isExpanded}
-            aria-label={
-              isExpanded
-                ? `Collapse quick actions for ${product.name}`
-                : `Expand quick actions for ${product.name}`
-            }
-            className="flex h-9 w-9 min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#262626] dark:hover:text-white"
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-200 ${
-                isExpanded ? 'rotate-180' : ''
-              }`}
-              strokeWidth={2}
-            />
-          </button>
         </div>
-
-        {isExpanded && (
-          <div className="mt-2.5 rounded-[20px] bg-[#F5F5F5] p-4 dark:bg-[#141414]">
-            <p className="text-[12px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
-              {product.shortDescription}
-            </p>
-            <p className="font-mono-tabular mt-1.5 text-[11px] text-[#737373] dark:text-[#808080]">
-              v{product.version}
-              {normalizeSupportedPlatforms(product.platforms).length > 0
-                ? ` · ${normalizeSupportedPlatforms(product.platforms).join(', ')}`
-                : ''}
-              {` · ${product.formats.join(', ')}`}
-              {product.polygonCount ? ` · ${product.polygonCount}` : ''}
-            </p>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={isDownloading || isUnavailable}
-                onClick={handleQuickAction}
-                className={`font-mono-tabular relative inline-flex min-h-[36px] items-center justify-center overflow-hidden rounded-full px-5 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.98] ${
-                  isUnavailable
-                    ? 'bg-[#EBEBEB] text-[#737373] dark:bg-[#262626] dark:text-[#808080]'
-                    : 'bg-[#090909] text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
-                }`}
-              >
-                <span className="relative z-10">
-                  {isUnavailable
-                    ? 'Unavailable'
-                    : isPaidLocked
-                    ? formatPrice(product.priceCents)
-                    : 'Get'}
-                </span>
-                {isDownloading && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-0 top-0 bg-white/30 transition-all duration-150 dark:bg-black/20"
-                    style={{ width: `${progress ?? 20}%` }}
-                  />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleWishlist(product.id)}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-semibold transition-colors ${
-                  isSaved
-                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                    : 'bg-white text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]'
-                }`}
-              >
-                <Heart
-                  className="h-3.5 w-3.5"
-                  strokeWidth={2}
-                  fill={isSaved ? 'currentColor' : 'none'}
-                />
-                <span>{isSaved ? 'Saved' : 'Save'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleOpenProduct(product.id)}
-                className="inline-flex min-h-[36px] items-center rounded-full bg-white px-4 py-1.5 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-              >
-                View details
-              </button>
-            </div>
-          </div>
-        )}
       </article>
     );
   };
@@ -411,21 +554,25 @@ export const SearchResultsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-[#090909]">
       <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-[58px] max-w-6xl items-center gap-2 px-4 sm:px-6">
+        <div className="mx-auto flex h-[56px] max-w-6xl items-center gap-2 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => goBack({ preferTarget: '/search' })}
             aria-label="Back to Search"
-            className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
+            className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#222222]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
           </button>
 
-          <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2" role="search">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex min-w-0 flex-1 items-center gap-2"
+            role="search"
+          >
             <label htmlFor="search-results-input" className="sr-only">
-              Search across all categories and product types
+              Search across apps, games, books, and assets
             </label>
-            <div className="flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-full bg-[#F5F5F5] px-4 focus-within:ring-2 focus-within:ring-[#090909]/25 dark:bg-[#141414] dark:focus-within:ring-white/25">
+            <div className="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] pl-4 pr-2 transition-colors focus-within:border-[#A3A3A3] dark:border-[#242424] dark:bg-[#141414] dark:focus-within:border-[#404040]">
               <input
                 ref={inputRef}
                 id="search-results-input"
@@ -441,7 +588,7 @@ export const SearchResultsPage: React.FC = () => {
                   type="button"
                   onClick={handleClearInput}
                   aria-label="Clear search query"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#737373] hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#262626] dark:hover:text-white"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#737373] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:bg-[#262626] dark:hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={2} />
                 </button>
@@ -450,8 +597,8 @@ export const SearchResultsPage: React.FC = () => {
 
             <button
               type="submit"
-              aria-label="Run search"
-              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#090909] text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+              aria-label="Search"
+              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:hover:bg-[#222222]"
             >
               <Search className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -459,301 +606,142 @@ export const SearchResultsPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-20 pt-2.5 sm:px-6">
-        <div className="space-y-2">
+      <main className="mx-auto max-w-6xl px-4 pb-24 pt-3 sm:px-6 sm:pt-4">
+        {filterChips.length > 0 && (
           <div
-            role="tablist"
-            aria-label="Filter by category and attributes"
-            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1 no-scrollbar sm:mx-0 sm:px-0"
+            role="toolbar"
+            aria-label="Dynamic search filters"
+            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-2 no-scrollbar sm:mx-0 sm:px-0"
           >
-            {CATEGORY_OPTIONS.map((opt) => {
-              const isSelected = activeCategory === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  role="tab"
-                  aria-selected={isSelected}
-                  type="button"
-                  onClick={() =>
-                    setSearchState((prev) => ({
-                      ...prev,
-                      filters: {
-                        ...prev.filters,
-                        category: opt.id,
-                        subCategory: 'all',
-                        format: 'all',
-                      },
-                      scrollY: 0,
-                    }))
-                  }
-                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors ${
-                    isSelected
-                      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                      : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#262626]'
-                  }`}
-                >
-                  {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
-
-            <div className="relative shrink-0">
-              <label htmlFor="pricing-select" className="sr-only">
-                Filter by pricing
-              </label>
-              <select
-                id="pricing-select"
-                value={searchState.filters.pricing}
-                onChange={(e) =>
-                  setSearchState((prev) => ({
-                    ...prev,
-                    filters: {
-                      ...prev.filters,
-                      pricing: e.target.value as 'all' | 'free' | 'paid',
-                    },
-                    scrollY: 0,
-                  }))
-                }
-                className={`min-h-[34px] appearance-none rounded-full pl-3.5 pr-7 text-[12px] font-semibold focus:outline-none ${
-                  searchState.filters.pricing !== 'all'
+            {filterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setActivePicker(chip.key)}
+                aria-expanded={activePicker === chip.key}
+                className={`inline-flex h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
+                  chip.active
                     ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                    : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
+                    : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white'
                 }`}
               >
-                <option value="all">Price: All</option>
-                <option value="free">Free</option>
-                <option value="paid">Paid</option>
-              </select>
-              <ChevronDown
-                className={`pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${
-                  searchState.filters.pricing !== 'all'
-                    ? 'text-white dark:text-[#090909]'
-                    : 'text-[#737373]'
-                }`}
-                strokeWidth={2}
-              />
-            </div>
+                <span>{chip.label}</span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-75" strokeWidth={2} />
+              </button>
+            ))}
 
-            <div className="relative shrink-0">
-              <label htmlFor="format-select" className="sr-only">
-                Filter by file format
-              </label>
-              <select
-                id="format-select"
-                value={searchState.filters.format}
-                onChange={(e) =>
-                  setSearchState((prev) => ({
-                    ...prev,
-                    filters: {
-                      ...prev.filters,
-                      format: e.target.value,
-                    },
-                    scrollY: 0,
-                  }))
-                }
-                className={`min-h-[34px] appearance-none rounded-full pl-3.5 pr-7 text-[12px] font-semibold focus:outline-none ${
-                  searchState.filters.format !== 'all'
-                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                    : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
-                }`}
-              >
-                {availableFormats.map((fmt) => (
-                  <option key={fmt} value={fmt}>
-                    {fmt === 'all' ? 'Format: All' : fmt}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className={`pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${
-                  searchState.filters.format !== 'all'
-                    ? 'text-white dark:text-[#090909]'
-                    : 'text-[#737373]'
-                }`}
-                strokeWidth={2}
-              />
-            </div>
-
-            <div className="relative shrink-0">
-              <label htmlFor="sort-select" className="sr-only">
-                Sort results
-              </label>
-              <select
-                id="sort-select"
-                value={searchState.filters.sortBy}
-                onChange={(e) =>
-                  setSearchState((prev) => ({
-                    ...prev,
-                    filters: {
-                      ...prev.filters,
-                      sortBy: e.target.value as 'relevance' | 'newest' | 'name',
-                    },
-                    scrollY: 0,
-                  }))
-                }
-                className="min-h-[34px] appearance-none rounded-full border border-[#E5E5E5] bg-white pl-3.5 pr-7 text-[12px] font-semibold text-[#525252] focus:outline-none dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]"
-              >
-                <option value="relevance">Sort: Relevance</option>
-                <option value="newest">Newest</option>
-                <option value="name">Name</option>
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]"
-                strokeWidth={2}
-              />
-            </div>
-          </div>
-
-          {availableSubCategories.length > 0 && (
-            <div
-              role="group"
-              aria-label="Filter by product type"
-              className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0"
-            >
+            {hasFilterSelections && (
               <button
                 type="button"
-                onClick={() =>
-                  setSearchState((prev) => ({
-                    ...prev,
-                    filters: {
-                      ...prev.filters,
-                      subCategory: 'all',
-                    },
-                    scrollY: 0,
-                  }))
-                }
-                className={`min-h-[30px] shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                  activeSubCategory === 'all'
-                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                    : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#262626]'
-                }`}
+                onClick={handleResetFiltersOnly}
+                className="inline-flex h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[12.5px] font-semibold text-[#525252] transition-colors hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:bg-[#141414] dark:hover:text-white"
               >
-                All types
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>Clear</span>
               </button>
-              {availableSubCategories.map((subCat) => {
-                const isSelected = activeSubCategory.toLowerCase() === subCat.toLowerCase();
-                return (
-                  <button
-                    key={subCat}
-                    type="button"
-                    onClick={() =>
-                      setSearchState((prev) => ({
-                        ...prev,
-                        filters: {
-                          ...prev.filters,
-                          subCategory: isSelected ? 'all' : subCat,
-                        },
-                        scrollY: 0,
-                      }))
-                    }
-                    className={`min-h-[30px] shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                      isSelected
-                        ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                        : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#262626]'
-                    }`}
-                  >
-                    {subCat}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <p className="font-mono-tabular text-[12px] font-medium text-[#737373] dark:text-[#B3B3B3]">
-            {results.length} {results.length === 1 ? 'result' : 'results'}
-            {searchState.query.trim() ? ` for "${searchState.query.trim()}"` : ''}
-          </p>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="rounded-full bg-[#F5F5F5] px-3 py-1 text-[12px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-
-        {results.length === 0 ? (
-          <div className="mt-6 rounded-[28px] bg-[#F5F5F5] p-10 text-center dark:bg-[#141414]">
-            <h1 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-              No results found
-            </h1>
-            <p className="mt-1.5 text-[14px] text-[#737373] dark:text-[#B3B3B3]">
-              Try broadening your search terms or clearing category, type, and format filters.
-            </p>
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="mt-5 min-h-[42px] rounded-full bg-[#090909] px-6 py-2 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-            >
-              Reset Search &amp; Filters
-            </button>
-          </div>
-        ) : (
-          <div className="mt-4 space-y-7">
-            <section aria-label="Top matches">
-              <h2 className="mb-2 font-display text-[16px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
-                {searchState.query.trim() ? 'Top matches' : 'Featured & Top picks'}
-              </h2>
-              <div className="space-y-1.5">
-                {topMatches.map((product) => renderResultRow(product, true))}
-              </div>
-            </section>
-
-            {suggestedProducts.length > 0 && (
-              <section aria-label="Suggested for you">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-                    Suggested for you
-                  </h2>
-                  <span className="rounded-full bg-[#F5F5F5] px-3 py-1 text-[11px] font-semibold text-[#737373] dark:bg-[#141414] dark:text-[#B3B3B3]">
-                    Apps · Games · Books · Assets
-                  </span>
-                </div>
-                <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
-                  {suggestedProducts.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleOpenProduct(item.id)}
-                      className="group flex w-[124px] shrink-0 flex-col rounded-[20px] bg-[#F5F5F5] p-2.5 text-left transition-colors hover:bg-[#EBEBEB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:bg-[#141414] dark:hover:bg-[#1E1E1E] dark:focus-visible:outline-white sm:w-[138px]"
-                    >
-                      <div className="aspect-square w-full overflow-hidden rounded-[16px] bg-white dark:bg-[#262626]">
-                        <ProductArtwork product={item} aspect="square" className="h-full w-full" />
-                      </div>
-                      <h3 className="mt-2 line-clamp-2 font-display text-[13px] font-bold leading-snug tracking-[-0.01em] text-[#090909] group-hover:underline dark:text-white">
-                        {item.name}
-                      </h3>
-                      <p className="mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#B3B3B3]">
-                        {CATEGORY_LABELS[item.category]} · {item.subCategory}
-                      </p>
-                      <span className="font-mono-tabular mt-1.5 inline-flex w-fit items-center rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
-                        {item.priceCents > 0
-                          ? `${formatPrice(item.priceCents)} · ${item.downloadSize}`
-                          : item.downloadSize}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {moreResults.length > 0 && (
-              <section aria-label="More results">
-                <h2 className="mb-2 font-display text-[17px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-                  More results
-                </h2>
-                <div className="space-y-1.5">
-                  {moreResults.map((product) => renderResultRow(product, false))}
-                </div>
-              </section>
             )}
           </div>
         )}
+
+        {catalogLoading && publishedProducts.length === 0 ? (
+          <div className="mt-3 space-y-3" aria-busy="true">
+            {[1, 2, 3, 4].map((idx) => (
+              <div
+                key={idx}
+                className="h-[76px] animate-pulse rounded-[18px] bg-[#F5F5F5] dark:bg-[#141414]"
+              />
+            ))}
+          </div>
+        ) : results.length === 0 ? (
+          <div className="mx-auto mt-10 max-w-md rounded-[24px] bg-[#F5F5F5] px-6 py-12 text-center dark:bg-[#141414]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EBEBEB] text-[#090909] dark:bg-[#222222] dark:text-white">
+              <Search className="h-5 w-5" strokeWidth={2} />
+            </div>
+            <h1 className="mt-4 font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] text-balance dark:text-white">
+              No matching items
+            </h1>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#737373] dark:text-[#A3A3A3]">
+              {hasFilterSelections
+                ? 'No items match your active filters. Try widening your filter choices.'
+                : 'Try searching with another title, category, or platform.'}
+            </p>
+            <button
+              type="button"
+              onClick={hasFilterSelections ? handleResetFiltersOnly : handleResetAll}
+              className="mt-6 inline-flex min-h-[42px] items-center justify-center rounded-full bg-[#090909] px-6 text-[13px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            >
+              {hasFilterSelections ? 'Clear filters' : 'Reset search'}
+            </button>
+          </div>
+        ) : (
+          <section aria-label="Matched catalog items" className="mt-1">
+            <div className="divide-y divide-[#E5E5E5] dark:divide-[#242424] lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
+              {results.map((product) => (
+                <div
+                  key={product.id}
+                  className="lg:border-b lg:border-[#E5E5E5] dark:lg:border-[#242424]"
+                >
+                  {renderResultCard(product)}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
+
+      {pickerConfig && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Filter by ${pickerConfig.title}`}
+          onClick={() => setActivePicker(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-[28px] border border-[#E5E5E5] bg-white px-5 pb-8 pt-3 dark:border-[#242424] dark:bg-[#141414] sm:rounded-[28px] sm:py-5"
+          >
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#D4D4D4] dark:bg-[#333333] sm:hidden"
+            />
+            <div className="flex items-center justify-between pb-3">
+              <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
+                {pickerConfig.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActivePicker(null)}
+                aria-label="Close filter menu"
+                className="flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#525252] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:bg-[#1E1E1E] dark:text-[#B3B3B3] dark:hover:bg-[#2A2A2A] dark:hover:text-white"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="max-h-[58vh] space-y-1.5 overflow-y-auto pt-1 no-scrollbar">
+              {pickerConfig.options.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    opt.onSelect();
+                    setActivePicker(null);
+                  }}
+                  className={`flex min-h-[46px] w-full items-center justify-between rounded-full px-4 text-left text-[13.5px] font-semibold transition-colors ${
+                    opt.selected
+                      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                      : 'bg-[#F5F5F5] text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {opt.selected && <Check className="h-4 w-4 shrink-0" strokeWidth={2.25} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

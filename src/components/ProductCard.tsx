@@ -22,7 +22,6 @@ const CATEGORY_BADGE_STYLES: Record<ProductCategory, string> = {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   variant = 'editorial',
-  rank,
   onActionClick,
 }) => {
   const { navigate, downloads, purchases, activeDownloads, triggerDownload } = useStore();
@@ -98,11 +97,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onClick={() => navigate(`/product/${product.id}`)}
           className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
         >
-          {variant === 'ranked' && typeof rank === 'number' && (
-            <span className="font-mono-tabular w-5 shrink-0 text-center text-[13px] font-bold text-[#737373] dark:text-[#A3A3A3]">
-              {rank}
-            </span>
-          )}
           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[18px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
             <ProductArtwork product={product} aspect="square" className="h-full w-full" />
           </div>
