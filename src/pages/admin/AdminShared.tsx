@@ -6,13 +6,13 @@ export const AdminPageHeader: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
 }> = ({ title, subtitle, action }) => (
-  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div className="min-w-0 flex-1">
       <h1 className="font-display truncate text-[21px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white sm:text-[24px]">
         {title}
       </h1>
       {subtitle && (
-        <p className="mt-0.5 line-clamp-2 text-[12px] text-[#737373] dark:text-[#808080]">
+        <p className="mt-0.5 line-clamp-1 text-[12px] text-[#737373] dark:text-[#808080]">
           {subtitle}
         </p>
       )}
@@ -39,16 +39,16 @@ export const AdminStatStrip: React.FC<{
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-[22px] border border-[#E5E5E5] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-[#242424] dark:bg-[#141414]"
+          className="rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 dark:border-[#242424] dark:bg-[#141414]"
         >
-          <p className="truncate text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+          <p className="truncate text-[11px] font-medium text-[#737373] dark:text-[#808080]">
             {item.label}
           </p>
           <p className="font-mono-tabular mt-1 truncate text-[20px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
-            {item.value}
+            {typeof item.value === 'number' && !Number.isFinite(item.value) ? '—' : item.value}
           </p>
           {item.hint && (
-            <p className="mt-0.5 truncate text-[11px] font-medium text-[#525252] dark:text-[#B3B3B3]">
+            <p className="mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
               {item.hint}
             </p>
           )}
@@ -145,7 +145,7 @@ export const AdminStatusBadge: React.FC<{ label: string; emphasis?: 'solid' | 's
   emphasis = 'subtle',
 }) => (
   <span
-    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${resolveBadgeColors(
+    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ${resolveBadgeColors(
       label,
       emphasis
     )}`}

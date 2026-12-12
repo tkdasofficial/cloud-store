@@ -45,6 +45,23 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+export function toFiniteNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : fallback;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
+export function toOptionalPositiveInt(value: unknown): number | undefined {
+  const num = toFiniteNumber(value, Number.NaN);
+  if (!Number.isFinite(num) || num <= 0) return undefined;
+  return Math.round(num);
+}
+
 export function getProductActionState(
   product: Product,
   downloads: DownloadRecord[],
@@ -56,7 +73,7 @@ export function getProductActionState(
   }
 
   const isPurchased = purchases.some((p) => p.productId === product.id);
-  if (product.priceCents > 0 && !isPurchased) {
+  if (toFiniteNumber(product.priceCents, 0) > 0 && !isPurchased) {
     return 'PURCHASE';
   }
 
@@ -80,7 +97,7 @@ export function getProductActionState(
 }
 
 export function formatPrice(priceCents: number): string {
-  if (priceCents <= 0) return 'Free';
+  if (!Number.isFinite(priceCents) || priceCents <= 0) return 'Free';
   return `$${(priceCents / 100).toFixed(2)}`;
 }
 

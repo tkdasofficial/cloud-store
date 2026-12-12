@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { toFiniteNumber } from '../../utils/catalog';
 import { AuthShell } from './AuthShell';
 
 export const ResetPasswordPage: React.FC = () => {
@@ -29,7 +30,7 @@ export const ResetPasswordPage: React.FC = () => {
   }, []);
 
   const cooldownSeconds = activeOtpRecord
-    ? Math.max(0, Math.ceil((activeOtpRecord.resendAvailableAt - now) / 1000))
+    ? Math.max(0, Math.ceil((toFiniteNumber(activeOtpRecord.resendAvailableAt, now) - now) / 1000))
     : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -82,7 +82,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <span
           aria-hidden="true"
           className="absolute bottom-0 left-0 top-0 bg-white/30 dark:bg-black/20 transition-all duration-150"
-          style={{ width: `${progress ?? 20}%` }}
+          style={{
+            width: `${
+              typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+            }%`,
+          }}
         />
       )}
     </button>
@@ -232,7 +236,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             )}
             <span aria-hidden="true">·</span>
             <span className="truncate">
-              {variant === 'book' && product.pageCount
+              {variant === 'book' &&
+              typeof product.pageCount === 'number' &&
+              Number.isFinite(product.pageCount) &&
+              product.pageCount > 0
                 ? `${product.pageCount} pp`
                 : variant === 'asset'
                 ? product.formats.slice(0, 3).join(' / ')

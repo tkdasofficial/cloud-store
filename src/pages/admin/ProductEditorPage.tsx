@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -22,31 +23,49 @@ import {
   SUPPORTED_PLATFORMS,
   formatPrice,
   normalizeSupportedPlatforms,
+  toFiniteNumber,
+  toOptionalPositiveInt,
   validatePublishReadiness,
   type SupportedPlatform,
 } from '../../utils/catalog';
 import {
+  FORMAT_2D_LIST,
+  FORMAT_3D_LIST,
+  PLATFORM_FORMAT_GROUPS,
   formatBytesReadable,
   getAllowedFormatsForProduct,
+  getExtensionUpper,
   getPackageAcceptAttr,
   validateClientMediaFile,
   validateClientPackageFile,
 } from '../../utils/productFormats';
+import {
+  compilePackageFormat,
+  getAvailableCompilationTargets,
+  isDirectInstallFormat,
+} from '../../utils/formatCompiler';
+import {
+  deriveVersionCodeFromSemver,
+  extractBuildMetadataFromFile,
+} from '../../utils/buildMetadata';
 import { ProductArtwork } from '../../components/ProductArtwork';
 import { AdminStatusBadge } from './AdminShared';
 
 const RESERVED_FILTER_CHIPS = new Set(['for you', 'top charts', 'featured', 'latest', 'popular']);
 
 const EDITOR_STEPS = [
-  { number: 1, title: 'Identity' },
-  { number: 2, title: 'Details' },
-  { number: 3, title: 'Specs' },
-  { number: 4, title: 'Pricing' },
-  { number: 5, title: 'Icon' },
-  { number: 6, title: 'Media' },
-  { number: 7, title: 'Release' },
-  { number: 8, title: 'Publish' },
+  { number: 1, title: 'Basic Info' },
+  { number: 2, title: 'Build & Version' },
+  { number: 3, title: 'Store Listing' },
+  { number: 4, title: 'Review & Publish' },
 ] as const;
+
+const CATEGORY_OPTIONS: Array<{ id: ProductCategory; label: string }> = [
+  { id: 'apps', label: 'App' },
+  { id: 'games', label: 'Game' },
+  { id: 'books', label: 'Book' },
+  { id: 'assets', label: 'Asset' },
+];
 
 const EMPTY_FORM: Partial<Product> = {
   name: '',
@@ -65,6 +84,7 @@ const EMPTY_FORM: Partial<Product> = {
   tags: [],
   licenseType: 'HEAVEN Standard Digital License',
   version: '1.0.0',
+  versionCode: 10000,
   downloadSize: 'Pending upload',
   fileName: '',
   downloadAvailable: false,
@@ -110,7 +130,14 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   const [step, setStep] = useState<number>(1);
   const [activeProductId, setActiveProductId] = useState<string | null>(productId ?? null);
   const [form, setForm] = useState<Partial<Product>>(() =>
-    existingProduct ? { ...existingProduct } : { ...EMPTY_FORM }
+    existingProduct
+      ? {
+          ...existingProduct,
+          versionCode:
+            existingProduct.versionCode ??
+            deriveVersionCodeFromSemver(existingProduct.version || '1.0.0'),
+        }
+      : { ...EMPTY_FORM }
   );
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -127,12 +154,28 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   const [packageProgress, setPackageProgress] = useState<number | null>(null);
   const [packageError, setPackageError] = useState<string | null>(null);
   const [lastPackageFile, setLastPackageFile] = useState<File | null>(null);
+  const [stagedPackageFile, setStagedPackageFile] = useState<File | null>(null);
+  const [compileTarget, setCompileTarget] = useState<string>('ORIGINAL');
+  const [compilingPackage, setCompilingPackage] = useState(false);
+  const [autoVersionNote, setAutoVersionNote] = useState<string | null>(null);
+  const [assetFormatTab, setAssetFormatTab] = useState<'all' | '2d' | '3d' | 'other'>('all');
   const [syncingJson, setSyncingJson] = useState(false);
+  const [guidelinesConfirmed, setGuidelinesConfirmed] = useState<boolean>(
+    () => existingProduct?.status === 'published'
+  );
 
   useEffect(() => {
     if (existingProduct) {
       setActiveProductId(existingProduct.id);
-      setForm({ ...existingProduct });
+      setForm({
+        ...existingProduct,
+        versionCode:
+          existingProduct.versionCode ??
+          deriveVersionCodeFromSemver(existingProduct.version || '1.0.0'),
+      });
+      if (existingProduct.status === 'published') {
+        setGuidelinesConfirmed(true);
+      }
     }
   }, [existingProduct]);
 
@@ -175,19 +218,15 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     );
     const defaultSub = typeSubs[0] || 'General';
     const nextAllowed = getAllowedFormatsForProduct(nextCategory, defaultSub);
-    const defaultFormats =
-      nextCategory === 'apps'
-        ? ['APK']
-        : (form.formats ?? []).filter((f) => nextAllowed.includes(f)).length > 0
-        ? (form.formats ?? []).filter((f) => nextAllowed.includes(f))
-        : [nextAllowed[0]];
+    const keptFormats = (form.formats ?? []).filter((f) => nextAllowed.includes(f));
+    const defaultFormats = keptFormats.length > 0 ? keptFormats : [nextAllowed[0]];
 
     const currentPlatforms = normalizeSupportedPlatforms(form.platforms ?? []);
     const defaultPlatforms =
-      nextCategory === 'apps'
-        ? ['Android']
-        : currentPlatforms.length > 0
+      currentPlatforms.length > 0
         ? currentPlatforms
+        : nextCategory === 'apps'
+        ? ['Android']
         : ['Android', 'Windows', 'macOS'];
 
     setForm((prev) => ({
@@ -200,10 +239,6 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   };
 
   const toggleFormat = (fmt: string) => {
-    if (activeCategoryType === 'apps') {
-      setForm((prev) => ({ ...prev, formats: ['APK'] }));
-      return;
-    }
     setForm((prev) => {
       const current = prev.formats ?? [];
       const exists = current.includes(fmt);
@@ -219,9 +254,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       const next = exists ? current.filter((p) => p !== platform) : [...current, platform];
       return {
         ...prev,
-        platforms: SUPPORTED_PLATFORMS.filter((p) => next.includes(p)).length > 0
-          ? SUPPORTED_PLATFORMS.filter((p) => next.includes(p))
-          : [platform],
+        platforms:
+          SUPPORTED_PLATFORMS.filter((p) => next.includes(p)).length > 0
+            ? SUPPORTED_PLATFORMS.filter((p) => next.includes(p))
+            : [platform],
       };
     });
   };
@@ -238,24 +274,29 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
   const buildSavePayload = (desiredStatus: PublishStatus): Partial<Product> => {
     const normalizedCategory = (form.category ?? 'apps') as ProductCategory;
-    const normalizedFormats =
-      normalizedCategory === 'apps'
-        ? ['APK']
-        : form.formats && form.formats.length > 0
-        ? form.formats.filter((f) => allowedFormats.includes(f))
-        : [allowedFormats[0]];
+    const rawFormats = (form.formats ?? []).filter((f) => allowedFormats.includes(f));
+    const normalizedFormats = rawFormats.length > 0 ? rawFormats : [allowedFormats[0]];
     const normalizedPlatforms = normalizeSupportedPlatforms(form.platforms ?? []);
+    const rawShort = form.shortDescription?.trim() || '';
+    const rawAbout = form.about?.trim() || '';
+    const shortDescription =
+      rawShort || (rawAbout.length > 140 ? `${rawAbout.slice(0, 137)}...` : rawAbout);
+    const about = rawAbout || rawShort;
 
     return {
       ...form,
       id: activeProductId ?? undefined,
       category: normalizedCategory,
       subCategory: form.subCategory?.trim() || 'General',
-      developerOrAuthor: form.developerOrAuthor?.trim() || 'HEAVEN Studio',
-      publisherInfo: form.publisherInfo?.trim() || 'HEAVEN Cloud Labs',
-      shortDescription: form.shortDescription?.trim() || '',
-      about: form.about?.trim() || form.shortDescription?.trim() || '',
+      developerOrAuthor: form.developerOrAuthor?.trim() || '',
+      publisherInfo: form.publisherInfo?.trim() || form.developerOrAuthor?.trim() || 'HEAVEN Cloud Labs',
+      shortDescription,
+      about,
       whatsNew: form.whatsNew?.trim() || 'Initial release.',
+      version: form.version?.trim() || '1.0.0',
+      versionCode:
+        toOptionalPositiveInt(form.versionCode) ??
+        deriveVersionCodeFromSemver(form.version?.trim() || '1.0.0'),
       formats: normalizedFormats.length > 0 ? normalizedFormats : [allowedFormats[0]],
       platforms: normalizedPlatforms.length > 0 ? normalizedPlatforms : ['Android'],
       languages: form.languages && form.languages.length > 0 ? form.languages : ['English'],
@@ -264,7 +305,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         form.keywords && form.keywords.length > 0
           ? form.keywords
           : [normalizedCategory, (form.subCategory ?? 'general').toLowerCase()],
-      priceCents: Math.max(0, Number(form.priceCents ?? 0)),
+      priceCents: Math.max(0, Math.round(toFiniteNumber(form.priceCents, 0))),
       status: desiredStatus,
     };
   };
@@ -272,7 +313,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   const ensureDraftCreated = async (): Promise<string | null> => {
     if (activeProductId) return activeProductId;
     if (!form.name?.trim()) {
-      setFormErrors(['Enter a Product Name in Step 1 before uploading Drive media or packages.']);
+      setFormErrors(['Enter a name in Step 1 (Basic Info) before uploading files.']);
       setStep(1);
       return null;
     }
@@ -284,7 +325,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       return null;
     }
     setActiveProductId(res.product.id);
-    setForm(res.product);
+    setForm((prev) => ({
+      ...res.product!,
+      versionCode:
+        prev.versionCode ??
+        res.product!.versionCode ??
+        deriveVersionCodeFromSemver(res.product!.version || '1.0.0'),
+    }));
     return res.product.id;
   };
 
@@ -297,11 +344,17 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         return;
       }
       if (!candidate.downloadAvailable && !activeProductId) {
-        setFormErrors(['Upload a release binary in Step 7 before publishing.']);
+        setFormErrors(['Upload a build file in Step 2 (Build & Version) before publishing.']);
+        setStep(2);
+        return;
+      }
+      if (!guidelinesConfirmed) {
+        setFormErrors(['Confirm the privacy and content guidelines in Step 4 before publishing.']);
+        setStep(4);
         return;
       }
     } else if (!candidate.name?.trim()) {
-      setFormErrors(['Product Name is required.']);
+      setFormErrors(['Name is required in Step 1 (Basic Info).']);
       setStep(1);
       return;
     }
@@ -317,7 +370,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     }
 
     setActiveProductId(res.product.id);
-    setForm(res.product);
+    setForm((prev) => ({
+      ...res.product!,
+      versionCode:
+        prev.versionCode ??
+        res.product!.versionCode ??
+        deriveVersionCodeFromSemver(res.product!.version || '1.0.0'),
+    }));
     showToast(
       desiredStatus === 'published'
         ? `${res.product.name} published & synced.`
@@ -335,7 +394,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       return;
     }
     if (status === 'published' && !form.downloadAvailable) {
-      setFormErrors(['Upload a release package before publishing live.']);
+      setFormErrors(['Upload a build file in Step 2 before publishing live.']);
+      return;
+    }
+    if (status === 'published' && !guidelinesConfirmed) {
+      setFormErrors(['Confirm the privacy and content guidelines before publishing live.']);
       return;
     }
     setSaving(true);
@@ -425,7 +488,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     showToast(`Removed ${item.fileName}.`);
   };
 
-  const runPackageUpload = async (file: File) => {
+  const runPackageUpload = async (file: File, resolvedVersion?: string) => {
     const check = await validateClientPackageFile(activeCategoryType, file);
     if (!check.valid) {
       setPackageError(check.error || 'Invalid package file.');
@@ -439,7 +502,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     setLastPackageFile(file);
     setPackageError(null);
     setPackageProgress(1);
-    const versionStr = form.version?.trim() || '1.0.0';
+    const versionStr = resolvedVersion?.trim() || form.version?.trim() || '1.0.0';
     const notesStr = form.whatsNew?.trim() || 'Initial release package.';
 
     const res = await uploadProductPackage(id, versionStr, notesStr, file, (pct) =>
@@ -453,15 +516,105 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       return;
     }
 
-    setForm((prev) => ({
-      ...prev,
-      fileName: file.name,
-      downloadSize: formatBytesReadable(file.size),
-      downloadAvailable: true,
-      uploadStatus: 'ready',
-      uploadError: undefined,
-    }));
-    showToast(`Uploaded ${file.name} to Drive Versions/${versionStr}/`);
+    const uploadedExt = getExtensionUpper(file.name);
+    setStagedPackageFile(null);
+    setForm((prev) => {
+      const existingFormats = prev.formats ?? [];
+      const nextFormats =
+        uploadedExt && allowedFormats.includes(uploadedExt) && !existingFormats.includes(uploadedExt)
+          ? [...existingFormats, uploadedExt]
+          : existingFormats;
+      return {
+        ...prev,
+        version: versionStr,
+        formats: nextFormats,
+        fileName: file.name,
+        downloadSize: formatBytesReadable(file.size),
+        downloadAvailable: true,
+        uploadStatus: 'ready',
+        uploadError: undefined,
+      };
+    });
+    showToast(`Uploaded ${file.name} (v${versionStr}).`);
+  };
+
+  const stagedCompileTargets = useMemo(() => {
+    if (!stagedPackageFile) return [];
+    return getAvailableCompilationTargets(
+      getExtensionUpper(stagedPackageFile.name),
+      activeCategoryType
+    );
+  }, [activeCategoryType, stagedPackageFile]);
+
+  const handleSelectPackageFile = async (file: File) => {
+    const check = await validateClientPackageFile(activeCategoryType, file);
+    if (!check.valid) {
+      setPackageError(check.error || 'Invalid package file.');
+      showToast(check.error || 'Invalid package file.');
+      return;
+    }
+    setPackageError(null);
+
+    const detected = await extractBuildMetadataFromFile(file);
+    const ext = getExtensionUpper(file.name);
+
+    setForm((prev) => {
+      const existingFormats = prev.formats ?? [];
+      const nextFormats =
+        ext && allowedFormats.includes(ext) && !existingFormats.includes(ext)
+          ? [...existingFormats, ext]
+          : existingFormats;
+      return {
+        ...prev,
+        version: detected.versionName,
+        versionCode: detected.versionCode,
+        formats: nextFormats,
+      };
+    });
+    setAutoVersionNote(
+      `${detected.sourceLabel}: v${detected.versionName} (Code ${detected.versionCode})`
+    );
+
+    const targets = getAvailableCompilationTargets(ext, activeCategoryType);
+    if (targets.length === 0) {
+      setStagedPackageFile(null);
+      await runPackageUpload(file, detected.versionName);
+      return;
+    }
+    const direct = isDirectInstallFormat(ext, activeCategoryType);
+    const recommended = targets.find((t) => t.recommended);
+    setStagedPackageFile(file);
+    setCompileTarget(!direct && recommended ? recommended.targetFormat : 'ORIGINAL');
+  };
+
+  const handleUploadStagedPackage = async () => {
+    if (!stagedPackageFile) return;
+    let fileToUpload = stagedPackageFile;
+    if (compileTarget !== 'ORIGINAL') {
+      try {
+        setCompilingPackage(true);
+        setPackageError(null);
+        const rawBytes = new Uint8Array(await stagedPackageFile.arrayBuffer());
+        const compiled = await compilePackageFormat({
+          bytes: rawBytes,
+          fileName: stagedPackageFile.name,
+          sourceFormat: getExtensionUpper(stagedPackageFile.name),
+          targetFormat: compileTarget,
+          productName: form.name,
+          author: form.developerOrAuthor,
+        });
+        const copy = new Uint8Array(compiled.bytes.byteLength);
+        copy.set(compiled.bytes);
+        fileToUpload = new File([copy], compiled.fileName, { type: compiled.mimeType });
+      } catch (err) {
+        setCompilingPackage(false);
+        setPackageError(err instanceof Error ? err.message : 'Format compilation failed.');
+        return;
+      } finally {
+        setCompilingPackage(false);
+      }
+    }
+    await runPackageUpload(fileToUpload);
   };
 
   const handleManualSyncJson = async () => {
@@ -482,9 +635,9 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     name: form.name?.trim() || 'Untitled Product',
     category: activeCategoryType,
     subCategory: form.subCategory || 'General',
-    developerOrAuthor: form.developerOrAuthor || 'HEAVEN Studio',
-    publisherInfo: form.publisherInfo || 'HEAVEN Cloud Labs',
-    shortDescription: form.shortDescription || 'Product summary preview.',
+    developerOrAuthor: form.developerOrAuthor?.trim() || 'Developer not set',
+    publisherInfo: form.publisherInfo?.trim() || 'HEAVEN Cloud Labs',
+    shortDescription: form.shortDescription || form.about || 'Product summary preview.',
     about: form.about || '',
     whatsNew: form.whatsNew || '',
     features: form.features ?? [],
@@ -492,12 +645,15 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     formats: form.formats ?? [],
     platforms: form.platforms ?? [],
     version: form.version || '1.0.0',
+    versionCode:
+      toOptionalPositiveInt(form.versionCode) ??
+      deriveVersionCodeFromSemver(form.version || '1.0.0'),
     versionHistory: form.versionHistory ?? [],
     downloadSize: form.downloadSize || 'Pending upload',
     fileName: form.fileName || '',
     downloadAvailable: Boolean(form.downloadAvailable),
     uploadStatus: form.uploadStatus ?? 'missing_binary',
-    priceCents: Number(form.priceCents ?? 0),
+    priceCents: Math.max(0, Math.round(toFiniteNumber(form.priceCents, 0))),
     artworkUrl: form.artworkUrl || '',
     artworkVariant: form.artworkVariant || 'monolith',
     screenshots: form.screenshots ?? [],
@@ -510,8 +666,17 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     updatedAt: new Date().toISOString(),
   };
 
-  const publishChecklist = validatePublishReadiness(buildSavePayload('published'));
+  const publishCandidate = buildSavePayload('published');
+  const publishChecklist = validatePublishReadiness(publishCandidate);
   const hasBinary = Boolean(form.downloadAvailable);
+  const canPublish = publishChecklist.ready && hasBinary && guidelinesConfirmed;
+
+  const stepComplete: Record<number, boolean> = {
+    1: Boolean(form.name?.trim() && (form.about?.trim() || form.shortDescription?.trim())),
+    2: Boolean(hasBinary && form.version?.trim()),
+    3: Boolean(form.developerOrAuthor?.trim()),
+    4: canPublish && form.status === 'published',
+  };
 
   const inputCls =
     'mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white';
@@ -532,12 +697,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="font-display truncate text-[19px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
-                {activeProductId ? form.name || 'Edit Product' : 'Create Product'}
+                {activeProductId ? form.name || 'Edit Product' : 'Publish Product'}
               </h1>
               <AdminStatusBadge label={form.status || 'draft'} />
             </div>
             <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
-              Step {step} of 8 · {EDITOR_STEPS[step - 1].title}
+              Step {step} of 4 · {EDITOR_STEPS[step - 1].title}
               {activeProductId ? ` · ID: ${activeProductId.slice(0, 12)}` : ''}
             </p>
           </div>
@@ -556,23 +721,35 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         )}
       </div>
 
-      {/* Horizontal 8-Step Progress Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+      {/* Horizontal 4-Step Progress Bar */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {EDITOR_STEPS.map((item) => {
           const active = step === item.number;
+          const completed = !active && stepComplete[item.number];
           return (
             <button
               key={item.number}
               type="button"
               onClick={() => setStep(item.number)}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
+              className={`flex min-h-[44px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-left transition-colors ${
                 active
-                  ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
+                  ? 'border-[#090909] bg-[#090909] text-white dark:border-white dark:bg-white dark:text-[#090909]'
+                  : 'border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
               }`}
             >
-              <span className="font-mono-tabular text-[11px]">{item.number}.</span>
-              <span>{item.title}</span>
+              <div className="min-w-0">
+                <span
+                  className={`font-mono-tabular block text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                    active ? 'opacity-75' : 'text-[#737373] dark:text-[#808080]'
+                  }`}
+                >
+                  Step {item.number}
+                </span>
+                <span className="block truncate text-[12px] font-bold">{item.title}</span>
+              </div>
+              {completed && (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
+              )}
             </button>
           );
         })}
@@ -591,246 +768,322 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         </div>
       )}
 
-      {/* Step Content Card */}
+      {/* Step Content Container */}
       <section className="rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-6">
+        {/* STEP 1: BASIC INFO */}
         {step === 1 && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <h2 className="font-display text-[17px] font-bold">
-                1. Product Identity &amp; Category
-              </h2>
+              <h2 className="font-display text-[17px] font-bold">1. Basic Info</h2>
               <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Assign the product name, top-level type, and Google Drive category folder.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  value={form.name ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="e.g. Obsidian Notes"
-                  className={inputCls}
-                />
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Product Type *
-                </label>
-                <select
-                  value={activeCategoryType}
-                  onChange={(e) => handleCategoryTypeChange(e.target.value as ProductCategory)}
-                  className={inputCls}
-                >
-                  <option value="apps">Apps (.apk only)</option>
-                  <option value="games">Games</option>
-                  <option value="books">Books</option>
-                  <option value="assets">Assets</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Category Folder *
-                </label>
-                <select
-                  value={form.subCategory ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, subCategory: e.target.value }))}
-                  className={inputCls}
-                >
-                  {availableSubCategories.map((sub) => (
-                    <option key={sub} value={sub}>
-                      {sub}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Create New Category Folder in Drive (HEAVEN/App/{activeCategoryType}/)
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    type="text"
-                    value={inlineCategoryName}
-                    onChange={(e) => setInlineCategoryName(e.target.value)}
-                    placeholder={`New ${activeCategoryType} category name...`}
-                    className="min-h-[42px] min-w-0 flex-1 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
-                  />
-                  <button
-                    type="button"
-                    disabled={creatingInlineCategory || !inlineCategoryName.trim()}
-                    onClick={handleCreateInlineCategory}
-                    className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-                  >
-                    <FolderPlus className="h-3.5 w-3.5" />
-                    <span>{creatingInlineCategory ? 'Creating...' : 'Create'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Developer / Author *
-                </label>
-                <input
-                  type="text"
-                  value={form.developerOrAuthor ?? ''}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, developerOrAuthor: e.target.value }))
-                  }
-                  placeholder="Studio or author name"
-                  className={inputCls}
-                />
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Publisher Info
-                </label>
-                <input
-                  type="text"
-                  value={form.publisherInfo ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, publisherInfo: e.target.value }))}
-                  placeholder="HEAVEN Cloud Labs"
-                  className={inputCls}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="font-display text-[17px] font-bold">
-                2. Descriptions &amp; Requirements
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Editorial copy displayed on the storefront product page.
+                Enter the listing name, select App or Game, and add a description.
               </p>
             </div>
 
             <div>
               <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                Short Description *
+                App or Game Name *
+              </label>
+              <input
+                type="text"
+                value={form.name ?? ''}
+                onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="e.g. Obsidian Notes or Starlight Drift"
+                className={inputCls}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Category *
+                </label>
+                <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                  {CATEGORY_OPTIONS.map((cat) => {
+                    const selected = activeCategoryType === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleCategoryTypeChange(cat.id)}
+                        className={`min-h-[44px] rounded-2xl border px-2 text-[13px] font-semibold transition-colors ${
+                          selected
+                            ? 'border-[#090909] bg-[#090909] text-white dark:border-white dark:bg-white dark:text-[#090909]'
+                            : 'border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Subcategory *
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <select
+                    aria-label="Subcategory"
+                    value={form.subCategory ?? ''}
+                    onChange={(e) => setForm((p) => ({ ...p, subCategory: e.target.value }))}
+                    className="min-h-[44px] min-w-0 flex-1 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+                  >
+                    {availableSubCategories.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                New Subcategory Folder (Optional)
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  type="text"
+                  value={inlineCategoryName}
+                  onChange={(e) => setInlineCategoryName(e.target.value)}
+                  placeholder={`Create new ${activeCategoryType} folder...`}
+                  className="min-h-[42px] min-w-0 flex-1 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+                />
+                <button
+                  type="button"
+                  disabled={creatingInlineCategory || !inlineCategoryName.trim()}
+                  onClick={handleCreateInlineCategory}
+                  className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  <span>{creatingInlineCategory ? 'Creating...' : 'Create'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                Short Summary *
               </label>
               <input
                 type="text"
                 value={form.shortDescription ?? ''}
                 onChange={(e) => setForm((p) => ({ ...p, shortDescription: e.target.value }))}
-                placeholder="Concise one-line value summary"
+                placeholder="One-line summary shown in search and store cards"
                 className={inputCls}
               />
             </div>
 
             <div>
               <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                Detailed About Description *
+                Description *
               </label>
               <textarea
                 rows={5}
                 value={form.about ?? ''}
                 onChange={(e) => setForm((p) => ({ ...p, about: e.target.value }))}
-                placeholder="Full overview of capabilities, workflow, and technical design..."
+                placeholder="Describe key features, gameplay or capabilities, and how it works..."
                 className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[14px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
               />
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Key Features (one per line)
-                </label>
-                <textarea
-                  rows={4}
-                  value={(form.features ?? []).join('\n')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      features: e.target.value
-                        .split('\n')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
-                />
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  System Requirements (one per line)
-                </label>
-                <textarea
-                  rows={4}
-                  value={(form.requirements ?? []).join('\n')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      requirements: e.target.value
-                        .split('\n')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
-                />
-              </div>
             </div>
           </div>
         )}
 
-        {step === 3 && (
-          <div className="space-y-4">
+        {/* STEP 2: BUILD & VERSION */}
+        {step === 2 && (
+          <div className="space-y-5">
             <div>
-              <h2 className="font-display text-[17px] font-bold">
-                3. Formats, Platforms &amp; Specs
-              </h2>
+              <h2 className="font-display text-[17px] font-bold">2. Build &amp; Version</h2>
               <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                {activeCategoryType === 'apps'
-                  ? 'Apps strictly require compiled .apk packages (.aab rejected).'
-                  : `Supported formats for ${activeCategoryType}.`}
+                Upload the build file. Version Name and Version Code fill automatically from the package.
               </p>
+            </div>
+
+            {/* Build Upload Box */}
+            <div className="space-y-3 rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold">
+                    {form.downloadAvailable
+                      ? `${form.fileName} (${form.downloadSize})`
+                      : 'No build file uploaded yet'}
+                  </p>
+                  <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                    {allowedFormats.map((f) => `.${f.toLowerCase()}`).slice(0, 8).join(', ')}
+                    {allowedFormats.length > 8 ? ` +${allowedFormats.length - 8} more` : ''}
+                  </p>
+                </div>
+
+                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
+                  <Upload className="h-4 w-4" />
+                  <span>
+                    {packageProgress !== null && Number.isFinite(packageProgress)
+                      ? `Uploading ${packageProgress}%`
+                      : form.downloadAvailable
+                      ? 'Select New Build'
+                      : 'Upload Build File'}
+                  </span>
+                  <input
+                    type="file"
+                    accept={getPackageAcceptAttr(activeCategoryType, form.subCategory)}
+                    disabled={packageProgress !== null || compilingPackage}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) void handleSelectPackageFile(file);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+
+              {autoVersionNote && (
+                <p className="font-mono-tabular rounded-xl border border-[#E5E5E5] bg-white px-3 py-2 text-[11px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-white">
+                  {autoVersionNote}
+                </p>
+              )}
+
+              {stagedPackageFile && (
+                <div className="flex flex-col gap-2.5 rounded-[16px] border border-[#E5E5E5] bg-white p-3.5 dark:border-[#2E2E2E] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-bold">{stagedPackageFile.name}</p>
+                    <p className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#808080]">
+                      {formatBytesReadable(stagedPackageFile.size)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {stagedCompileTargets.length > 0 && (
+                      <select
+                        aria-label="Compilation target format"
+                        value={compileTarget}
+                        onChange={(e) => setCompileTarget(e.target.value)}
+                        className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                      >
+                        <option value="ORIGINAL">
+                          Original (.{getExtensionUpper(stagedPackageFile.name).toLowerCase()})
+                        </option>
+                        {stagedCompileTargets.map((t) => (
+                          <option key={t.targetFormat} value={t.targetFormat}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={packageProgress !== null || compilingPackage}
+                      onClick={() => void handleUploadStagedPackage()}
+                      className="min-h-[38px] rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                    >
+                      {compilingPackage
+                        ? 'Compiling...'
+                        : compileTarget !== 'ORIGINAL'
+                        ? 'Compile & Upload'
+                        : 'Upload Build'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {packageProgress !== null && Number.isFinite(packageProgress) && (
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#242424]">
+                  <div
+                    className="h-full rounded-full bg-[#090909] transition-all duration-150 dark:bg-white"
+                    style={{ width: `${Math.min(100, Math.max(0, packageProgress))}%` }}
+                  />
+                </div>
+              )}
+
+              {packageError && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#090909]/25 bg-white px-3.5 py-2.5 text-[12px] font-medium text-[#090909] dark:border-white/25 dark:bg-[#141414] dark:text-white">
+                  <span>{packageError}</span>
+                  {lastPackageFile && (
+                    <button
+                      type="button"
+                      onClick={() => void runPackageUpload(lastPackageFile)}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#090909] px-3.5 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      <span>Retry</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Version Name & Version Code */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Version Name *
+                </label>
+                <input
+                  type="text"
+                  value={form.version ?? '1.0.0'}
+                  onChange={(e) => {
+                    const nextVersion = e.target.value;
+                    setForm((p) => ({
+                      ...p,
+                      version: nextVersion,
+                      versionCode: p.versionCode ?? deriveVersionCodeFromSemver(nextVersion),
+                    }));
+                  }}
+                  placeholder="1.0.0"
+                  className={`font-mono-tabular ${inputCls}`}
+                />
+              </div>
+
+              <div>
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Version Code (Automatic via File) *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={
+                    typeof form.versionCode === 'number' && Number.isFinite(form.versionCode)
+                      ? form.versionCode
+                      : 10000
+                  }
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setForm((p) => ({
+                      ...p,
+                      versionCode: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+                    }));
+                  }}
+                  placeholder="10000"
+                  className={`font-mono-tabular ${inputCls}`}
+                />
+              </div>
             </div>
 
             <div>
               <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                Allowed File Formats
+                Release Notes
               </label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {allowedFormats.map((fmt) => {
-                  const selected = (form.formats ?? []).includes(fmt);
-                  return (
-                    <button
-                      key={fmt}
-                      type="button"
-                      onClick={() => toggleFormat(fmt)}
-                      className={`min-h-[36px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
-                        selected
-                          ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                          : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
-                      }`}
-                    >
-                      .{fmt.toLowerCase()}
-                    </button>
-                  );
-                })}
-              </div>
+              <input
+                type="text"
+                value={form.whatsNew ?? ''}
+                onChange={(e) => setForm((p) => ({ ...p, whatsNew: e.target.value }))}
+                placeholder="What's new in this build..."
+                className={inputCls}
+              />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
+            {/* Target Platforms & Formats */}
+            <div className="space-y-3 border-t border-[#E5E5E5] pt-4 dark:border-[#242424]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Supported App Platforms
+                  Target Platforms
                 </label>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {SUPPORTED_PLATFORMS.map((platform) => {
                     const selected = normalizeSupportedPlatforms(form.platforms ?? []).includes(
                       platform
@@ -840,7 +1093,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         key={platform}
                         type="button"
                         onClick={() => togglePlatform(platform)}
-                        className={`min-h-[36px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
+                        className={`min-h-[34px] rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
                           selected
                             ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
                             : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
@@ -854,195 +1107,157 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Languages (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={(form.languages ?? []).join(', ')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      languages: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  License Type
-                </label>
-                <input
-                  type="text"
-                  value={form.licenseType ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, licenseType: e.target.value }))}
-                  className={inputCls}
-                />
-              </div>
-
-              <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Search Keywords / Tags (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={(form.keywords ?? []).join(', ')}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      keywords: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-
-              {activeCategoryType === 'books' && (
-                <div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                    Page Count
+                    Supported Formats ({(form.formats ?? []).length} selected)
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={form.pageCount ?? ''}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        pageCount: e.target.value ? Number(e.target.value) : undefined,
-                      }))
-                    }
-                    className={`font-mono-tabular ${inputCls}`}
-                  />
+                  {activeCategoryType === 'assets' && allowedFormats.length > 16 && (
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'all', label: 'All' },
+                          { id: '2d', label: '2D' },
+                          { id: '3d', label: '3D' },
+                          { id: 'other', label: 'Audio / Fonts' },
+                        ] as const
+                      ).map((grp) => (
+                        <button
+                          key={grp.id}
+                          type="button"
+                          onClick={() => setAssetFormatTab(grp.id)}
+                          className={`min-h-[28px] rounded-full px-3 text-[11px] font-semibold transition-colors ${
+                            assetFormatTab === grp.id
+                              ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                              : 'bg-[#F5F5F5] text-[#525252] dark:bg-[#1E1E1E] dark:text-[#B3B3B3]'
+                          }`}
+                        >
+                          {grp.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
 
-              {activeCategoryType === 'assets' && (
-                <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                    Polygon / Mesh Spec
-                  </label>
-                  <input
-                    type="text"
-                    value={form.polygonCount ?? ''}
-                    onChange={(e) => setForm((p) => ({ ...p, polygonCount: e.target.value }))}
-                    placeholder="e.g. 24k tris PBR"
-                    className={inputCls}
-                  />
-                </div>
-              )}
+                {activeCategoryType === 'apps' || activeCategoryType === 'games' ? (
+                  <div className="space-y-2 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-3 dark:border-[#242424] dark:bg-[#090909]">
+                    {(['Android', 'Windows', 'macOS'] as const).map((os) => {
+                      const groupFmts = PLATFORM_FORMAT_GROUPS[os].filter((f) =>
+                        allowedFormats.includes(f)
+                      );
+                      const list =
+                        os === 'Windows' &&
+                        activeCategoryType === 'games' &&
+                        allowedFormats.includes('APPIMAGE')
+                          ? [...groupFmts, 'APPIMAGE']
+                          : groupFmts;
+                      return (
+                        <div key={os} className="flex flex-wrap items-center gap-1.5">
+                          <span className="w-16 shrink-0 text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+                            {os}
+                          </span>
+                          {list.map((fmt) => {
+                            const selected = (form.formats ?? []).includes(fmt);
+                            return (
+                              <button
+                                key={`${os}-${fmt}`}
+                                type="button"
+                                onClick={() => toggleFormat(fmt)}
+                                className={`min-h-[30px] rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                                  selected
+                                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                                    : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
+                                }`}
+                              >
+                                .{fmt.toLowerCase()}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-3 dark:border-[#242424] dark:bg-[#090909]">
+                    {allowedFormats
+                      .filter((fmt) => {
+                        if (activeCategoryType !== 'assets' || assetFormatTab === 'all') return true;
+                        if (assetFormatTab === '2d') {
+                          return (FORMAT_2D_LIST as readonly string[]).includes(fmt);
+                        }
+                        if (assetFormatTab === '3d') {
+                          return (FORMAT_3D_LIST as readonly string[]).includes(fmt);
+                        }
+                        return (
+                          !(FORMAT_2D_LIST as readonly string[]).includes(fmt) &&
+                          !(FORMAT_3D_LIST as readonly string[]).includes(fmt)
+                        );
+                      })
+                      .map((fmt) => {
+                        const selected = (form.formats ?? []).includes(fmt);
+                        return (
+                          <button
+                            key={fmt}
+                            type="button"
+                            onClick={() => toggleFormat(fmt)}
+                            className={`min-h-[30px] rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                              selected
+                                ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                                : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3]'
+                            }`}
+                          >
+                            .{fmt.toLowerCase()}
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        {step === 4 && (
-          <div className="space-y-4">
+        {/* STEP 3: STORE LISTING */}
+        {step === 3 && (
+          <div className="space-y-5">
             <div>
-              <h2 className="font-display text-[17px] font-bold">
-                4. Pricing &amp; Merchandising
-              </h2>
+              <h2 className="font-display text-[17px] font-bold">3. Store Listing</h2>
               <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Configure free or paid pricing and curated collection placement.
+                Upload the app icon and screenshots, and enter the publisher or developer name.
               </p>
             </div>
 
+            {/* Publisher & Developer */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Price (USD, 0 = Free)
+                  Developer / Studio Name *
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={((form.priceCents ?? 0) / 100).toFixed(2)}
-                  onChange={(e) => {
-                    const usd = Math.max(0, Number(e.target.value) || 0);
-                    setForm((p) => ({ ...p, priceCents: Math.round(usd * 100) }));
-                  }}
-                  className={`font-mono-tabular ${inputCls}`}
+                  type="text"
+                  value={form.developerOrAuthor ?? ''}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, developerOrAuthor: e.target.value }))
+                  }
+                  placeholder="e.g. Atelier Nord"
+                  className={inputCls}
                 />
               </div>
 
-              <div className="flex flex-col justify-end gap-2">
-                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
-                  <span className="text-[13px] font-semibold">Featured Listing</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.featured)}
-                    onChange={(e) => setForm((p) => ({ ...p, featured: e.target.checked }))}
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
-                  />
+              <div>
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Publisher Name
                 </label>
-                <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
-                  <span className="text-[13px] font-semibold">Popular / Highlighted</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.popular)}
-                    onChange={(e) => setForm((p) => ({ ...p, popular: e.target.checked }))}
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
-                  />
-                </label>
+                <input
+                  type="text"
+                  value={form.publisherInfo ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, publisherInfo: e.target.value }))}
+                  placeholder="HEAVEN Cloud Labs"
+                  className={inputCls}
+                />
               </div>
             </div>
 
-            <div>
-              <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                Assign to Curated Collections
-              </p>
-              {collections.length === 0 ? (
-                <p className="mt-1.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                  No collections created yet. Manage collections from the Collections tab.
-                </p>
-              ) : (
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {collections.map((col) => {
-                    const checked = (form.collectionIds ?? []).includes(col.id);
-                    return (
-                      <label
-                        key={col.id}
-                        className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <p className="truncate text-[13px] font-semibold">{col.title}</p>
-                          <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
-                            {col.subtitle}
-                          </p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleCollection(col.id)}
-                          className="h-4 w-4 shrink-0 accent-[#090909] dark:accent-white"
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {step === 5 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="font-display text-[17px] font-bold">
-                5. Product Icon (Google Drive Public/Icon)
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Accepted formats: PNG, WebP, or SVG. Stored in Google Drive &amp; served securely.
-              </p>
-            </div>
-
+            {/* App Icon Upload */}
             <div className="flex flex-wrap items-center gap-4 rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[20px] bg-white dark:bg-[#141414]">
                 <ProductArtwork
@@ -1054,7 +1269,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-[13px] font-semibold">
-                  {form.artworkUrl ? 'Custom icon uploaded to Drive' : 'Generated Play artwork emblem'}
+                  {form.artworkUrl ? 'App icon uploaded' : 'App Icon (.png, .webp, .svg)'}
                 </p>
                 <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
                   <ImageIcon className="h-4 w-4" />
@@ -1069,203 +1284,186 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </label>
               </div>
             </div>
-          </div>
-        )}
 
-        {step === 6 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="font-display text-[17px] font-bold">
-                6. Storefront Media Gallery (WebP)
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Upload WebP screenshots, previews, or promotional banners directly to Google Drive.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Gallery media category"
-                value={galleryType}
-                onChange={(e) =>
-                  setGalleryType(e.target.value as 'screenshot' | 'preview' | 'promotional')
-                }
-                className="min-h-[42px] rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[12px] font-semibold dark:border-[#242424] dark:bg-[#090909]"
-              >
-                <option value="screenshot">Screenshot (.webp)</option>
-                <option value="preview">Preview (.webp)</option>
-                <option value="promotional">Promotional (.webp)</option>
-              </select>
-
-              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
-                <Plus className="h-4 w-4" />
-                <span>
-                  {mediaUploading === galleryType ? 'Uploading...' : `Add ${galleryType}`}
-                </span>
-                <input
-                  type="file"
-                  accept=".webp"
-                  disabled={Boolean(mediaUploading)}
-                  onChange={(e) => handleMediaUpload(e, galleryType)}
-                  className="sr-only"
-                />
-              </label>
-            </div>
-
-            {mediaItems.length === 0 ? (
-              <p className="rounded-[20px] border border-dashed border-[#E5E5E5] px-4 py-6 text-center text-[12px] text-[#737373] dark:border-[#242424] dark:text-[#808080]">
-                No Drive media files uploaded for this product yet.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {mediaItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="overflow-hidden rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#090909]"
+            {/* Screenshots Upload & Gallery */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Screenshots &amp; Visual Media
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Gallery media category"
+                    value={galleryType}
+                    onChange={(e) =>
+                      setGalleryType(e.target.value as 'screenshot' | 'preview' | 'promotional')
+                    }
+                    className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[12px] font-semibold dark:border-[#242424] dark:bg-[#090909]"
                   >
-                    <div className="aspect-[16/9] bg-[#1E1E1E]">
-                      <img
-                        src={item.url}
-                        alt={item.fileName}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 p-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-[12px] font-semibold">{item.fileName}</p>
-                        <p className="font-mono-tabular text-[11px] capitalize text-[#737373] dark:text-[#808080]">
-                          {item.mediaType} · {formatBytesReadable(item.fileSizeBytes)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={mediaUploading === item.id}
-                        onClick={() => handleDeleteMedia(item)}
-                        aria-label={`Remove ${item.fileName}`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                    <option value="screenshot">Screenshot (.webp)</option>
+                    <option value="preview">Preview (.webp)</option>
+                    <option value="promotional">Promotional (.webp)</option>
+                  </select>
 
-        {step === 7 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="font-display text-[17px] font-bold">7. Release Package Upload</h2>
-              <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Chunked resumable binary upload to Google Drive Versions/{form.version || '1.0.0'}/.
-                {activeCategoryType === 'apps' && ' Apps enforce release .apk only (.aab rejected).'}
-              </p>
+                  <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-4 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
+                    <Plus className="h-4 w-4" />
+                    <span>
+                      {mediaUploading === galleryType ? 'Uploading...' : `Upload ${galleryType}`}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".webp"
+                      disabled={Boolean(mediaUploading)}
+                      onChange={(e) => handleMediaUpload(e, galleryType)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {mediaItems.length === 0 ? (
+                <p className="rounded-[20px] border border-dashed border-[#E5E5E5] px-4 py-6 text-center text-[12px] text-[#737373] dark:border-[#242424] dark:text-[#808080]">
+                  No screenshots uploaded yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {mediaItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="overflow-hidden rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#090909]"
+                    >
+                      <div className="aspect-[16/9] bg-[#1E1E1E]">
+                        <img
+                          src={item.url}
+                          alt={item.fileName}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 p-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-[12px] font-semibold">{item.fileName}</p>
+                          <p className="font-mono-tabular text-[11px] capitalize text-[#737373] dark:text-[#808080]">
+                            {item.mediaType} · {formatBytesReadable(item.fileSizeBytes)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={mediaUploading === item.id}
+                          onClick={() => handleDeleteMedia(item)}
+                          aria-label={`Remove ${item.fileName}`}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:hover:bg-[#262626]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Pricing & Placement */}
+            <div className="grid grid-cols-1 gap-4 border-t border-[#E5E5E5] pt-4 dark:border-[#242424] sm:grid-cols-2">
               <div>
                 <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Release Version *
+                  Price (USD, 0 = Free)
                 </label>
                 <input
-                  type="text"
-                  value={form.version ?? '1.0.0'}
-                  onChange={(e) => setForm((p) => ({ ...p, version: e.target.value }))}
-                  placeholder="1.0.0"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={(Math.max(0, toFiniteNumber(form.priceCents, 0)) / 100).toFixed(2)}
+                  onChange={(e) => {
+                    const usd = Math.max(0, toFiniteNumber(e.target.value, 0));
+                    setForm((p) => ({ ...p, priceCents: Math.round(usd * 100) }));
+                  }}
                   className={`font-mono-tabular ${inputCls}`}
                 />
               </div>
 
               <div>
                 <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
-                  Release Notes (What&apos;s New)
+                  Search Keywords (comma-separated)
                 </label>
                 <input
                   type="text"
-                  value={form.whatsNew ?? ''}
-                  onChange={(e) => setForm((p) => ({ ...p, whatsNew: e.target.value }))}
-                  placeholder="Initial release."
+                  value={(form.keywords ?? []).join(', ')}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      keywords: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    }))
+                  }
+                  placeholder="productivity, notes, offline"
                   className={inputCls}
                 />
               </div>
-            </div>
 
-            <div className="rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold">
-                    {form.downloadAvailable
-                      ? `Active Package: ${form.fileName} (${form.downloadSize})`
-                      : 'No Release Binary Uploaded Yet'}
-                  </p>
-                  <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
-                    Accepts: {getPackageAcceptAttr(activeCategoryType, form.subCategory)}
-                  </p>
-                </div>
-
-                <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
-                  <Upload className="h-4 w-4" />
-                  <span>
-                    {packageProgress !== null
-                      ? `Uploading ${packageProgress}%`
-                      : form.downloadAvailable
-                      ? 'Replace Binary'
-                      : 'Upload Binary'}
-                  </span>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <label className="flex min-h-[42px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+                  <span className="text-[13px] font-semibold">Featured Listing</span>
                   <input
-                    type="file"
-                    accept={getPackageAcceptAttr(activeCategoryType, form.subCategory)}
-                    disabled={packageProgress !== null}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (file) runPackageUpload(file);
-                    }}
-                    className="sr-only"
+                    type="checkbox"
+                    checked={Boolean(form.featured)}
+                    onChange={(e) => setForm((p) => ({ ...p, featured: e.target.checked }))}
+                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                  />
+                </label>
+                <label className="flex min-h-[42px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 dark:border-[#242424] dark:bg-[#090909]">
+                  <span className="text-[13px] font-semibold">Popular / Highlighted</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.popular)}
+                    onChange={(e) => setForm((p) => ({ ...p, popular: e.target.checked }))}
+                    className="h-4 w-4 accent-[#090909] dark:accent-white"
                   />
                 </label>
               </div>
 
-              {packageProgress !== null && (
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#242424]">
-                  <div
-                    className="h-full rounded-full bg-[#090909] transition-all duration-150 dark:bg-white"
-                    style={{ width: `${packageProgress}%` }}
-                  />
-                </div>
-              )}
-
-              {packageError && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#090909]/25 bg-white px-3.5 py-2.5 text-[12px] font-medium text-[#090909] dark:border-white/25 dark:bg-[#141414] dark:text-white">
-                  <span>{packageError}</span>
-                  {lastPackageFile && (
-                    <button
-                      type="button"
-                      onClick={() => runPackageUpload(lastPackageFile)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#090909] px-3.5 text-[11px] font-semibold text-white dark:bg-white dark:text-[#090909]"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      <span>Retry</span>
-                    </button>
-                  )}
+              {collections.length > 0 && (
+                <div className="sm:col-span-2">
+                  <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                    Collections
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {collections.map((col) => {
+                      const checked = (form.collectionIds ?? []).includes(col.id);
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => toggleCollection(col.id)}
+                          className={`min-h-[34px] rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
+                            checked
+                              ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
+                              : 'border border-[#E5E5E5] bg-[#F5F5F5] text-[#525252] dark:border-[#242424] dark:bg-[#090909] dark:text-[#B3B3B3]'
+                          }`}
+                        >
+                          {col.title}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {step === 8 && (
+        {/* STEP 4: REVIEW & PUBLISH */}
+        {step === 4 && (
           <div className="space-y-5">
             <div>
-              <h2 className="font-display text-[17px] font-bold">8. Review &amp; Publish</h2>
+              <h2 className="font-display text-[17px] font-bold">4. Review &amp; Publish</h2>
               <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#808080]">
-                Verify listing metadata, binary readiness, and publish status before going live.
+                Verify your listing, confirm privacy and content guidelines, and publish live.
               </p>
             </div>
 
-            {/* Live Storefront Card Preview */}
+            {/* Listing Preview Card */}
             <div className="flex items-center gap-4 rounded-[22px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] bg-white dark:bg-[#141414]">
                 <ProductArtwork
@@ -1277,23 +1475,26 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold">{previewProductModel.name}</p>
                 <p className="truncate text-[12px] text-[#525252] dark:text-[#B3B3B3]">
-                  {previewProductModel.developerOrAuthor} · {previewProductModel.subCategory} ·{' '}
+                  {previewProductModel.developerOrAuthor} ·{' '}
+                  <span className="capitalize">{previewProductModel.category}</span> ·{' '}
+                  {previewProductModel.subCategory} ·{' '}
                   <span className="font-semibold text-[#090909] dark:text-white">
                     {formatPrice(previewProductModel.priceCents)}
                   </span>
                 </p>
                 <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
-                  v{previewProductModel.version} · {previewProductModel.downloadSize}
+                  v{previewProductModel.version} · Code {previewProductModel.versionCode} ·{' '}
+                  {previewProductModel.downloadSize}
                 </p>
               </div>
             </div>
 
-            {/* Readiness Checklist */}
-            <div className="space-y-2 rounded-[20px] border border-[#E5E5E5] p-4 dark:border-[#242424]">
-              <p className="text-[12px] font-bold">Publish Readiness Checks</p>
+            {/* Readiness Checks */}
+            <div className="space-y-2.5 rounded-[20px] border border-[#E5E5E5] p-4 dark:border-[#242424]">
+              <p className="text-[12px] font-bold">Release Checklist</p>
               <div className="flex items-center gap-2 text-[12px]">
                 <CheckCircle2
-                  className={`h-4 w-4 ${
+                  className={`h-4 w-4 shrink-0 ${
                     publishChecklist.ready
                       ? 'text-[#090909] dark:text-white'
                       : 'text-[#A3A3A3] dark:text-[#666666]'
@@ -1301,24 +1502,58 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 />
                 <span>
                   {publishChecklist.ready
-                    ? 'All required metadata fields completed'
+                    ? 'Basic info, description, and developer verified'
                     : publishChecklist.errors[0]}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[12px]">
                 <CheckCircle2
-                  className={`h-4 w-4 ${
+                  className={`h-4 w-4 shrink-0 ${
                     hasBinary ? 'text-[#090909] dark:text-white' : 'text-[#A3A3A3] dark:text-[#666666]'
                   }`}
                 />
                 <span>
                   {hasBinary
-                    ? `Release package verified (${form.fileName})`
-                    : 'Release package upload required before publishing'}
+                    ? `Build file ready (${form.fileName})`
+                    : 'Build file upload required in Step 2'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[12px]">
+                <CheckCircle2
+                  className={`h-4 w-4 shrink-0 ${
+                    guidelinesConfirmed
+                      ? 'text-[#090909] dark:text-white'
+                      : 'text-[#A3A3A3] dark:text-[#666666]'
+                  }`}
+                />
+                <span>
+                  {guidelinesConfirmed
+                    ? 'Privacy and content guidelines confirmed'
+                    : 'Privacy and content guidelines confirmation required'}
                 </span>
               </div>
             </div>
 
+            {/* Privacy & Content Guidelines Confirmation */}
+            <label className="flex cursor-pointer items-start gap-3 rounded-[20px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 transition-colors hover:border-[#090909]/40 dark:border-[#242424] dark:bg-[#090909] dark:hover:border-white/40">
+              <input
+                type="checkbox"
+                checked={guidelinesConfirmed}
+                onChange={(e) => setGuidelinesConfirmed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#090909] dark:accent-white"
+              />
+              <div className="min-w-0">
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#090909] dark:text-white">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Confirm Privacy &amp; Content Guidelines</span>
+                </span>
+                <span className="mt-0.5 block text-[12px] text-[#737373] dark:text-[#808080]">
+                  I confirm this app or game complies with HEAVEN privacy, malware-free distribution, and content guidelines.
+                </span>
+              </div>
+            </label>
+
+            {/* Publish Actions */}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -1348,12 +1583,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               )}
               <button
                 type="button"
-                disabled={saving || !publishChecklist.ready || !hasBinary}
+                disabled={saving || !canPublish}
                 onClick={() => handleSaveStatus('published', true)}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#090909] px-6 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-45 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
                 <Check className="h-4 w-4" />
-                <span>{saving ? 'Publishing...' : 'Publish Live'}</span>
+                <span>{saving ? 'Publishing...' : 'Publish'}</span>
               </button>
             </div>
           </div>
@@ -1380,10 +1615,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           {saving ? 'Saving...' : 'Save Progress'}
         </button>
 
-        {step < 8 ? (
+        {step < 4 ? (
           <button
             type="button"
-            onClick={() => setStep((s) => Math.min(8, s + 1))}
+            onClick={() => setStep((s) => Math.min(4, s + 1))}
             className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             Next Step
@@ -1391,7 +1626,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         ) : (
           <button
             type="button"
-            disabled={saving || !publishChecklist.ready || !hasBinary}
+            disabled={saving || !canPublish}
             onClick={() => handleSaveStatus('published', true)}
             className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#090909]"
           >

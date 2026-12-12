@@ -34,6 +34,8 @@ import {
   formatPrice,
   getProductActionState,
   normalizeSupportedPlatforms,
+  toFiniteNumber,
+  toOptionalPositiveInt,
   validatePublishReadiness,
 } from './catalog';
 import {
@@ -41,11 +43,31 @@ import {
   validatePackageFileHeader,
 } from './productFormats';
 import {
+  compilePackageFormat,
+  getAvailableCompilationTargets,
+  isDirectInstallFormat,
+} from './formatCompiler';
+import {
+  deriveVersionCodeFromSemver,
+  extractBuildMetadata,
+} from './buildMetadata';
+import { unzipSync, zipSync } from 'fflate';
+import {
   EMAIL_DESIGN_TOKENS,
   HEAVEN_EMAIL_TEMPLATES,
   HEAVEN_OFFICIAL_LOGO_URL,
   renderEmailTemplateForPreview,
 } from './emailTemplates';
+import {
+  mapRowToCollection,
+  mapRowToProduct,
+  mapRowToProductMedia,
+  mapRowToPurchase,
+  type CollectionRow,
+  type ProductMediaRow,
+  type ProductRow,
+  type PurchaseRow,
+} from './supabaseMappers';
 import type { Product } from '../types/store';
 
 const sampleProducts: Product[] = [
@@ -442,14 +464,45 @@ test('category filters match real rankings, featured flags, release dates, and r
   assert.equal(filterAndSortCategoryProducts(testCatalog, 'apps', 'Tools')[0].id, 'app-2');
 });
 
-test('product format rules reject .aab for Apps, validate headers, and mark missing binaries UNAVAILABLE', () => {
-  assert.deepEqual(getAllowedFormatsForProduct('apps'), ['APK']);
+test('product format rules support Android, Windows, macOS, 2D, 3D, and Ebook formats, catch disguised AAB-in-APK, and mark missing binaries UNAVAILABLE', () => {
+  const appFormats = getAllowedFormatsForProduct('apps');
+  for (const fmt of ['APK', 'AAB', 'XAPK', 'APKS', 'APKM', 'OBB', 'EXE', 'MSI', 'MSIX', 'APPX', 'APP', 'DMG', 'PKG', 'ZIP']) {
+    assert.equal(appFormats.includes(fmt), true, `Missing app format ${fmt}`);
+  }
   assert.equal(getAllowedFormatsForProduct('games').includes('EXE'), true);
-  assert.equal(getAllowedFormatsForProduct('books').includes('EPUB'), true);
-  assert.equal(getAllowedFormatsForProduct('assets', '3D Models').includes('GLB'), true);
+  assert.equal(getAllowedFormatsForProduct('games').includes('AAB'), true);
 
-  const aabReject = validatePackageFileHeader('apps', 'release.aab');
-  assert.equal(aabReject.valid, false);
+  const bookFormats = getAllowedFormatsForProduct('books');
+  for (const fmt of ['EPUB', 'MOBI', 'AZW', 'AZW3', 'PDF', 'KFX', 'FB2', 'DJVU', 'CBR', 'CBZ', 'TXT', 'RTF', 'LIT', 'IBA']) {
+    assert.equal(bookFormats.includes(fmt), true, `Missing ebook format ${fmt}`);
+  }
+
+  const models3d = getAllowedFormatsForProduct('assets', '3D Models');
+  for (const fmt of ['GLTF', 'GLB', 'FBX', 'OBJ', 'MTL', 'USD', 'USDZ', 'DAE', 'VRM', 'STL', '3MF', 'STEP', 'STP', 'IGES', 'IGS', 'PLY', 'BLEND', 'MA', 'MB', 'MAX', 'C4D', 'ZTL', 'ZPR', 'SKP']) {
+    assert.equal(models3d.includes(fmt), true, `Missing 3D format ${fmt}`);
+  }
+
+  const assets2d = getAllowedFormatsForProduct('assets', '2D UI & Icons');
+  for (const fmt of ['SVG', 'DXF', 'DWG', 'AI', 'EPS', 'PDF', 'PSD', 'PSB', 'PNG', 'JPG', 'JPEG', 'WEBP', 'GIF', 'TIFF', 'BMP', 'JSON', 'ATLAS', 'FLA', 'SWF', 'MOC3']) {
+    assert.equal(assets2d.includes(fmt), true, `Missing 2D format ${fmt}`);
+  }
+
+  // .aab with valid ZIP signature is accepted cleanly
+  const validAab = validatePackageFileHeader(
+    'apps',
+    'release.aab',
+    new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('BundleConfig.pb')])
+  );
+  assert.equal(validAab.valid, true);
+  assert.equal(validAab.format, 'AAB');
+
+  // Disguised .aab renamed to .apk is still caught
+  const bundleInApk = validatePackageFileHeader(
+    'apps',
+    'bundle.apk',
+    new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('BundleConfig.pb')])
+  );
+  assert.equal(bundleInApk.valid, false);
 
   const spoofedApk = validatePackageFileHeader(
     'apps',
@@ -457,13 +510,6 @@ test('product format rules reject .aab for Apps, validate headers, and mark miss
     new TextEncoder().encode('not-a-zip')
   );
   assert.equal(spoofedApk.valid, false);
-
-  const bundleInApk = validatePackageFileHeader(
-    'apps',
-    'bundle.apk',
-    new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode('BundleConfig.pb')])
-  );
-  assert.equal(bundleInApk.valid, false);
 
   const validApk = validatePackageFileHeader(
     'apps',
@@ -478,6 +524,13 @@ test('product format rules reject .aab for Apps, validate headers, and mark miss
     new TextEncoder().encode('%PDF-1.7\n')
   );
   assert.equal(validPdf.valid, true);
+
+  const validBlend = validatePackageFileHeader(
+    'assets',
+    'scene.blend',
+    new TextEncoder().encode('BLENDER-v306')
+  );
+  assert.equal(validBlend.valid, true);
 
   const unavailableProduct: Product = {
     ...sampleProducts[0],
@@ -999,7 +1052,359 @@ test('dynamic search filters automatically adapt to apps, games, books, assets a
   );
 });
 
+test('numeric helpers and price formatting never emit NaN', () => {
+  assert.equal(formatPrice(Number.NaN), 'Free');
+  assert.equal(formatPrice(Number.POSITIVE_INFINITY), 'Free');
+  assert.equal(formatPrice(-500), 'Free');
+  assert.equal(formatPrice(0), 'Free');
+  assert.equal(formatPrice(499), '$4.99');
 
+  assert.equal(toFiniteNumber(Number.NaN, 12), 12);
+  assert.equal(toFiniteNumber('invalid', 7), 7);
+  assert.equal(toFiniteNumber('42.5', 0), 42.5);
+  assert.equal(toOptionalPositiveInt(Number.NaN), undefined);
+  assert.equal(toOptionalPositiveInt(0), undefined);
+  assert.equal(toOptionalPositiveInt('210.4'), 210);
 
+  const nanProduct: Product = {
+    ...sampleProducts[0],
+    priceCents: Number.NaN,
+    downloadAvailable: true,
+  };
+  assert.equal(getProductActionState(nanProduct, [], [], false), 'GET');
+});
+
+test('Supabase row mappers sanitize NaN and malformed numeric fields', () => {
+  const dirtyProductRow = {
+    id: 'prod-nan',
+    slug: 'prod-nan',
+    name: 'Test Book',
+    category: 'books',
+    sub_category: 'Manuals',
+    developer_or_author: 'Author',
+    publisher_info: 'Publisher',
+    short_description: 'Short',
+    about: 'About',
+    whats_new: 'v1',
+    features: [],
+    requirements: [],
+    permissions: null,
+    privacy_policy_summary: null,
+    license_info: null,
+    polygon_count: null,
+    page_count: Number.NaN,
+    reading_preview: null,
+    formats: ['PDF'],
+    platforms: ['Android'],
+    version: '1.0.0',
+    version_history: [],
+    download_size: '2 MB',
+    file_name: 'book.pdf',
+    download_available: true,
+    price_cents: 'not-a-number',
+    artwork_url: '',
+    artwork_variant: 'image',
+    screenshots: [],
+    keywords: [],
+    featured: false,
+    popular: false,
+    collection_ids: [],
+    status: 'published',
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z',
+  } as unknown as ProductRow;
+
+  const mappedProduct = mapRowToProduct(dirtyProductRow);
+  assert.equal(mappedProduct.pageCount, undefined);
+  assert.equal(mappedProduct.priceCents, 0);
+
+  const dirtyMediaRow = {
+    id: 'm-1',
+    product_id: 'prod-nan',
+    collection_id: null,
+    media_type: 'screenshot',
+    file_name: 'shot.webp',
+    mime_type: 'image/webp',
+    file_size_bytes: 'bad',
+    drive_folder_id: null,
+    drive_file_id: 'drv-1',
+    sort_order: Number.NaN,
+    created_at: '2026-12-01T00:00:00Z',
+  } as unknown as ProductMediaRow;
+  const mappedMedia = mapRowToProductMedia(dirtyMediaRow, 'https://example.supabase.co');
+  assert.equal(mappedMedia.fileSizeBytes, 0);
+  assert.equal(mappedMedia.sortOrder, 0);
+
+  const dirtyCollectionRow = {
+    id: 'col-1',
+    title: 'Col',
+    subtitle: 'Sub',
+    description: 'Desc',
+    category: 'all',
+    hero_image_url: '',
+    featured: false,
+    display_order: 'invalid',
+  } as unknown as CollectionRow;
+  assert.equal(mapRowToCollection(dirtyCollectionRow).displayOrder, 0);
+
+  const dirtyPurchaseRow = {
+    id: 'pur-1',
+    user_id: 'u-1',
+    product_id: 'prod-nan',
+    product_name: 'Test Book',
+    category: 'books',
+    price_cents: Number.NaN,
+    receipt_code: 'RCP-1',
+    purchased_at: '2026-12-01T00:00:00Z',
+  } as unknown as PurchaseRow;
+  assert.equal(mapRowToPurchase(dirtyPurchaseRow).priceCents, 0);
+});
+
+test('format compilation engine compiles AAB/XAPK -> APK, 3D OBJ <-> GLB <-> STL, Books TXT/FB2 -> EPUB/PDF, and strips zip-slip paths', async () => {
+  assert.equal(isDirectInstallFormat('APK', 'apps'), true);
+  assert.equal(isDirectInstallFormat('AAB', 'apps'), false);
+  assert.equal(isDirectInstallFormat('FB2', 'books'), false);
+  assert.equal(getAvailableCompilationTargets('AAB', 'apps').some((t) => t.targetFormat === 'APK' && t.recommended), true);
+
+  // 1. AAB -> APK
+  const sampleAab = zipSync({
+    'BundleConfig.pb': new Uint8Array([1, 2, 3]),
+    'base/manifest/AndroidManifest.xml': new TextEncoder().encode('<manifest/>'),
+    'base/dex/classes.dex': new Uint8Array([0x64, 0x65, 0x78, 0x0a]),
+    'base/res/values/strings.xml': new TextEncoder().encode('<resources/>'),
+    'base/assets/hello.txt': new TextEncoder().encode('hi'),
+    '../evil-traversal.txt': new TextEncoder().encode('bad'),
+  });
+  const compiledApk = await compilePackageFormat({
+    bytes: sampleAab,
+    fileName: 'myapp.aab',
+    targetFormat: 'APK',
+  });
+  assert.equal(compiledApk.fileName, 'myapp.apk');
+  const apkEntries = unzipSync(compiledApk.bytes);
+  assert.equal(Boolean(apkEntries['AndroidManifest.xml']), true);
+  assert.equal(Boolean(apkEntries['classes.dex']), true);
+  assert.equal(Boolean(apkEntries['assets/hello.txt']), true);
+  assert.equal(Boolean(apkEntries['../evil-traversal.txt']), false);
+  assert.equal(Boolean(apkEntries['evil-traversal.txt']), false);
+
+  // 2. XAPK -> APK
+  const nestedBaseApk = zipSync({
+    'AndroidManifest.xml': new TextEncoder().encode('<manifest/>'),
+    'classes.dex': new Uint8Array([0x64, 0x65, 0x78]),
+  });
+  const splitConfigApk = zipSync({
+    'lib/arm64-v8a/libcore.so': new Uint8Array([0x7f, 0x45, 0x4c, 0x46]),
+  });
+  const sampleXapk = zipSync({
+    'manifest.json': new TextEncoder().encode('{"package_name":"com.test"}'),
+    'com.test.apk': nestedBaseApk,
+    'config.arm64_v8a.apk': splitConfigApk,
+  });
+  const xapkToApk = await compilePackageFormat({
+    bytes: sampleXapk,
+    fileName: 'game.xapk',
+    targetFormat: 'APK',
+  });
+  const mergedEntries = unzipSync(xapkToApk.bytes);
+  assert.equal(Boolean(mergedEntries['AndroidManifest.xml']), true);
+  assert.equal(Boolean(mergedEntries['lib/arm64-v8a/libcore.so']), true);
+
+  // 3. 3D OBJ -> GLB -> STL & OBJ
+  const objText = [
+    'v 0 0 0',
+    'v 1 0 0',
+    'v 0 1 0',
+    'f 1 2 3',
+  ].join('\n');
+  const compiledGlb = await compilePackageFormat({
+    bytes: new TextEncoder().encode(objText),
+    fileName: 'triangle.obj',
+    targetFormat: 'GLB',
+  });
+  assert.equal(compiledGlb.fileName, 'triangle.glb');
+  assert.equal(new TextDecoder().decode(compiledGlb.bytes.slice(0, 4)), 'glTF');
+
+  const compiledStl = await compilePackageFormat({
+    bytes: compiledGlb.bytes,
+    fileName: 'triangle.glb',
+    targetFormat: 'STL',
+  });
+  assert.equal(compiledStl.fileName, 'triangle.stl');
+  // Binary STL = 84 byte header/count + 50 bytes per triangle = 134 bytes
+  assert.equal(compiledStl.bytes.byteLength, 134);
+
+  const compiledObj = await compilePackageFormat({
+    bytes: compiledStl.bytes,
+    fileName: 'triangle.stl',
+    targetFormat: 'OBJ',
+  });
+  assert.equal(new TextDecoder().decode(compiledObj.bytes).includes('v '), true);
+
+  // 4. Ebook FB2 -> EPUB & TXT -> PDF
+  const fb2Xml = `<?xml version="1.0" encoding="UTF-8"?>
+    <FictionBook>
+      <description><title-info><book-title>Starlight</book-title><author><first-name>Ada</first-name><last-name>Lovelace</last-name></author></title-info></description>
+      <body><section><title><p>Chapter 1</p></title><p>Hello cosmos.</p></section></body>
+    </FictionBook>`;
+  const compiledEpub = await compilePackageFormat({
+    bytes: new TextEncoder().encode(fb2Xml),
+    fileName: 'starlight.fb2',
+    targetFormat: 'EPUB',
+  });
+  const epubEntries = unzipSync(compiledEpub.bytes);
+  assert.equal(new TextDecoder().decode(epubEntries['mimetype']), 'application/epub+zip');
+  assert.equal(Boolean(epubEntries['OEBPS/content.opf']), true);
+
+  const compiledPdf = await compilePackageFormat({
+    bytes: new TextEncoder().encode('Chapter One\n\nMinimalist monochrome architecture.'),
+    fileName: 'notes.txt',
+    targetFormat: 'PDF',
+    productName: 'Notes',
+  });
+  assert.equal(new TextDecoder().decode(compiledPdf.bytes.slice(0, 5)), '%PDF-');
+});
+
+function buildSyntheticAxmlManifest(opts: {
+  versionName: string;
+  versionCode: number;
+  packageName: string;
+}): Uint8Array {
+  const poolStrings = ['manifest', 'versionCode', 'versionName', 'package', opts.versionName, opts.packageName];
+  // Build UTF-8 StringPool entries: [u16len, u8len, ...utf8, 0x00]
+  const encodedStrings: number[] = [];
+  const offsets: number[] = [];
+  for (const s of poolStrings) {
+    offsets.push(encodedStrings.length);
+    const utf8 = Array.from(new TextEncoder().encode(s));
+    encodedStrings.push(s.length & 0x7f, utf8.length & 0x7f, ...utf8, 0);
+  }
+  while (encodedStrings.length % 4 !== 0) encodedStrings.push(0);
+
+  const poolHeaderSize = 28;
+  const offsetsBytes = poolStrings.length * 4;
+  const stringsStart = poolHeaderSize + offsetsBytes;
+  const poolChunkSize = stringsStart + encodedStrings.length;
+
+  const startElemChunkSize = 36 + 3 * 20;
+  const totalSize = 8 + poolChunkSize + startElemChunkSize;
+
+  const buf = new ArrayBuffer(totalSize);
+  const view = new DataView(buf);
+  const bytes = new Uint8Array(buf);
+
+  // RES_XML_TYPE header
+  view.setUint16(0, 0x0003, true);
+  view.setUint16(2, 8, true);
+  view.setUint32(4, totalSize, true);
+
+  // RES_STRING_POOL_TYPE
+  let p = 8;
+  view.setUint16(p, 0x0001, true);
+  view.setUint16(p + 2, poolHeaderSize, true);
+  view.setUint32(p + 4, poolChunkSize, true);
+  view.setUint32(p + 8, poolStrings.length, true);
+  view.setUint32(p + 12, 0, true);
+  view.setUint32(p + 16, 0x00000100, true); // UTF-8 flag
+  view.setUint32(p + 20, stringsStart, true);
+  view.setUint32(p + 24, 0, true);
+  for (let i = 0; i < offsets.length; i++) {
+    view.setUint32(p + poolHeaderSize + i * 4, offsets[i], true);
+  }
+  bytes.set(encodedStrings, p + stringsStart);
+
+  // RES_XML_START_ELEMENT_TYPE
+  p += poolChunkSize;
+  view.setUint16(p, 0x0102, true);
+  view.setUint16(p + 2, 16, true);
+  view.setUint32(p + 4, startElemChunkSize, true);
+  view.setUint32(p + 8, 1, true); // lineNumber
+  view.setInt32(p + 12, -1, true); // comment
+  view.setInt32(p + 16, -1, true); // ns
+  view.setInt32(p + 20, 0, true); // 'manifest'
+  view.setUint16(p + 24, 20, true); // attrStart relative to header (16 + 20 = 36)
+  view.setUint16(p + 26, 20, true); // attrSize
+  view.setUint16(p + 28, 3, true); // attrCount
+
+  const writeAttr = (idx: number, nameIdx: number, rawValIdx: number, type: number, data: number) => {
+    const a = p + 36 + idx * 20;
+    view.setInt32(a, -1, true);
+    view.setInt32(a + 4, nameIdx, true);
+    view.setInt32(a + 8, rawValIdx, true);
+    view.setUint16(a + 12, 8, true);
+    bytes[a + 14] = 0;
+    bytes[a + 15] = type;
+    view.setInt32(a + 16, data, true);
+  };
+
+  writeAttr(0, 1, -1, 0x10, opts.versionCode); // versionCode (int)
+  writeAttr(1, 2, 4, 0x03, 4); // versionName (string)
+  writeAttr(2, 3, 5, 0x03, 5); // package (string)
+
+  return bytes;
+}
+
+test('automatic build metadata extractor reads Version Name and Version Code from APK AXML, XAPK, AAB, archives, and filenames', () => {
+  // 1. APK with Binary AndroidManifest.xml (AXML)
+  const axmlBytes = buildSyntheticAxmlManifest({
+    versionName: '4.2.7',
+    versionCode: 40207,
+    packageName: 'cloud.heaven.app',
+  });
+  const apkZip = zipSync({ 'AndroidManifest.xml': axmlBytes });
+  const apkMeta = extractBuildMetadata(apkZip, 'heaven-release.apk');
+  assert.equal(apkMeta.versionName, '4.2.7');
+  assert.equal(apkMeta.versionCode, 40207);
+  assert.equal(apkMeta.packageName, 'cloud.heaven.app');
+  assert.equal(apkMeta.source, 'axml');
+
+  // 2. XAPK with manifest.json
+  const xapkZip = zipSync({
+    'manifest.json': new TextEncoder().encode(
+      JSON.stringify({
+        package_name: 'cloud.heaven.game',
+        name: 'Starlight Drift',
+        version_name: '3.1.4',
+        version_code: 30104,
+      })
+    ),
+  });
+  const xapkMeta = extractBuildMetadata(xapkZip, 'starlight.xapk');
+  assert.equal(xapkMeta.versionName, '3.1.4');
+  assert.equal(xapkMeta.versionCode, 30104);
+  assert.equal(xapkMeta.source, 'manifest');
+
+  // 3. AAB with base/manifest/AndroidManifest.xml
+  const aabZip = zipSync({
+    'BundleConfig.pb': new Uint8Array([1, 2, 3]),
+    'base/manifest/AndroidManifest.xml': new TextEncoder().encode(
+      '<manifest package="cloud.heaven.bundle" android:versionCode="510" android:versionName="5.1.0" />'
+    ),
+  });
+  const aabMeta = extractBuildMetadata(aabZip, 'bundle.aab');
+  assert.equal(aabMeta.versionName, '5.1.0');
+  assert.equal(aabMeta.versionCode, 510);
+  assert.equal(aabMeta.source, 'aab');
+
+  // 4. Archive with package.json
+  const desktopZip = zipSync({
+    'package.json': new TextEncoder().encode(JSON.stringify({ name: 'obsidian', version: '2.8.0' })),
+  });
+  const zipMeta = extractBuildMetadata(desktopZip, 'obsidian-mac.zip');
+  assert.equal(zipMeta.versionName, '2.8.0');
+  assert.equal(zipMeta.versionCode, 20800);
+  assert.equal(zipMeta.source, 'archive');
+
+  // 5. Filename fallbacks
+  const exeMeta = extractBuildMetadata(new Uint8Array([0x4d, 0x5a, 0x90, 0x00]), 'space-drift-v1.9.3-b193.exe');
+  assert.equal(exeMeta.versionName, '1.9.3');
+  assert.equal(exeMeta.versionCode, 193);
+  assert.equal(exeMeta.source, 'filename');
+
+  const dmgMeta = extractBuildMetadata(new Uint8Array([]), 'notes-2.4.1.dmg');
+  assert.equal(dmgMeta.versionName, '2.4.1');
+  assert.equal(dmgMeta.versionCode, 20401);
+  assert.equal(deriveVersionCodeFromSemver('2.4.1'), 20401);
+});
 
 

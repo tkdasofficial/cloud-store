@@ -3,7 +3,7 @@ import { supabase } from '../../../supabase/config/index.ts';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, AdminUserDirectoryItem, ProductCategory } from '../../types/store';
-import { formatPrice } from '../../utils/catalog';
+import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
   AdminEmptyState,
   AdminErrorBanner,
@@ -110,7 +110,7 @@ export const AnalyticsPage: React.FC = () => {
   );
 
   const revenueCents = useMemo(
-    () => scopedOrders.reduce((s, o) => s + o.priceCents, 0),
+    () => scopedOrders.reduce((s, o) => s + Math.max(0, toFiniteNumber(o.priceCents, 0)), 0),
     [scopedOrders]
   );
 
@@ -151,7 +151,7 @@ export const AnalyticsPage: React.FC = () => {
         downloads: 0,
         revenue: 0,
       };
-      existing.revenue += o.priceCents;
+      existing.revenue += Math.max(0, toFiniteNumber(o.priceCents, 0));
       map.set(o.productId, existing);
     }
 
@@ -173,7 +173,7 @@ export const AnalyticsPage: React.FC = () => {
       const dl = scopedDownloads.filter((d) => d.category === t).length;
       const rev = scopedOrders
         .filter((o) => o.category === t)
-        .reduce((sum, o) => sum + o.priceCents, 0);
+        .reduce((sum, o) => sum + Math.max(0, toFiniteNumber(o.priceCents, 0)), 0);
       return { type: t, listings: count, downloads: dl, revenue: rev };
     });
   }, [products, scopedDownloads, scopedOrders]);
@@ -185,10 +185,7 @@ export const AnalyticsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Analytics"
-        subtitle="Verified backend activity for downloads, revenue, user growth, and category distribution."
-      />
+      <AdminPageHeader title="Analytics" />
 
       {/* Filter Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,7 +260,8 @@ export const AnalyticsPage: React.FC = () => {
               ) : (
                 <div className="mt-4 space-y-3.5">
                   {topProducts.map((item) => {
-                    const pct = Math.round((item.downloads / maxProductDownloads) * 100);
+                    const rawPct = Math.round((item.downloads / maxProductDownloads) * 100);
+                    const pct = Number.isFinite(rawPct) ? rawPct : 0;
                     return (
                       <div key={item.id}>
                         <div className="flex items-center justify-between gap-2 text-[12px]">
@@ -291,10 +289,11 @@ export const AnalyticsPage: React.FC = () => {
               <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Breakdown by Product Type</h2>
               <div className="mt-4 space-y-3.5">
                 {categoryPerformance.map((row) => {
-                  const pct =
+                  const rawPct =
                     row.downloads > 0
                       ? Math.round((row.downloads / maxCategoryDownloads) * 100)
                       : 0;
+                  const pct = Number.isFinite(rawPct) ? rawPct : 0;
                   return (
                     <div key={row.type}>
                       <div className="flex items-center justify-between gap-2 text-[12px]">

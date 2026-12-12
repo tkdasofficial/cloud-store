@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import { ExternalLink, LogOut, Menu, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import {
   ADMIN_NAV_GROUPS,
@@ -77,18 +77,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     <div className="min-h-screen bg-[#F5F5F5] text-[#090909] dark:bg-[#090909] dark:text-white">
       <div className="flex min-h-screen w-full">
         {/* Desktop Persistent Console Sidebar */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E5] lg:bg-white dark:lg:border-[#242424] dark:lg:bg-[#141414]">
-          <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E5] lg:bg-white dark:lg:border-[#242424] dark:lg:bg-[#141414]">
+          <div className="flex h-16 items-center border-b border-[#E5E5E5] px-4 dark:border-[#242424]">
             <button
               type="button"
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2.5 rounded-full py-1 pr-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+              className="flex items-center gap-2 rounded-lg py-1 pr-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5"
             >
               <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                 HEAVEN
               </span>
-              <span className="rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#090909] dark:bg-[#262626] dark:text-white">
-                Console
+              <span className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                Admin
               </span>
             </button>
           </div>
@@ -97,16 +97,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
             {renderNavSections()}
           </nav>
 
-          <div className="border-t border-[#E5E5E5] p-3 dark:border-[#242424]">
-            <div className="rounded-[20px] border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 py-3 dark:border-[#242424] dark:bg-[#1E1E1E]">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#090909] dark:text-white">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span>2FA Active</span>
-              </div>
-              <p className="mt-0.5 truncate text-[11px] text-[#525252] dark:text-[#B3B3B3]">
-                {currentUser?.email}
-              </p>
-            </div>
+          <div className="border-t border-[#E5E5E5] px-4 py-3 dark:border-[#242424]">
+            <p className="truncate text-[11px] font-medium text-[#525252] dark:text-[#B3B3B3]">
+              {currentUser?.email}
+            </p>
           </div>
         </aside>
 
@@ -124,14 +118,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 >
                   <Menu className="h-5 w-5" />
                 </button>
-                <div className="min-w-0">
-                  <p className="font-display truncate text-[16px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-                    {pageTitle}
-                  </p>
-                  <p className="hidden truncate text-[11px] text-[#737373] dark:text-[#808080] sm:block lg:hidden">
-                    HEAVEN Console · {currentUser?.email}
-                  </p>
-                </div>
+                <p className="font-display truncate text-[16px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
+                  {pageTitle}
+                </p>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
@@ -206,8 +195,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 <span className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
                   HEAVEN
                 </span>
-                <span className="rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#090909] dark:bg-[#262626] dark:text-white">
-                  Console
+                <span className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
+                  Admin
                 </span>
               </div>
               <button
@@ -222,15 +211,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
             <nav className="flex-1 overflow-y-auto px-3 py-4">{renderNavSections()}</nav>
 
-            <div className="border-t border-[#E5E5E5] p-4 dark:border-[#242424]">
-              <div className="rounded-[18px] border border-[#E5E5E5] bg-[#F5F5F5] p-3 dark:border-[#242424] dark:bg-[#1E1E1E]">
-                <p className="truncate text-[11px] font-semibold text-[#090909] dark:text-white">
-                  {currentUser?.email}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#525252] dark:text-[#B3B3B3]">
-                  Mandatory Admin 2FA verified
-                </p>
-              </div>
+            <div className="border-t border-[#E5E5E5] px-4 py-3 dark:border-[#242424]">
+              <p className="truncate text-[11px] font-medium text-[#525252] dark:text-[#B3B3B3]">
+                {currentUser?.email}
+              </p>
             </div>
           </aside>
         </div>

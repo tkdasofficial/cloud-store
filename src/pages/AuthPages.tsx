@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { toFiniteNumber } from '../utils/catalog';
 import { AuthShell } from './auth/AuthShell';
 
 export { AuthEntryPage } from './auth/Auth';
@@ -49,11 +50,10 @@ export const VerifyOtpPage: React.FC = () => {
     );
   }
 
-  const expirySeconds = Math.max(0, Math.floor((activeOtpRecord.expiresAt - now) / 1000));
-  const cooldownSeconds = Math.max(
-    0,
-    Math.ceil((activeOtpRecord.resendAvailableAt - now) / 1000)
-  );
+  const expiresAt = toFiniteNumber(activeOtpRecord.expiresAt, now);
+  const resendAt = toFiniteNumber(activeOtpRecord.resendAvailableAt, now);
+  const expirySeconds = Math.max(0, Math.floor((expiresAt - now) / 1000));
+  const cooldownSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const mins = Math.floor(expirySeconds / 60);
   const secs = expirySeconds % 60;
 

@@ -58,6 +58,7 @@ export interface Product {
   languages?: string[];
   tags?: string[];
   version: string;
+  versionCode?: number;
   versionHistory: ProductVersion[];
   downloadSize: string;
   fileName: string;

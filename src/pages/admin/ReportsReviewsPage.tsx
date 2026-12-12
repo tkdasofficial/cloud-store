@@ -3,6 +3,7 @@ import { Flag, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { ProductReportItem, ProductReviewItem } from '../../types/store';
+import { toFiniteNumber } from '../../utils/catalog';
 import {
   AdminConfirmDialog,
   AdminDrawerModal,
@@ -160,10 +161,7 @@ export const ReportsReviewsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Reports & Reviews"
-        subtitle="Review listing reports submitted by users and moderate customer feedback."
-      />
+      <AdminPageHeader title="Reports & Reviews" />
 
       <AdminStatStrip
         columns={4}
@@ -187,7 +185,7 @@ export const ReportsReviewsPage: React.FC = () => {
               : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
           }`}
         >
-          User Reports ({reports.length})
+          Reports
         </button>
         <button
           type="button"
@@ -198,7 +196,7 @@ export const ReportsReviewsPage: React.FC = () => {
               : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#2E2E2E] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E]'
           }`}
         >
-          Product Reviews ({reviews.length})
+          Reviews
         </button>
       </div>
 
@@ -305,10 +303,10 @@ export const ReportsReviewsPage: React.FC = () => {
                   <Star className="h-4 w-4 fill-current" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{rv.productName}</h2>
-                    <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
-                      {rv.rating}/5 ★
+                    <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                      {toFiniteNumber(rv.rating, 0)}/5 ★
                     </span>
                     <AdminStatusBadge
                       label={rv.status}
@@ -417,7 +415,11 @@ export const ReportsReviewsPage: React.FC = () => {
       <AdminDrawerModal
         open={Boolean(selectedReview)}
         title={selectedReview?.productName || 'Review'}
-        subtitle={selectedReview ? `${selectedReview.rating}/5 · ${selectedReview.user_email}` : ''}
+        subtitle={
+          selectedReview
+            ? `${toFiniteNumber(selectedReview.rating, 0)}/5 · ${selectedReview.user_email}`
+            : ''
+        }
         onClose={() => setSelectedReview(null)}
       >
         {selectedReview && (

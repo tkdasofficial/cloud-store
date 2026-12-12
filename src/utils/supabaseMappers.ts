@@ -14,7 +14,12 @@ import type {
   UserAccount,
   UserRole,
 } from '../types/store';
-import { normalizeSupportedPlatforms } from './catalog';
+import {
+  normalizeSupportedPlatforms,
+  toFiniteNumber,
+  toOptionalPositiveInt,
+} from './catalog';
+import { deriveVersionCodeFromSemver } from './buildMetadata';
 
 export interface ProductRow {
   id: string;
@@ -171,13 +176,14 @@ export function mapRowToProduct(row: ProductRow): Product {
     licenseInfo: row.license_info ?? undefined,
     licenseType: row.license_type ?? undefined,
     polygonCount: row.polygon_count ?? undefined,
-    pageCount: row.page_count ?? undefined,
+    pageCount: toOptionalPositiveInt(row.page_count),
     readingPreview: Array.isArray(row.reading_preview) ? row.reading_preview : undefined,
     formats: Array.isArray(row.formats) ? row.formats : [],
     platforms: normalizeSupportedPlatforms(Array.isArray(row.platforms) ? row.platforms : []),
     languages: Array.isArray(row.languages) ? row.languages : ['English'],
     tags: Array.isArray(row.tags) ? row.tags : [],
     version: row.version,
+    versionCode: deriveVersionCodeFromSemver(row.version || '1.0.0'),
     versionHistory: Array.isArray(row.version_history) ? row.version_history : [],
     downloadSize: row.download_size,
     fileName: row.file_name,
@@ -189,7 +195,7 @@ export function mapRowToProduct(row: ProductRow): Product {
     drivePublicFolderId: row.drive_public_folder_id ?? undefined,
     driveJsonFileId: row.drive_json_file_id ?? undefined,
     lastSyncedAt: row.last_synced_at ?? undefined,
-    priceCents: row.price_cents ?? 0,
+    priceCents: Math.max(0, Math.round(toFiniteNumber(row.price_cents, 0))),
     artworkUrl: row.artwork_url ?? '',
     artworkVariant: row.artwork_variant ?? 'image',
     screenshots: Array.isArray(row.screenshots) ? row.screenshots : [],
@@ -211,10 +217,10 @@ export function mapRowToProductMedia(row: ProductMediaRow, supabaseUrl: string):
     mediaType: row.media_type,
     fileName: row.file_name,
     mimeType: row.mime_type,
-    fileSizeBytes: Number(row.file_size_bytes ?? 0),
+    fileSizeBytes: Math.max(0, toFiniteNumber(row.file_size_bytes, 0)),
     driveFolderId: row.drive_folder_id ?? undefined,
     driveFileId: row.drive_file_id,
-    sortOrder: Number(row.sort_order ?? 0),
+    sortOrder: Math.round(toFiniteNumber(row.sort_order, 0)),
     url: `${supabaseUrl}/functions/v1/drive-media?id=${row.id}`,
     createdAt: row.created_at,
   };
@@ -230,7 +236,7 @@ export function mapRowToCollection(row: CollectionRow): StoreCollection {
     heroImageUrl: row.hero_image_url,
     featured: Boolean(row.featured),
     isVisible: row.is_visible !== false,
-    displayOrder: Number(row.display_order ?? 0),
+    displayOrder: Math.round(toFiniteNumber(row.display_order, 0)),
   };
 }
 
@@ -244,7 +250,7 @@ export function mapCollectionToRow(col: StoreCollection): CollectionRow {
     hero_image_url: col.heroImageUrl,
     featured: col.featured,
     is_visible: col.isVisible !== false,
-    display_order: col.displayOrder ?? 0,
+    display_order: Math.round(toFiniteNumber(col.displayOrder, 0)),
   };
 }
 
@@ -285,7 +291,7 @@ export function mapRowToPurchase(row: PurchaseRow): PurchaseRecord {
     productId: row.product_id,
     productName: row.product_name,
     category: row.category,
-    priceCents: row.price_cents,
+    priceCents: Math.max(0, Math.round(toFiniteNumber(row.price_cents, 0))),
     userId: row.user_id,
     purchasedAt: row.purchased_at,
     receiptCode: row.receipt_code,

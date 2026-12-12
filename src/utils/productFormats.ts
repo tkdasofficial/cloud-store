@@ -1,30 +1,122 @@
 import type { ProductCategory } from '../types/store';
 
+export const ANDROID_FORMATS = ['APK', 'AAB', 'XAPK', 'APKS', 'APKM', 'OBB'] as const;
+export const WINDOWS_FORMATS = ['EXE', 'MSI', 'MSIX', 'APPX', 'ZIP'] as const;
+export const MACOS_FORMATS = ['APP', 'DMG', 'PKG', 'ZIP'] as const;
+
+export const FORMAT_2D_LIST = [
+  'SVG',
+  'DXF',
+  'DWG',
+  'AI',
+  'EPS',
+  'PDF',
+  'PSD',
+  'PSB',
+  'PNG',
+  'JPG',
+  'JPEG',
+  'WEBP',
+  'GIF',
+  'TIFF',
+  'BMP',
+  'JSON',
+  'ATLAS',
+  'FLA',
+  'SWF',
+  'MOC3',
+] as const;
+
+export const FORMAT_3D_LIST = [
+  'GLTF',
+  'GLB',
+  'FBX',
+  'OBJ',
+  'MTL',
+  'USD',
+  'USDZ',
+  'DAE',
+  'VRM',
+  'STL',
+  '3MF',
+  'STEP',
+  'STP',
+  'IGES',
+  'IGS',
+  'PLY',
+  'BLEND',
+  'MA',
+  'MB',
+  'MAX',
+  'C4D',
+  'ZTL',
+  'ZPR',
+  'SKP',
+  '3DS',
+] as const;
+
+export const FORMAT_EBOOK_LIST = [
+  'EPUB',
+  'MOBI',
+  'AZW',
+  'AZW3',
+  'PDF',
+  'KFX',
+  'FB2',
+  'DJVU',
+  'CBR',
+  'CBZ',
+  'TXT',
+  'RTF',
+  'LIT',
+  'IBA',
+] as const;
+
+export const PLATFORM_FORMAT_GROUPS: Record<'Android' | 'Windows' | 'macOS', readonly string[]> = {
+  Android: ANDROID_FORMATS,
+  Windows: WINDOWS_FORMATS,
+  macOS: MACOS_FORMATS,
+};
+
 export const PRODUCT_TYPE_ALLOWED_FORMATS: Record<ProductCategory, readonly string[]> = {
-  apps: ['APK'],
-  games: ['ZIP', 'APK', 'DMG', 'EXE', 'APPIMAGE'],
-  books: ['PDF', 'EPUB', 'MOBI', 'AZW3'],
-  assets: [
-    'PNG',
-    'JPG',
-    'JPEG',
-    'SVG',
-    'PSD',
-    'AI',
-    'TIFF',
-    'WEBP',
-    'OBJ',
-    'FBX',
-    'GLB',
-    'GLTF',
-    'BLEND',
-    'STL',
-    'USD',
-    'USDZ',
-    'DAE',
-    '3DS',
+  apps: [
+    'APK',
+    'AAB',
+    'XAPK',
+    'APKS',
+    'APKM',
+    'OBB',
+    'EXE',
+    'MSI',
+    'MSIX',
+    'APPX',
+    'APP',
+    'DMG',
+    'PKG',
     'ZIP',
-    'JSON',
+  ],
+  games: [
+    'APK',
+    'AAB',
+    'XAPK',
+    'APKS',
+    'APKM',
+    'OBB',
+    'EXE',
+    'MSI',
+    'MSIX',
+    'APPX',
+    'APP',
+    'DMG',
+    'PKG',
+    'APPIMAGE',
+    'ZIP',
+  ],
+  books: [...FORMAT_EBOOK_LIST],
+  assets: [
+    ...FORMAT_2D_LIST,
+    ...FORMAT_3D_LIST,
+    'ZIP',
     'WAV',
     'FLAC',
     'MP3',
@@ -44,7 +136,7 @@ export function getAllowedFormatsForProduct(
 
   const sub = (subCategory ?? '').trim().toLowerCase();
   if (sub.includes('3d') || sub.includes('mesh') || sub.includes('spatial')) {
-    return ['GLB', 'GLTF', 'FBX', 'OBJ', 'BLEND', 'STL', 'USD', 'USDZ', 'DAE', '3DS', 'ZIP'];
+    return [...FORMAT_3D_LIST, 'ZIP'];
   }
   if (sub.includes('font')) {
     return ['OTF', 'TTF', 'WOFF2', 'ZIP'];
@@ -59,7 +151,7 @@ export function getAllowedFormatsForProduct(
     sub.includes('material') ||
     sub.includes('ui')
   ) {
-    return ['PNG', 'JPG', 'JPEG', 'SVG', 'PSD', 'AI', 'TIFF', 'WEBP', 'ZIP', 'JSON'];
+    return [...FORMAT_2D_LIST, 'ZIP'];
   }
   return [...PRODUCT_TYPE_ALLOWED_FORMATS.assets];
 }
@@ -105,6 +197,21 @@ function isZipSignature(bytes: Uint8Array): boolean {
   );
 }
 
+const ZIP_CONTAINER_FORMATS = new Set([
+  'ZIP',
+  'AAB',
+  'XAPK',
+  'APKS',
+  'APKM',
+  'MSIX',
+  'APPX',
+  'EPUB',
+  'CBZ',
+  'USDZ',
+  '3MF',
+  'IBA',
+]);
+
 export function validatePackageFileHeader(
   category: ProductCategory,
   fileName: string,
@@ -115,29 +222,12 @@ export function validatePackageFileHeader(
     return { valid: false, format: '', error: 'Package file must include an extension.' };
   }
 
-  if (category === 'apps') {
-    if (ext === 'AAB') {
-      return {
-        valid: false,
-        format: ext,
-        error: 'Android App Bundles (.aab) are rejected for Apps. Upload a release .apk file.',
-      };
-    }
-    if (ext !== 'APK') {
-      return {
-        valid: false,
-        format: ext,
-        error: `Only release .apk packages are allowed for Apps (received .${ext.toLowerCase()}).`,
-      };
-    }
-  }
-
   const allowed = PRODUCT_TYPE_ALLOWED_FORMATS[category];
   if (!allowed.includes(ext)) {
     return {
       valid: false,
       format: ext,
-      error: `Format .${ext.toLowerCase()} is not allowed for ${category}. Allowed: ${allowed.join(', ')}.`,
+      error: `Format .${ext.toLowerCase()} is not allowed for ${category}.`,
     };
   }
 
@@ -157,7 +247,7 @@ export function validatePackageFileHeader(
         return {
           valid: false,
           format: ext,
-          error: 'Android App Bundle (.aab) structure detected. Upload a compiled release .apk.',
+          error: 'Android App Bundle (.aab) structure detected inside .apk filename. Rename to .aab or compile to .apk.',
         };
       }
       if (!containsAscii(headerBytes, 'AndroidManifest.xml')) {
@@ -167,18 +257,18 @@ export function validatePackageFileHeader(
           error: 'Invalid APK file: AndroidManifest.xml entry missing.',
         };
       }
-    } else if (ext === 'ZIP' || ext === 'EPUB' || ext === 'USDZ') {
+    } else if (ZIP_CONTAINER_FORMATS.has(ext)) {
       if (!isZipSignature(headerBytes)) {
         return {
           valid: false,
           format: ext,
-          error: `File signature does not match a valid .${ext.toLowerCase()} archive.`,
+          error: `File signature does not match a valid .${ext.toLowerCase()} container.`,
         };
       }
     } else if (ext === 'PDF' && !startsWithAscii(headerBytes, '%PDF-')) {
       return { valid: false, format: ext, error: 'Invalid PDF file signature.' };
-    } else if (ext === 'GLB' && !startsWithAscii(headerBytes, 'glTF')) {
-      return { valid: false, format: ext, error: 'Invalid binary glTF (.glb) header.' };
+    } else if ((ext === 'GLB' || ext === 'VRM') && !startsWithAscii(headerBytes, 'glTF')) {
+      return { valid: false, format: ext, error: `Invalid binary .${ext.toLowerCase()} header.` };
     } else if (
       ext === 'WEBP' &&
       !(startsWithAscii(headerBytes, 'RIFF', 0) && startsWithAscii(headerBytes, 'WEBP', 8))
@@ -189,6 +279,60 @@ export function validatePackageFileHeader(
       !(headerBytes[0] === 0x89 && headerBytes[1] === 0x50 && headerBytes[2] === 0x4e && headerBytes[3] === 0x47)
     ) {
       return { valid: false, format: ext, error: 'Invalid PNG signature.' };
+    } else if (
+      (ext === 'JPG' || ext === 'JPEG') &&
+      !(headerBytes[0] === 0xff && headerBytes[1] === 0xd8 && headerBytes[2] === 0xff)
+    ) {
+      return { valid: false, format: ext, error: 'Invalid JPEG signature.' };
+    } else if (
+      ext === 'GIF' &&
+      !(startsWithAscii(headerBytes, 'GIF87a') || startsWithAscii(headerBytes, 'GIF89a'))
+    ) {
+      return { valid: false, format: ext, error: 'Invalid GIF signature.' };
+    } else if (ext === 'BMP' && !startsWithAscii(headerBytes, 'BM')) {
+      return { valid: false, format: ext, error: 'Invalid BMP signature.' };
+    } else if (
+      ext === 'TIFF' &&
+      !(
+        (headerBytes[0] === 0x49 && headerBytes[1] === 0x49 && headerBytes[2] === 0x2a && headerBytes[3] === 0x00) ||
+        (headerBytes[0] === 0x4d && headerBytes[1] === 0x4d && headerBytes[2] === 0x00 && headerBytes[3] === 0x2a)
+      )
+    ) {
+      return { valid: false, format: ext, error: 'Invalid TIFF signature.' };
+    } else if ((ext === 'PSD' || ext === 'PSB') && !startsWithAscii(headerBytes, '8BPS')) {
+      return { valid: false, format: ext, error: `Invalid Adobe .${ext.toLowerCase()} header.` };
+    } else if (ext === 'EXE' && !(headerBytes[0] === 0x4d && headerBytes[1] === 0x5a)) {
+      return { valid: false, format: ext, error: 'Invalid Windows EXE header.' };
+    } else if (
+      ext === 'MSI' &&
+      !(headerBytes[0] === 0xd0 && headerBytes[1] === 0xcf && headerBytes[2] === 0x11 && headerBytes[3] === 0xe0)
+    ) {
+      return { valid: false, format: ext, error: 'Invalid Windows MSI installer header.' };
+    } else if (
+      ext === 'BLEND' &&
+      !(
+        startsWithAscii(headerBytes, 'BLENDER') ||
+        (headerBytes[0] === 0x1f && headerBytes[1] === 0x8b) ||
+        (headerBytes[0] === 0x28 && headerBytes[1] === 0xb5 && headerBytes[2] === 0x2f && headerBytes[3] === 0xfd)
+      )
+    ) {
+      return { valid: false, format: ext, error: 'Invalid Blender (.blend) header.' };
+    } else if (
+      ext === 'SWF' &&
+      !(startsWithAscii(headerBytes, 'FWS') || startsWithAscii(headerBytes, 'CWS') || startsWithAscii(headerBytes, 'ZWS'))
+    ) {
+      return { valid: false, format: ext, error: 'Invalid Flash SWF signature.' };
+    } else if (ext === 'CBR' && !(startsWithAscii(headerBytes, 'Rar!') || isZipSignature(headerBytes))) {
+      return { valid: false, format: ext, error: 'Invalid CBR comic archive header.' };
+    } else if (ext === 'DJVU' && !startsWithAscii(headerBytes, 'AT&TFORM')) {
+      return { valid: false, format: ext, error: 'Invalid DjVu document signature.' };
+    } else if (ext === 'RTF' && !startsWithAscii(headerBytes, '{\\rtf')) {
+      return { valid: false, format: ext, error: 'Invalid RTF document signature.' };
+    } else if (ext === 'SVG') {
+      const text = new TextDecoder().decode(headerBytes.slice(0, Math.min(headerBytes.length, 8192)));
+      if (!/<svg[\s>]/i.test(text)) {
+        return { valid: false, format: ext, error: 'Invalid SVG document.' };
+      }
     }
   }
 

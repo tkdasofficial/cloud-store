@@ -7,6 +7,7 @@ import type {
   ProductMediaItem,
   ProductVersionRecord,
 } from '../../types/store';
+import { toFiniteNumber } from '../../utils/catalog';
 import { formatBytesReadable } from '../../utils/productFormats';
 import {
   AdminConfirmDialog,
@@ -92,8 +93,8 @@ export const FilesMediaPage: React.FC = () => {
   }, [productNameMap, search, versions]);
 
   const totalBytes = useMemo(() => {
-    const mBytes = media.reduce((s, item) => s + item.fileSizeBytes, 0);
-    const vBytes = versions.reduce((s, v) => s + Number(v.file_size_bytes || 0), 0);
+    const mBytes = media.reduce((s, item) => s + Math.max(0, toFiniteNumber(item.fileSizeBytes, 0)), 0);
+    const vBytes = versions.reduce((s, v) => s + Math.max(0, toFiniteNumber(v.file_size_bytes, 0)), 0);
     return mBytes + vBytes;
   }, [media, versions]);
 
@@ -159,7 +160,6 @@ export const FilesMediaPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Files & Media"
-        subtitle="Inspect public storefront artwork separately from private downloadable release binaries."
         action={
           <button
             type="button"
@@ -182,7 +182,8 @@ export const FilesMediaPage: React.FC = () => {
           {
             label: 'Missing Files (Audit)',
             value: latestAudit
-              ? latestAudit.missing_binaries_count + latestAudit.missing_media_count
+              ? toFiniteNumber(latestAudit.missing_binaries_count, 0) +
+                toFiniteNumber(latestAudit.missing_media_count, 0)
               : '—',
           },
         ]}
@@ -193,9 +194,9 @@ export const FilesMediaPage: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         {(
           [
-            { id: 'media', label: `Public Artwork (${media.length})` },
-            { id: 'binaries', label: `Release Binaries (${versions.length})` },
-            { id: 'audits', label: `Drive Audits (${audits.length})` },
+            { id: 'media', label: 'Artwork' },
+            { id: 'binaries', label: 'Release Binaries' },
+            { id: 'audits', label: 'Drive Audits' },
           ] as const
         ).map((item) => (
           <button
@@ -248,9 +249,8 @@ export const FilesMediaPage: React.FC = () => {
                       <img src={m.url} alt={m.fileName} className="h-full w-full object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{m.fileName}</p>
-                        <AdminStatusBadge label={m.mediaType} />
                         {check && (
                           <AdminStatusBadge
                             label={check.exists ? 'Drive OK' : 'Missing'}
@@ -259,10 +259,7 @@ export const FilesMediaPage: React.FC = () => {
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                        {linkedName} · {m.mimeType} · {formatBytesReadable(m.fileSizeBytes)}
-                      </p>
-                      <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
-                        Drive ID: {m.driveFileId}
+                        {linkedName} · <span className="capitalize">{m.mediaType}</span> · {formatBytesReadable(m.fileSizeBytes)}
                       </p>
                     </div>
                   </div>
@@ -311,9 +308,8 @@ export const FilesMediaPage: React.FC = () => {
                       <HardDrive className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">{v.file_name}</p>
-                        <AdminStatusBadge label={v.file_format} />
                         <AdminStatusBadge
                           label={v.upload_status}
                           emphasis={v.upload_status === 'ready' ? 'solid' : 'subtle'}
@@ -325,11 +321,8 @@ export const FilesMediaPage: React.FC = () => {
                           />
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                        {prodName} · v{v.version} · {v.file_size_label}
-                      </p>
-                      <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#808080]">
-                        Drive File: {v.drive_file_id || 'Missing'} · Release: {v.status}
+                      <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
+                        {prodName} · v{v.version} · {v.file_format} · {v.file_size_label} · {v.status}
                       </p>
                     </div>
                   </div>
@@ -355,7 +348,11 @@ export const FilesMediaPage: React.FC = () => {
       ) : (
         <div className="space-y-3">
           {audits.map((a) => {
-            const missingCount = a.missing_binaries_count + a.missing_media_count;
+            const missingBinaries = toFiniteNumber(a.missing_binaries_count, 0);
+            const missingMedia = toFiniteNumber(a.missing_media_count, 0);
+            const totalProducts = toFiniteNumber(a.total_products, 0);
+            const repairedCount = toFiniteNumber(a.repaired_count, 0);
+            const missingCount = missingBinaries + missingMedia;
             return (
               <article
                 key={a.id}
@@ -369,12 +366,10 @@ export const FilesMediaPage: React.FC = () => {
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-[#090909] dark:text-white" />
                     )}
                     <span>
-                      Audit: {a.total_products} products · {a.repaired_count} repaired ·{' '}
-                      {a.missing_binaries_count} missing binaries · {a.missing_media_count}{' '}
-                      missing media
+                      {totalProducts} products · {repairedCount} repaired · {missingBinaries} missing binaries · {missingMedia} missing media
                     </span>
                   </div>
-                  <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-medium text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]">
+                  <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#808080]">
                     {formatShortDateTime(a.created_at)}
                   </span>
                 </div>

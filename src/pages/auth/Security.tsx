@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { toFiniteNumber } from '../../utils/catalog';
 import { AuthShell } from './AuthShell';
 
 export const SecurityPage: React.FC = () => {
@@ -52,11 +53,14 @@ export const SecurityPage: React.FC = () => {
     );
   }
 
-  const expirySeconds = Math.max(0, Math.floor((pendingAdminSecurity.expiresAt - now) / 1000));
-  const cooldownSeconds = Math.max(
+  const expiresAt = toFiniteNumber(pendingAdminSecurity.expiresAt, now);
+  const resendAt = toFiniteNumber(pendingAdminSecurity.resendAvailableAt, now);
+  const attemptsRemaining = Math.max(
     0,
-    Math.ceil((pendingAdminSecurity.resendAvailableAt - now) / 1000)
+    Math.round(toFiniteNumber(pendingAdminSecurity.attemptsRemaining, 0))
   );
+  const expirySeconds = Math.max(0, Math.floor((expiresAt - now) / 1000));
+  const cooldownSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const mins = Math.floor(expirySeconds / 60);
   const secs = expirySeconds % 60;
 
@@ -137,8 +141,8 @@ export const SecurityPage: React.FC = () => {
             className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-bold tracking-[0.24em] text-[#090909] placeholder-[#737373] focus:outline-2 focus:outline-[#090909] dark:bg-[#141414] dark:sm:bg-[#262626] dark:text-white dark:placeholder-[#808080] dark:focus:outline-white"
           />
           <p className="mt-1.5 text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-            {pendingAdminSecurity.attemptsRemaining} verification{' '}
-            {pendingAdminSecurity.attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining
+            {attemptsRemaining} verification{' '}
+            {attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining
           </p>
         </div>
 

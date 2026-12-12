@@ -221,12 +221,64 @@ export function getDynamicSearchFilters(
   baseMatches.forEach((p) => typeSet.add(p.category));
 
   const queryMentionsAppsOrGames = queryTokens.some((t) =>
-    ['app', 'apps', 'game', 'games', 'offline', 'online', 'android', 'windows', 'macos'].includes(t)
+    [
+      'app',
+      'apps',
+      'game',
+      'games',
+      'offline',
+      'online',
+      'android',
+      'windows',
+      'macos',
+      'apk',
+      'aab',
+      'xapk',
+      'apks',
+      'apkm',
+      'obb',
+      'exe',
+      'msi',
+      'msix',
+      'appx',
+      'dmg',
+      'pkg',
+    ].includes(t)
   );
   const queryMentionsBooksOrAssets = queryTokens.some((t) =>
-    ['book', 'books', 'asset', 'assets', 'pdf', 'epub', 'glb', 'fbx', 'obj', 'zip', '3d'].includes(
-      t
-    )
+    [
+      'book',
+      'books',
+      'asset',
+      'assets',
+      'pdf',
+      'epub',
+      'mobi',
+      'azw',
+      'azw3',
+      'fb2',
+      'djvu',
+      'cbz',
+      'cbr',
+      'svg',
+      'dxf',
+      'dwg',
+      'psd',
+      'psb',
+      'webp',
+      'glb',
+      'gltf',
+      'fbx',
+      'obj',
+      'stl',
+      'usdz',
+      'vrm',
+      'blend',
+      'ply',
+      'zip',
+      '3d',
+      '2d',
+    ].includes(t)
   );
 
   const hasAppsOrGames =

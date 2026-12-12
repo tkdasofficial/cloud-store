@@ -70,10 +70,7 @@ export const StoreSettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Store Settings"
-        subtitle="Manage store identity, download policies, system integration status, and email templates."
-      />
+      <AdminPageHeader title="Store Settings" />
 
       {error && <AdminErrorBanner message={error} onRetry={loadSettingsAndHealth} />}
 
@@ -103,26 +100,16 @@ export const StoreSettingsPage: React.FC = () => {
       {loading ? (
         <AdminLoadingState label="Loading store configuration..." />
       ) : tab === 'general' ? (
-        <form onSubmit={handleSave} className="space-y-5">
-          {/* Brand Identity Preview */}
-          <section className="flex flex-wrap items-center gap-4 rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white p-2 dark:border-[#2E2E2E]">
+        <form onSubmit={handleSave} className="space-y-4">
+          <section className="space-y-4 rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-5">
+            <div className="flex items-center gap-3">
               <img
                 src={HEAVEN_OFFICIAL_LOGO_URL}
-                alt="HEAVEN Official Logo"
-                className="h-9 w-9 object-contain"
+                alt="HEAVEN Logo"
+                className="h-8 w-8 rounded-full border border-[#E5E5E5] bg-white object-contain p-1 dark:border-[#2E2E2E]"
               />
+              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Store Information &amp; Policies</h2>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-[15px] font-bold text-[#090909] dark:text-white">{config.storeName}</p>
-              <p className="truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                Official HEAVEN branding synced across storefront &amp; transactional emails.
-              </p>
-            </div>
-          </section>
-
-          <section className="space-y-4 rounded-[24px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:p-5">
-            <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">Store Information &amp; Display</h2>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>

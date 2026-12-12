@@ -57,7 +57,8 @@ export const SearchResultsPage: React.FC = () => {
   }, [activePicker]);
 
   const activePricing = searchState.filters.pricing;
-  const activeMinRating = searchState.filters.minRating ?? 0;
+  const rawMinRating = searchState.filters.minRating ?? 0;
+  const activeMinRating = Number.isFinite(rawMinRating) ? rawMinRating : 0;
   const activeSubCategory = searchState.filters.subCategory ?? 'all';
   const activeNetwork = searchState.filters.network ?? 'all';
   const activePlatform = searchState.filters.platform ?? 'all';
@@ -542,7 +543,11 @@ export const SearchResultsPage: React.FC = () => {
               <span
                 aria-hidden="true"
                 className="absolute bottom-0 left-0 top-0 bg-white/30 transition-all duration-150 dark:bg-black/20"
-                style={{ width: `${progress ?? 20}%` }}
+                style={{
+                  width: `${
+                    typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+                  }%`,
+                }}
               />
             )}
           </button>

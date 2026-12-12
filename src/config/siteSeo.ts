@@ -120,7 +120,8 @@ function buildProductSchema(
       ? 'CreativeWork'
       : 'SoftwareApplication';
 
-  const priceDollars = (Math.max(0, product.priceCents) / 100).toFixed(2);
+  const safePriceCents = Number.isFinite(product.priceCents) ? Math.max(0, product.priceCents) : 0;
+  const priceDollars = (safePriceCents / 100).toFixed(2);
   const availability =
     product.downloadAvailable !== false
       ? 'https://schema.org/InStock'
@@ -157,7 +158,11 @@ function buildProductSchema(
       name: product.developerOrAuthor,
     };
     baseSchema.bookFormat = 'https://schema.org/EBook';
-    if (product.pageCount) {
+    if (
+      typeof product.pageCount === 'number' &&
+      Number.isFinite(product.pageCount) &&
+      product.pageCount > 0
+    ) {
       baseSchema.numberOfPages = product.pageCount;
     }
   } else {

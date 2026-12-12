@@ -171,7 +171,6 @@ export const CategoriesPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Categories"
-        subtitle="Manage storefront categories synced directly to HEAVEN/App/<Type>/ Google Drive folders."
         action={
           <button
             type="button"
@@ -237,23 +236,15 @@ export const CategoriesPage: React.FC = () => {
                   <FolderTree className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="truncate text-[14px] font-bold">{item.name}</h2>
-                    <AdminStatusBadge label={item.product_type} />
-                    <AdminStatusBadge
-                      label={item.is_visible ? 'active' : 'hidden'}
-                      emphasis={item.is_visible ? 'solid' : 'subtle'}
-                    />
+                    {!item.is_visible && <AdminStatusBadge label="hidden" />}
                   </div>
-                  <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
-                    {item.productCount} product{item.productCount === 1 ? '' : 's'} · Drive ID:{' '}
-                    {item.drive_folder_id || 'Pending'}
+                  <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
+                    <span className="capitalize">{item.product_type}</span> · {item.productCount}{' '}
+                    product{item.productCount === 1 ? '' : 's'}
+                    {item.description ? ` · ${item.description}` : ''}
                   </p>
-                  {item.description && (
-                    <p className="mt-1 line-clamp-1 text-[12px] text-[#737373] dark:text-[#808080]">
-                      {item.description}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -301,7 +292,6 @@ export const CategoriesPage: React.FC = () => {
       <AdminDrawerModal
         open={modalOpen}
         title={editing ? `Edit ${editing.name}` : 'Create Category'}
-        subtitle="Automatically creates or reuses its matching Google Drive folder."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSave} className="space-y-4">

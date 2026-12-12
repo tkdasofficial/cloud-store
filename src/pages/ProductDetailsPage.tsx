@@ -16,10 +16,17 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatPrice, getProductActionState, normalizeSupportedPlatforms } from '../utils/catalog';
+import {
+  formatPrice,
+  getProductActionState,
+  normalizeSupportedPlatforms,
+  toFiniteNumber,
+} from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
+import { getExtensionUpper } from '../utils/productFormats';
+import { getAvailableCompilationTargets, isDirectInstallFormat } from '../utils/formatCompiler';
 import { supabase } from '../../supabase/config/index.ts';
 
 const PlatformGlyph: React.FC<{ platform: 'Android' | 'Windows' | 'macOS' }> = ({ platform }) => {
@@ -99,15 +106,34 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   const [asset3dMode, setAsset3dMode] = useState(false);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [reviewStats, setReviewStats] = useState<ReviewStats>({ average: null, count: 0 });
+  const [selectedTargetFormat, setSelectedTargetFormat] = useState<string>('');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const primaryCtaRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const sourcePackageFormat = useMemo(() => {
+    if (!product) return '';
+    return getExtensionUpper(product.fileName || '') || product.formats[0]?.toUpperCase() || '';
+  }, [product]);
+
+  const compilationTargets = useMemo(() => {
+    if (!product || !sourcePackageFormat) return [];
+    return getAvailableCompilationTargets(sourcePackageFormat, product.category);
+  }, [product, sourcePackageFormat]);
+
   useEffect(() => {
     setAboutPageOpen(false);
     setMoreOpen(false);
-  }, [productId]);
+    if (product && sourcePackageFormat && !isDirectInstallFormat(sourcePackageFormat, product.category)) {
+      const rec = getAvailableCompilationTargets(sourcePackageFormat, product.category).find(
+        (t) => t.recommended
+      );
+      setSelectedTargetFormat(rec ? rec.targetFormat : '');
+    } else {
+      setSelectedTargetFormat('');
+    }
+  }, [productId, product?.id, product?.category, sourcePackageFormat]);
 
   useEffect(() => {
     setFullscreenViewer(Boolean(viewerImage || asset3dMode || aboutPageOpen));
@@ -143,10 +169,17 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           setReviewStats({ average: null, count: 0 });
           return;
         }
-        const sum = data.reduce((acc, row) => acc + Number(row.rating || 0), 0);
+        const validRatings = data
+          .map((row) => toFiniteNumber(row.rating, Number.NaN))
+          .filter((val) => Number.isFinite(val) && val > 0);
+        if (validRatings.length === 0) {
+          setReviewStats({ average: null, count: 0 });
+          return;
+        }
+        const sum = validRatings.reduce((acc, val) => acc + val, 0);
         setReviewStats({
-          average: sum / data.length,
-          count: data.length,
+          average: sum / validRatings.length,
+          count: validRatings.length,
         });
       });
 
@@ -365,7 +398,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
       setCheckoutNoticeOpen(true);
       return;
     }
-    triggerDownload(product);
+    triggerDownload(product, undefined, selectedTargetFormat || undefined);
   };
 
   const handleSearchTerm = (term: string) => {
@@ -545,7 +578,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   </dd>
                 </div>
               )}
-              {product.pageCount && (
+              {typeof product.pageCount === 'number' &&
+                Number.isFinite(product.pageCount) &&
+                product.pageCount > 0 && (
                 <div className="flex items-center justify-between gap-4 py-3">
                   <dt className="text-[#525252] dark:text-[#A3A3A3]">Length</dt>
                   <dd className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
@@ -814,10 +849,14 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             {/* 1. Ratings */}
             <div className="flex shrink-0 flex-col items-center justify-center pl-6 pr-5 text-center">
               <span className="font-mono-tabular inline-flex items-center gap-1 whitespace-nowrap text-[14px] font-bold text-[#090909] dark:text-white">
-                {reviewStats.average !== null ? reviewStats.average.toFixed(1) : '—'}
+                {reviewStats.average !== null && Number.isFinite(reviewStats.average)
+                  ? reviewStats.average.toFixed(1)
+                  : '—'}
                 <Star
                   className={`h-3.5 w-3.5 shrink-0 ${
-                    reviewStats.average !== null ? 'fill-current' : 'text-[#737373]'
+                    reviewStats.average !== null && Number.isFinite(reviewStats.average)
+                      ? 'fill-current'
+                      : 'text-[#737373]'
                   }`}
                 />
               </span>
@@ -891,7 +930,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </div>
         </section>
 
-        {/* Primary "Get" CTA + Contextual Viewers */}
+        {/* Primary "Get" CTA + Format Compiler Selector + Contextual Viewers */}
         <section
           ref={primaryCtaRef}
           className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center"
@@ -911,16 +950,41 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                 ? 'Unavailable'
                 : isPaidLocked
                 ? formatPrice(product.priceCents)
+                : selectedTargetFormat
+                ? `Get (.${selectedTargetFormat.toLowerCase()})`
                 : 'Get'}
             </span>
             {isDownloading && (
               <span
                 aria-hidden="true"
                 className="absolute bottom-0 left-0 top-0 bg-white/25 dark:bg-black/20 transition-all duration-150"
-                style={{ width: `${progress ?? 20}%` }}
+                style={{
+                  width: `${
+                    typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+                  }%`,
+                }}
               />
             )}
           </button>
+
+          {!isUnavailable && !isPaidLocked && compilationTargets.length > 0 && (
+            <select
+              aria-label="Download format"
+              value={selectedTargetFormat}
+              onChange={(e) => setSelectedTargetFormat(e.target.value)}
+              disabled={isDownloading}
+              className="min-h-[48px] w-full shrink-0 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 py-2 text-xs font-semibold text-[#090909] focus:outline-2 focus:outline-[#090909] dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:focus:outline-white sm:w-auto"
+            >
+              <option value="">
+                Original (.{sourcePackageFormat.toLowerCase()})
+              </option>
+              {compilationTargets.map((target) => (
+                <option key={target.targetFormat} value={target.targetFormat}>
+                  {target.label}
+                </option>
+              ))}
+            </select>
+          )}
 
           {product.category === 'books' &&
             product.readingPreview &&
@@ -1119,7 +1183,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                 <span
                   aria-hidden="true"
                   className="absolute bottom-0 left-0 top-0 bg-white/25 dark:bg-black/20 transition-all duration-150"
-                  style={{ width: `${progress ?? 20}%` }}
+                  style={{
+                    width: `${
+                      typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+                    }%`,
+                  }}
                 />
               )}
             </button>

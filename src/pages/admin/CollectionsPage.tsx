@@ -12,6 +12,7 @@ import {
 import { useStore } from '../../context/StoreContext';
 import { adminApi, uploadCollectionHeroToDrive } from '../../services/adminApi';
 import type { ProductCategory, StoreCollection } from '../../types/store';
+import { toFiniteNumber } from '../../utils/catalog';
 import {
   AdminConfirmDialog,
   AdminDrawerModal,
@@ -43,7 +44,9 @@ export const CollectionsPage: React.FC = () => {
   const sortedCollections = useMemo(
     () =>
       [...collections].sort(
-        (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || a.title.localeCompare(b.title)
+        (a, b) =>
+          toFiniteNumber(a.displayOrder, 0) - toFiniteNumber(b.displayOrder, 0) ||
+          a.title.localeCompare(b.title)
       ),
     [collections]
   );
@@ -98,7 +101,7 @@ export const CollectionsPage: React.FC = () => {
         heroImageUrl,
         featured,
         isVisible,
-        displayOrder: editing?.displayOrder ?? collections.length + 1,
+        displayOrder: toFiniteNumber(editing?.displayOrder, collections.length + 1),
       },
       selectedProductIds
     );
@@ -219,7 +222,6 @@ export const CollectionsPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Collections"
-        subtitle="Curated storefront shelves, Drive hero banners, visibility, and product assignments."
         action={
           <button
             type="button"
@@ -272,13 +274,13 @@ export const CollectionsPage: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="truncate text-[14px] font-bold">{col.title}</h2>
                       {col.featured && <AdminStatusBadge label="featured" emphasis="solid" />}
-                      <AdminStatusBadge label={visible ? 'visible' : 'hidden'} />
+                      {!visible && <AdminStatusBadge label="hidden" />}
                     </div>
                     <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                      {col.subtitle || 'No subtitle'} ·{' '}
+                      {col.subtitle ? `${col.subtitle} · ` : ''}
                       <span className="capitalize">{col.category || 'all'}</span> · {assignedCount}{' '}
                       product{assignedCount === 1 ? '' : 's'}
                     </p>
@@ -348,7 +350,6 @@ export const CollectionsPage: React.FC = () => {
       <AdminDrawerModal
         open={modalOpen}
         title={editing ? `Edit ${editing.title}` : 'New Collection'}
-        subtitle="Manage shelf copy, Drive hero banner (.webp), and assigned products."
         onClose={() => setModalOpen(false)}
         maxWidthClass="sm:max-w-xl"
       >

@@ -20,6 +20,7 @@ import type {
   UserAccount,
 } from '../types/store';
 import { validateEmailFormat, validatePasswordStrength } from '../utils/auth';
+import { toFiniteNumber } from '../utils/catalog';
 import { normalizeSearchHistory } from '../utils/search';
 import {
   LAST_ACTIVE_PAGE_STORAGE_KEY,
@@ -34,7 +35,8 @@ import {
   type InAppHistoryState,
 } from '../utils/navigation';
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
-import { validateClientMediaFile, validateClientPackageFile } from '../utils/productFormats';
+import { validateClientMediaFile, validateClientPackageFile, getExtensionUpper } from '../utils/productFormats';
+import { compilePackageFormat } from '../utils/formatCompiler';
 import {
   mapCollectionToRow,
   mapRowToAdminLog,
@@ -133,7 +135,7 @@ interface StoreContextValue {
   // Downloads, Purchases, Wishlist
   downloads: DownloadRecord[];
   activeDownloads: Record<string, number>;
-  triggerDownload: (product: Product, versionOverride?: string) => void;
+  triggerDownload: (product: Product, versionOverride?: string, targetFormat?: string) => void;
   retryDownload: (record: DownloadRecord) => void;
   purchases: PurchaseRecord[];
   wishlistIds: string[];
@@ -561,7 +563,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const totals: Record<string, { sum: number; count: number }> = {};
         for (const row of revRes.data as Array<{ product_id: string; rating: number }>) {
           if (!row.product_id) continue;
-          const val = Number(row.rating || 0);
+          const val = toFiniteNumber(row.rating, Number.NaN);
+          if (!Number.isFinite(val) || val <= 0) continue;
           if (!totals[row.product_id]) {
             totals[row.product_id] = { sum: 0, count: 0 };
           }
@@ -691,12 +694,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setPendingAuthEmail(userAccount.email);
             setPendingAdminSecurity((prev) => ({
               email: userAccount.email,
-              expiresAt:
-                statusRes.challenge?.expiresAt ?? prev?.expiresAt ?? Date.now() + 5 * 60 * 1000,
-              resendAvailableAt:
-                statusRes.challenge?.resendAvailableAt ?? prev?.resendAvailableAt ?? 0,
-              attemptsRemaining:
-                statusRes.challenge?.attemptsRemaining ?? prev?.attemptsRemaining ?? 5,
+              expiresAt: toFiniteNumber(
+                statusRes.challenge?.expiresAt,
+                toFiniteNumber(prev?.expiresAt, Date.now() + 5 * 60 * 1000)
+              ),
+              resendAvailableAt: toFiniteNumber(
+                statusRes.challenge?.resendAvailableAt,
+                toFiniteNumber(prev?.resendAvailableAt, 0)
+              ),
+              attemptsRemaining: Math.max(
+                0,
+                Math.round(
+                  toFiniteNumber(
+                    statusRes.challenge?.attemptsRemaining,
+                    toFiniteNumber(prev?.attemptsRemaining, 5)
+                  )
+                )
+              ),
               initialError: prev?.initialError ?? null,
             }));
             return { isAdmin: true, verified: false };
@@ -1070,9 +1084,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     persistUserSettings(settings, []);
   }, [persistUserSettings, settings]);
 
-  // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive
+  // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive (with optional live format compilation)
   const triggerDownload = useCallback(
-    async (product: Product, versionOverride?: string) => {
+    async (product: Product, versionOverride?: string, targetFormat?: string) => {
       if (product.priceCents > 0) {
         const owned = purchases.some((p) => p.productId === product.id);
         if (!owned && !adminSessionVerified) {
@@ -1114,38 +1128,78 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           throw new Error(errData.error || `Download unavailable (HTTP ${res.status}).`);
         }
 
-        const totalBytes = Number(res.headers.get('content-length') || '0');
-        const resolvedFileName =
+        const rawTotalBytes = Number(res.headers.get('content-length') || '0');
+        const totalBytes = Number.isFinite(rawTotalBytes) && rawTotalBytes > 0 ? rawTotalBytes : 0;
+        let resolvedFileName =
           res.headers.get('x-heaven-filename') ||
           parseFilenameFromDisposition(res.headers.get('content-disposition')) ||
           product.fileName ||
           `${product.slug}-${product.version}`;
         const resolvedVersion = res.headers.get('x-heaven-version') || versionOverride || product.version;
-        const mimeType = res.headers.get('content-type') || 'application/octet-stream';
+        let mimeType = res.headers.get('content-type') || 'application/octet-stream';
 
-        let blob: Blob;
+        let rawChunks: Uint8Array[] = [];
+        let received = 0;
+
         if (res.body) {
           const reader = res.body.getReader();
-          const chunks: Uint8Array[] = [];
-          let received = 0;
-
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             if (value) {
-              chunks.push(value);
+              rawChunks.push(value);
               received += value.length;
               const pct =
                 totalBytes > 0
-                  ? Math.min(99, Math.max(8, Math.round((received / totalBytes) * 100)))
-                  : Math.min(95, 15 + Math.round(chunks.length * 8));
-              setActiveDownloads((prev) => ({ ...prev, [product.id]: pct }));
+                  ? Math.min(95, Math.max(8, Math.round((received / totalBytes) * 95)))
+                  : Math.min(92, 15 + Math.round(rawChunks.length * 8));
+              setActiveDownloads((prev) => ({
+                ...prev,
+                [product.id]: Number.isFinite(pct) ? pct : 20,
+              }));
             }
           }
-          blob = new Blob(chunks as BlobPart[], { type: mimeType });
         } else {
-          blob = await res.blob();
+          const buf = new Uint8Array(await res.arrayBuffer());
+          rawChunks = [buf];
+          received = buf.byteLength;
         }
+
+        const sourceExt = getExtensionUpper(resolvedFileName) || product.formats[0]?.toUpperCase() || '';
+        const normalizedTarget = targetFormat?.trim().toUpperCase();
+        let blob: Blob;
+        let compiledToastNote: string | null = null;
+
+        if (normalizedTarget && sourceExt && normalizedTarget !== sourceExt) {
+          if (received > 150 * 1024 * 1024) {
+            throw new Error('Package exceeds 150 MB live browser compilation limit.');
+          }
+          setActiveDownloads((prev) => ({ ...prev, [product.id]: 97 }));
+          const mergedBytes = new Uint8Array(received);
+          let cursor = 0;
+          for (const chunk of rawChunks) {
+            mergedBytes.set(chunk, cursor);
+            cursor += chunk.byteLength;
+          }
+          const compiled = await compilePackageFormat({
+            bytes: mergedBytes,
+            fileName: resolvedFileName,
+            sourceFormat: sourceExt,
+            targetFormat: normalizedTarget,
+            productName: product.name,
+            author: product.developerOrAuthor,
+          });
+          const outCopy = new Uint8Array(compiled.bytes.byteLength);
+          outCopy.set(compiled.bytes);
+          blob = new Blob([outCopy], { type: compiled.mimeType });
+          resolvedFileName = compiled.fileName;
+          mimeType = compiled.mimeType;
+          compiledToastNote = `${product.name} compiled to .${compiled.targetFormat.toLowerCase()}.`;
+        } else {
+          blob = new Blob(rawChunks as BlobPart[], { type: mimeType });
+        }
+
+        setActiveDownloads((prev) => ({ ...prev, [product.id]: 100 }));
 
         const objectUrl = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
@@ -1187,7 +1241,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setGuestDownloads((prev) => [record, ...prev]);
         }
 
-        showToast(`${product.name} downloaded.`);
+        showToast(compiledToastNote || `${product.name} downloaded.`);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Download failed.';
         const failedRecord: DownloadRecord = {
@@ -1366,17 +1420,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (issueRes.ok) {
             setPendingAdminSecurity({
               email: cleanEmail,
-              expiresAt: issueRes.expiresAt ?? Date.now() + 5 * 60 * 1000,
-              resendAvailableAt: issueRes.resendAvailableAt ?? Date.now() + 30 * 1000,
-              attemptsRemaining: issueRes.attemptsRemaining ?? 5,
+              expiresAt: toFiniteNumber(issueRes.expiresAt, Date.now() + 5 * 60 * 1000),
+              resendAvailableAt: toFiniteNumber(issueRes.resendAvailableAt, Date.now() + 30 * 1000),
+              attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(issueRes.attemptsRemaining, 5))),
               initialError: null,
             });
           } else {
             setPendingAdminSecurity((prev) => ({
               email: cleanEmail,
-              expiresAt: issueRes.expiresAt ?? prev?.expiresAt ?? Date.now() + 5 * 60 * 1000,
-              resendAvailableAt: issueRes.resendAvailableAt ?? prev?.resendAvailableAt ?? 0,
-              attemptsRemaining: prev?.attemptsRemaining ?? 5,
+              expiresAt: toFiniteNumber(
+                issueRes.expiresAt,
+                toFiniteNumber(prev?.expiresAt, Date.now() + 5 * 60 * 1000)
+              ),
+              resendAvailableAt: toFiniteNumber(
+                issueRes.resendAvailableAt,
+                toFiniteNumber(prev?.resendAvailableAt, 0)
+              ),
+              attemptsRemaining: Math.max(
+                0,
+                Math.round(toFiniteNumber(prev?.attemptsRemaining, 5))
+              ),
               initialError: issueRes.error ?? 'Failed to dispatch 8-digit verification code.',
             }));
           }
@@ -1417,8 +1480,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         prev
           ? {
               ...prev,
-              expiresAt: res.expiresAt ?? prev.expiresAt,
-              resendAvailableAt: res.resendAvailableAt ?? prev.resendAvailableAt,
+              expiresAt: toFiniteNumber(res.expiresAt, prev.expiresAt),
+              resendAvailableAt: toFiniteNumber(res.resendAvailableAt, prev.resendAvailableAt),
             }
           : prev
       );
@@ -1427,9 +1490,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setPendingAdminSecurity((prev) => ({
       email: prev?.email || sessionData.session?.user?.email || '',
-      expiresAt: res.expiresAt ?? Date.now() + 5 * 60 * 1000,
-      resendAvailableAt: res.resendAvailableAt ?? Date.now() + 30 * 1000,
-      attemptsRemaining: res.attemptsRemaining ?? 5,
+      expiresAt: toFiniteNumber(res.expiresAt, Date.now() + 5 * 60 * 1000),
+      resendAvailableAt: toFiniteNumber(res.resendAvailableAt, Date.now() + 30 * 1000),
+      attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(res.attemptsRemaining, 5))),
       initialError: null,
     }));
     showToast('8-digit Admin security code sent to your email.');
@@ -1455,12 +1518,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       if (!res.ok) {
-        if (typeof res.attemptsRemaining === 'number') {
+        if (typeof res.attemptsRemaining === 'number' && Number.isFinite(res.attemptsRemaining)) {
+          const nextAttempts = Math.max(0, Math.round(res.attemptsRemaining));
           setPendingAdminSecurity((prev) =>
             prev
               ? {
                   ...prev,
-                  attemptsRemaining: res.attemptsRemaining!,
+                  attemptsRemaining: nextAttempts,
                 }
               : prev
           );
@@ -1538,8 +1602,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { ok: false, error: 'No active verification session.' };
     }
     const now = Date.now();
-    if (now < activeOtpRecord.resendAvailableAt) {
-      const secs = Math.ceil((activeOtpRecord.resendAvailableAt - now) / 1000);
+    const resendAt = toFiniteNumber(activeOtpRecord.resendAvailableAt, 0);
+    if (now < resendAt) {
+      const secs = Math.max(1, Math.ceil((resendAt - now) / 1000));
       return { ok: false, error: `Please wait ${secs}s before requesting another code.` };
     }
 
@@ -1944,9 +2009,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               chunkSucceeded = true;
               const uploaded = chunkRes.data.completed
                 ? file.size
-                : chunkRes.data.uploadedBytes ?? end;
-              offset = uploaded;
-              onProgress?.(Math.min(100, Math.round((uploaded / file.size) * 100)));
+                : toFiniteNumber(chunkRes.data.uploadedBytes, end);
+              offset = Math.max(offset + 1, uploaded);
+              const pct =
+                file.size > 0
+                  ? Math.min(100, Math.max(0, Math.round((uploaded / file.size) * 100)))
+                  : 100;
+              onProgress?.(Number.isFinite(pct) ? pct : 100);
               break;
             }
             lastErr = chunkRes.data.error || lastErr;

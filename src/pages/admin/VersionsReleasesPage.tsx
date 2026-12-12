@@ -3,7 +3,16 @@ import { Check, Edit3, GitBranch, Plus, Upload } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { ProductCategory, ProductVersionRecord } from '../../types/store';
-import { getPackageAcceptAttr, validateClientPackageFile } from '../../utils/productFormats';
+import {
+  getExtensionUpper,
+  getPackageAcceptAttr,
+  validateClientPackageFile,
+} from '../../utils/productFormats';
+import {
+  compilePackageFormat,
+  getAvailableCompilationTargets,
+  isDirectInstallFormat,
+} from '../../utils/formatCompiler';
 import {
   AdminDrawerModal,
   AdminEmptyState,
@@ -32,6 +41,8 @@ export const VersionsReleasesPage: React.FC = () => {
   const [newVersion, setNewVersion] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [newFile, setNewFile] = useState<File | null>(null);
+  const [compileTarget, setCompileTarget] = useState<string>('ORIGINAL');
+  const [compiling, setCompiling] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -84,15 +95,39 @@ export const VersionsReleasesPage: React.FC = () => {
     [productMap, products, targetProductId]
   );
 
+  const availableCompileTargets = useMemo(() => {
+    if (!newFile || !selectedUploadProduct) return [];
+    return getAvailableCompilationTargets(
+      getExtensionUpper(newFile.name),
+      selectedUploadProduct.category
+    );
+  }, [newFile, selectedUploadProduct]);
+
   const openUploadModal = () => {
     const first = products[0];
     setTargetProductId(first?.id ?? '');
     setNewVersion('');
     setNewNotes('');
     setNewFile(null);
+    setCompileTarget('ORIGINAL');
+    setCompiling(false);
     setUploadPct(null);
     setUploadError(null);
     setUploadOpen(true);
+  };
+
+  const handleSelectReleaseFile = (file: File | null) => {
+    setNewFile(file);
+    setUploadError(null);
+    if (!file || !selectedUploadProduct) {
+      setCompileTarget('ORIGINAL');
+      return;
+    }
+    const ext = getExtensionUpper(file.name);
+    const targets = getAvailableCompilationTargets(ext, selectedUploadProduct.category);
+    const direct = isDirectInstallFormat(ext, selectedUploadProduct.category);
+    const recommended = targets.find((t) => t.recommended);
+    setCompileTarget(!direct && recommended ? recommended.targetFormat : 'ORIGINAL');
   };
 
   const handleUploadRelease = async (e: React.FormEvent) => {
@@ -103,10 +138,45 @@ export const VersionsReleasesPage: React.FC = () => {
       return;
     }
 
-    const check = await validateClientPackageFile(selectedUploadProduct.category, newFile);
-    if (!check.valid) {
-      setUploadError(check.error || 'Invalid release package file.');
+    const srcCheck = await validateClientPackageFile(selectedUploadProduct.category, newFile);
+    if (!srcCheck.valid) {
+      setUploadError(srcCheck.error || 'Invalid release package file.');
       return;
+    }
+
+    let fileToUpload = newFile;
+    if (compileTarget !== 'ORIGINAL') {
+      try {
+        setCompiling(true);
+        setUploadError(null);
+        const rawBytes = new Uint8Array(await newFile.arrayBuffer());
+        const compiled = await compilePackageFormat({
+          bytes: rawBytes,
+          fileName: newFile.name,
+          sourceFormat: getExtensionUpper(newFile.name),
+          targetFormat: compileTarget,
+          productName: selectedUploadProduct.name,
+          author: selectedUploadProduct.developerOrAuthor,
+        });
+        const copy = new Uint8Array(compiled.bytes.byteLength);
+        copy.set(compiled.bytes);
+        fileToUpload = new File([copy], compiled.fileName, { type: compiled.mimeType });
+      } catch (err) {
+        setCompiling(false);
+        setUploadError(err instanceof Error ? err.message : 'Format compilation failed.');
+        return;
+      } finally {
+        setCompiling(false);
+      }
+
+      const compiledCheck = await validateClientPackageFile(
+        selectedUploadProduct.category,
+        fileToUpload
+      );
+      if (!compiledCheck.valid) {
+        setUploadError(compiledCheck.error || 'Compiled output failed format validation.');
+        return;
+      }
     }
 
     setUploadError(null);
@@ -115,7 +185,7 @@ export const VersionsReleasesPage: React.FC = () => {
       selectedUploadProduct.id,
       newVersion.trim(),
       newNotes.trim() || `Release v${newVersion.trim()}`,
-      newFile,
+      fileToUpload,
       (pct) => setUploadPct(pct)
     );
     setUploadPct(null);
@@ -126,7 +196,7 @@ export const VersionsReleasesPage: React.FC = () => {
     }
 
     setUploadOpen(false);
-    showToast(`Uploaded v${newVersion.trim()} for ${selectedUploadProduct.name}.`);
+    showToast(`Uploaded v${newVersion.trim()} (${fileToUpload.name}).`);
     await loadVersions();
   };
 
@@ -177,7 +247,6 @@ export const VersionsReleasesPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Versions & Releases"
-        subtitle="Manage multi-version product binaries stored in Drive Versions/ folders."
         action={
           <button
             type="button"
@@ -229,39 +298,43 @@ export const VersionsReleasesPage: React.FC = () => {
         <AdminLoadingState label="Loading version history..." />
       ) : filtered.length === 0 ? (
         <AdminEmptyState
-          title="No release versions found"
-          description="Upload a release package for any product to track version history and binaries."
+          title="No release versions"
+          description="Upload a release package to start tracking versions."
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {filtered.map((v) => {
             const prod = productMap.get(v.product_id);
             return (
               <article
                 key={v.id}
-                className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-[20px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#262626] dark:text-white">
                     <GitBranch className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
                         {prod?.name || v.product_id}
                       </p>
-                      <span className="font-mono-tabular rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
+                      <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
                         v{v.version}
                       </span>
-                      {v.is_current && <AdminStatusBadge label="current" emphasis="solid" />}
-                      <AdminStatusBadge label={v.status} />
+                      <AdminStatusBadge
+                        label={v.is_current ? 'current' : v.status}
+                        emphasis={v.is_current ? 'solid' : 'subtle'}
+                      />
                     </div>
                     <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
                       {v.file_name} · {v.file_size_label} · {v.release_date}
                     </p>
-                    <p className="mt-1 line-clamp-1 text-[12px] text-[#737373] dark:text-[#808080]">
-                      {v.release_notes || 'No release notes.'}
-                    </p>
+                    {v.release_notes && (
+                      <p className="mt-1 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                        {v.release_notes}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -294,12 +367,7 @@ export const VersionsReleasesPage: React.FC = () => {
       {/* Upload New Release Modal */}
       <AdminDrawerModal
         open={uploadOpen}
-        title="Upload New Release Binary"
-        subtitle={
-          selectedUploadProduct?.category === 'apps'
-            ? 'Apps strictly require compiled .apk packages (.aab rejected).'
-            : 'Uploaded to Google Drive Versions/ folder.'
-        }
+        title="Upload Release"
         onClose={() => setUploadOpen(false)}
       >
         <form onSubmit={handleUploadRelease} className="space-y-4">
@@ -313,12 +381,13 @@ export const VersionsReleasesPage: React.FC = () => {
                 setTargetProductId(e.target.value);
                 setUploadError(null);
                 setNewFile(null);
+                setCompileTarget('ORIGINAL');
               }}
               className="mt-1.5 min-h-[44px] w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.category} · current v{p.version})
+                  {p.name} ({p.category} · v{p.version})
                 </option>
               ))}
             </select>
@@ -351,10 +420,10 @@ export const VersionsReleasesPage: React.FC = () => {
             />
           </div>
 
-          <div className="rounded-[20px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
+          <div className="space-y-3 rounded-[20px] bg-[#F5F5F5] p-4 dark:bg-[#1E1E1E]">
             <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]">
               <Upload className="h-3.5 w-3.5" />
-              <span>{newFile ? newFile.name : 'Choose Release File'}</span>
+              <span className="max-w-[220px] truncate">{newFile ? newFile.name : 'Choose Release File'}</span>
               <input
                 type="file"
                 accept={
@@ -365,16 +434,36 @@ export const VersionsReleasesPage: React.FC = () => {
                       )
                     : undefined
                 }
-                onChange={(e) => {
-                  const file = e.target.files?.[0] ?? null;
-                  setNewFile(file);
-                  setUploadError(null);
-                }}
+                onChange={(e) => handleSelectReleaseFile(e.target.files?.[0] ?? null)}
                 className="sr-only"
               />
             </label>
+
+            {newFile && availableCompileTargets.length > 0 && (
+              <div>
+                <label className="text-[11px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  Format Compilation
+                </label>
+                <select
+                  aria-label="Compilation output format"
+                  value={compileTarget}
+                  onChange={(e) => setCompileTarget(e.target.value)}
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-[#E5E5E5] bg-white px-3 text-[12px] font-semibold text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                >
+                  <option value="ORIGINAL">
+                    Original (.{getExtensionUpper(newFile.name).toLowerCase()})
+                  </option>
+                  {availableCompileTargets.map((t) => (
+                    <option key={t.targetFormat} value={t.targetFormat}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {uploadPct !== null && (
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2E2E2E]">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2E2E2E]">
                 <div
                   className="h-full rounded-full bg-[#090909] transition-all dark:bg-white"
                   style={{ width: `${uploadPct}%` }}
@@ -382,7 +471,7 @@ export const VersionsReleasesPage: React.FC = () => {
               </div>
             )}
             {uploadError && (
-              <p className="mt-2 text-[12px] font-semibold text-[#090909] dark:text-white">
+              <p className="text-[12px] font-semibold text-[#090909] dark:text-white">
                 {uploadError}
               </p>
             )}
@@ -391,7 +480,7 @@ export const VersionsReleasesPage: React.FC = () => {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              disabled={uploadPct !== null}
+              disabled={uploadPct !== null || compiling}
               onClick={() => setUploadOpen(false)}
               className="min-h-[42px] rounded-full bg-[#F5F5F5] px-5 text-[12px] font-semibold text-[#090909] hover:bg-[#EBEBEB] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
             >
@@ -399,10 +488,14 @@ export const VersionsReleasesPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              disabled={uploadPct !== null}
+              disabled={uploadPct !== null || compiling}
               className="min-h-[42px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
             >
-              {uploadPct !== null ? `Uploading ${uploadPct}%` : 'Upload & Publish'}
+              {compiling
+                ? 'Compiling...'
+                : uploadPct !== null
+                ? `Uploading ${uploadPct}%`
+                : 'Upload & Publish'}
             </button>
           </div>
         </form>

@@ -4,30 +4,102 @@ export type ProductTypeId = 'apps' | 'games' | 'books' | 'assets';
 export type MediaKind = 'icon' | 'screenshot' | 'preview' | 'promotional' | 'collection_hero';
 
 export const ALLOWED_PACKAGE_FORMATS: Record<ProductTypeId, readonly string[]> = {
-  apps: ['APK'],
-  games: ['ZIP', 'APK', 'DMG', 'EXE', 'APPIMAGE'],
-  books: ['PDF', 'EPUB', 'MOBI', 'AZW3'],
+  apps: [
+    'APK',
+    'AAB',
+    'XAPK',
+    'APKS',
+    'APKM',
+    'OBB',
+    'EXE',
+    'MSI',
+    'MSIX',
+    'APPX',
+    'APP',
+    'DMG',
+    'PKG',
+    'ZIP',
+  ],
+  games: [
+    'APK',
+    'AAB',
+    'XAPK',
+    'APKS',
+    'APKM',
+    'OBB',
+    'EXE',
+    'MSI',
+    'MSIX',
+    'APPX',
+    'APP',
+    'DMG',
+    'PKG',
+    'APPIMAGE',
+    'ZIP',
+  ],
+  books: [
+    'EPUB',
+    'MOBI',
+    'AZW',
+    'AZW3',
+    'PDF',
+    'KFX',
+    'FB2',
+    'DJVU',
+    'CBR',
+    'CBZ',
+    'TXT',
+    'RTF',
+    'LIT',
+    'IBA',
+  ],
   assets: [
+    'SVG',
+    'DXF',
+    'DWG',
+    'AI',
+    'EPS',
+    'PDF',
+    'PSD',
+    'PSB',
     'PNG',
     'JPG',
     'JPEG',
-    'SVG',
-    'PSD',
-    'AI',
-    'TIFF',
     'WEBP',
-    'OBJ',
-    'FBX',
-    'GLB',
+    'GIF',
+    'TIFF',
+    'BMP',
+    'JSON',
+    'ATLAS',
+    'FLA',
+    'SWF',
+    'MOC3',
     'GLTF',
-    'BLEND',
-    'STL',
+    'GLB',
+    'FBX',
+    'OBJ',
+    'MTL',
     'USD',
     'USDZ',
     'DAE',
+    'VRM',
+    'STL',
+    '3MF',
+    'STEP',
+    'STP',
+    'IGES',
+    'IGS',
+    'PLY',
+    'BLEND',
+    'MA',
+    'MB',
+    'MAX',
+    'C4D',
+    'ZTL',
+    'ZPR',
+    'SKP',
     '3DS',
     'ZIP',
-    'JSON',
     'WAV',
     'FLAC',
     'MP3',
@@ -39,33 +111,78 @@ export const ALLOWED_PACKAGE_FORMATS: Record<ProductTypeId, readonly string[]> =
 
 export const FORMAT_MIME_TYPES: Record<string, string> = {
   APK: 'application/vnd.android.package-archive',
-  ZIP: 'application/zip',
-  DMG: 'application/x-apple-diskimage',
+  AAB: 'application/octet-stream',
+  XAPK: 'application/vnd.android.package-archive',
+  APKS: 'application/zip',
+  APKM: 'application/zip',
+  OBB: 'application/octet-stream',
   EXE: 'application/vnd.microsoft.portable-executable',
+  MSI: 'application/x-msi',
+  MSIX: 'application/msix',
+  APPX: 'application/appx',
+  APP: 'application/octet-stream',
+  DMG: 'application/x-apple-diskimage',
+  PKG: 'application/x-newton-compatible-pkg',
   APPIMAGE: 'application/x-executable',
+  ZIP: 'application/zip',
   PDF: 'application/pdf',
   EPUB: 'application/epub+zip',
   MOBI: 'application/x-mobipocket-ebook',
+  AZW: 'application/vnd.amazon.ebook',
   AZW3: 'application/vnd.amazon.ebook',
+  KFX: 'application/octet-stream',
+  FB2: 'application/x-fictionbook+xml',
+  DJVU: 'image/vnd.djvu',
+  CBR: 'application/vnd.comicbook-rar',
+  CBZ: 'application/vnd.comicbook+zip',
+  TXT: 'text/plain',
+  RTF: 'application/rtf',
+  LIT: 'application/x-ms-reader',
+  IBA: 'application/x-ibooks+zip',
   PNG: 'image/png',
   JPG: 'image/jpeg',
   JPEG: 'image/jpeg',
   SVG: 'image/svg+xml',
   WEBP: 'image/webp',
-  PSD: 'image/vnd.adobe.photoshop',
-  AI: 'application/postscript',
+  GIF: 'image/gif',
+  BMP: 'image/bmp',
   TIFF: 'image/tiff',
+  PSD: 'image/vnd.adobe.photoshop',
+  PSB: 'image/vnd.adobe.photoshop',
+  AI: 'application/postscript',
+  EPS: 'application/postscript',
+  DXF: 'image/vnd.dxf',
+  DWG: 'image/vnd.dwg',
+  JSON: 'application/json',
+  ATLAS: 'text/plain',
+  FLA: 'application/octet-stream',
+  SWF: 'application/x-shockwave-flash',
+  MOC3: 'application/octet-stream',
   OBJ: 'model/obj',
+  MTL: 'model/mtl',
   FBX: 'application/octet-stream',
   GLB: 'model/gltf-binary',
   GLTF: 'model/gltf+json',
   BLEND: 'application/x-blender',
   STL: 'model/stl',
+  '3MF': 'model/3mf',
   USD: 'model/vnd.usd',
   USDZ: 'model/vnd.usdz+zip',
   DAE: 'model/vnd.collada+xml',
+  VRM: 'model/gltf-binary',
+  STEP: 'model/step',
+  STP: 'model/step',
+  IGES: 'model/iges',
+  IGS: 'model/iges',
+  PLY: 'model/ply',
+  MA: 'application/octet-stream',
+  MB: 'application/octet-stream',
+  MAX: 'application/octet-stream',
+  C4D: 'application/octet-stream',
+  ZTL: 'application/octet-stream',
+  ZPR: 'application/octet-stream',
+  SKP: 'application/vnd.sketchup.skp',
   '3DS': 'application/x-3ds',
-  JSON: 'application/json',
   WAV: 'audio/wav',
   FLAC: 'audio/flac',
   MP3: 'audio/mpeg',
@@ -119,6 +236,21 @@ function hasZipSignature(bytes: Uint8Array): boolean {
   );
 }
 
+const ZIP_CONTAINER_FORMATS = new Set([
+  'ZIP',
+  'AAB',
+  'XAPK',
+  'APKS',
+  'APKM',
+  'MSIX',
+  'APPX',
+  'EPUB',
+  'CBZ',
+  'USDZ',
+  '3MF',
+  'IBA',
+]);
+
 export function validateApkHeaderBytes(bytes: Uint8Array): { valid: boolean; error?: string } {
   if (!hasZipSignature(bytes)) {
     return {
@@ -130,7 +262,7 @@ export function validateApkHeaderBytes(bytes: Uint8Array): { valid: boolean; err
   if (containsAscii(bytes, 'BundleConfig.pb') || containsAscii(bytes, 'base/manifest/AndroidManifest.xml')) {
     return {
       valid: false,
-      error: 'Android App Bundle (.aab) packages are not accepted. Upload a compiled release .apk.',
+      error: 'Android App Bundle (.aab) structure detected inside .apk filename. Upload with .aab extension or compile to .apk.',
     };
   }
   if (!containsAscii(bytes, 'AndroidManifest.xml')) {
@@ -157,32 +289,13 @@ export function validatePackageExtensionAndHeader(
     };
   }
 
-  if (productType === 'apps') {
-    if (ext === 'AAB') {
-      return {
-        valid: false,
-        format: ext,
-        mimeType: 'application/octet-stream',
-        error: 'Android App Bundles (.aab) are not allowed for Apps. Upload a release .apk file.',
-      };
-    }
-    if (ext !== 'APK') {
-      return {
-        valid: false,
-        format: ext,
-        mimeType: 'application/octet-stream',
-        error: `Format .${ext.toLowerCase()} is not allowed for Apps. Only release .apk files are permitted.`,
-      };
-    }
-  }
-
   const allowed = ALLOWED_PACKAGE_FORMATS[productType] ?? [];
   if (!allowed.includes(ext)) {
     return {
       valid: false,
       format: ext,
       mimeType: 'application/octet-stream',
-      error: `Format .${ext.toLowerCase()} is not allowed for ${productType}. Allowed formats: ${allowed.join(', ')}.`,
+      error: `Format .${ext.toLowerCase()} is not allowed for ${productType}.`,
     };
   }
 
@@ -197,12 +310,12 @@ export function validatePackageExtensionAndHeader(
           error: apkCheck.error,
         };
       }
-    } else if (ext === 'ZIP' || ext === 'EPUB' || ext === 'USDZ') {
+    } else if (ZIP_CONTAINER_FORMATS.has(ext)) {
       if (!hasZipSignature(headerBytes)) {
         return {
           valid: false,
           format: ext,
-          mimeType: FORMAT_MIME_TYPES[ext],
+          mimeType: FORMAT_MIME_TYPES[ext] ?? 'application/zip',
           error: `File signature does not match a valid .${ext.toLowerCase()} archive.`,
         };
       }
@@ -234,24 +347,67 @@ export function validatePackageExtensionAndHeader(
       if (!isWebpBytes(headerBytes)) {
         return { valid: false, format: ext, mimeType: 'image/webp', error: 'Invalid WebP file header.' };
       }
+    } else if (ext === 'GIF') {
+      if (!(startsWithAscii(headerBytes, 'GIF87a') || startsWithAscii(headerBytes, 'GIF89a'))) {
+        return { valid: false, format: ext, mimeType: 'image/gif', error: 'Invalid GIF file header.' };
+      }
+    } else if (ext === 'BMP') {
+      if (!startsWithAscii(headerBytes, 'BM')) {
+        return { valid: false, format: ext, mimeType: 'image/bmp', error: 'Invalid BMP file header.' };
+      }
+    } else if (ext === 'TIFF') {
+      if (
+        !(
+          (headerBytes[0] === 0x49 && headerBytes[1] === 0x49 && headerBytes[2] === 0x2a && headerBytes[3] === 0x00) ||
+          (headerBytes[0] === 0x4d && headerBytes[1] === 0x4d && headerBytes[2] === 0x00 && headerBytes[3] === 0x2a)
+        )
+      ) {
+        return { valid: false, format: ext, mimeType: 'image/tiff', error: 'Invalid TIFF file header.' };
+      }
     } else if (ext === 'EXE') {
       if (!(headerBytes[0] === 0x4d && headerBytes[1] === 0x5a)) {
         return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.EXE, error: 'Invalid Windows EXE header.' };
       }
-    } else if (ext === 'GLB') {
-      if (!startsWithAscii(headerBytes, 'glTF')) {
-        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.GLB, error: 'Invalid binary glTF (.glb) header.' };
+    } else if (ext === 'MSI') {
+      if (!(headerBytes[0] === 0xd0 && headerBytes[1] === 0xcf && headerBytes[2] === 0x11 && headerBytes[3] === 0xe0)) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.MSI, error: 'Invalid Windows MSI header.' };
       }
-    } else if (ext === 'PSD') {
+    } else if (ext === 'GLB' || ext === 'VRM') {
+      if (!startsWithAscii(headerBytes, 'glTF')) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES[ext], error: `Invalid binary .${ext.toLowerCase()} header.` };
+      }
+    } else if (ext === 'PSD' || ext === 'PSB') {
       if (!startsWithAscii(headerBytes, '8BPS')) {
-        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.PSD, error: 'Invalid Adobe Photoshop (.psd) header.' };
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES[ext], error: `Invalid Adobe .${ext.toLowerCase()} header.` };
       }
     } else if (ext === 'BLEND') {
-      if (!startsWithAscii(headerBytes, 'BLENDER')) {
+      if (
+        !(
+          startsWithAscii(headerBytes, 'BLENDER') ||
+          (headerBytes[0] === 0x1f && headerBytes[1] === 0x8b) ||
+          (headerBytes[0] === 0x28 && headerBytes[1] === 0xb5 && headerBytes[2] === 0x2f && headerBytes[3] === 0xfd)
+        )
+      ) {
         return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.BLEND, error: 'Invalid Blender (.blend) header.' };
       }
+    } else if (ext === 'SWF') {
+      if (!(startsWithAscii(headerBytes, 'FWS') || startsWithAscii(headerBytes, 'CWS') || startsWithAscii(headerBytes, 'ZWS'))) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.SWF, error: 'Invalid Flash SWF signature.' };
+      }
+    } else if (ext === 'CBR') {
+      if (!(startsWithAscii(headerBytes, 'Rar!') || hasZipSignature(headerBytes))) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.CBR, error: 'Invalid CBR archive header.' };
+      }
+    } else if (ext === 'DJVU') {
+      if (!startsWithAscii(headerBytes, 'AT&TFORM')) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.DJVU, error: 'Invalid DjVu signature.' };
+      }
+    } else if (ext === 'RTF') {
+      if (!startsWithAscii(headerBytes, '{\\rtf')) {
+        return { valid: false, format: ext, mimeType: FORMAT_MIME_TYPES.RTF, error: 'Invalid RTF signature.' };
+      }
     } else if (ext === 'SVG') {
-      const text = new TextDecoder().decode(headerBytes.slice(0, Math.min(headerBytes.length, 4096)));
+      const text = new TextDecoder().decode(headerBytes.slice(0, Math.min(headerBytes.length, 8192)));
       if (!/<svg[\s>]/i.test(text)) {
         return { valid: false, format: ext, mimeType: 'image/svg+xml', error: 'Invalid SVG document.' };
       }

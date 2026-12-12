@@ -65,45 +65,34 @@ export const AdminSecurityPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Admin & Security"
-        subtitle="Authorized Admin identity, mandatory 8-digit OTP 2FA, and verified session controls."
-      />
+      <AdminPageHeader title="Admin & Security" />
 
       {error && <AdminErrorBanner message={error} onRetry={loadSecurity} />}
 
-      {/* Account & Mandatory 2FA Card */}
+      {/* Account & Mandatory 2FA Summary */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
+        <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
               Authorized Admin
             </p>
-            <AdminStatusBadge label="Role: Admin" emphasis="solid" />
+            <AdminStatusBadge label="Admin" emphasis="solid" />
           </div>
-          <p className="mt-2 truncate text-[15px] font-bold text-[#090909] dark:text-white">
+          <p className="mt-2 truncate text-[14px] font-bold text-[#090909] dark:text-white">
             {overview?.account.email || currentUser?.email}
-          </p>
-          <p className="mt-1 text-[12px] text-[#737373] dark:text-[#808080]">
-            Strict separation enforced by database triggers and RLS. Regular users cannot access{' '}
-            <span className="font-mono-tabular">/admin/*</span> or elevate roles.
           </p>
         </div>
 
-        <div className="rounded-[24px] border border-[#E5E5E5] bg-white p-5 dark:border-[#242424] dark:bg-[#141414]">
+        <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414]">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#090909] dark:text-white">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#737373] dark:text-[#808080]">
               <Lock className="h-3.5 w-3.5" />
-              <span>Mandatory 2FA</span>
+              <span>Two-Factor Auth</span>
             </div>
-            <AdminStatusBadge label="Always Enabled" emphasis="solid" />
+            <AdminStatusBadge label="Enforced" emphasis="solid" />
           </div>
           <p className="mt-2 text-[14px] font-bold text-[#090909] dark:text-white">
-            8-Digit Email OTP Verification Required
-          </p>
-          <p className="mt-1 text-[12px] text-[#737373] dark:text-[#808080]">
-            Cannot be disabled. Codes expire after 5 minutes, are single-use, and are stored solely
-            as HMAC hashes.
+            8-Digit Email OTP (5 min TTL)
           </p>
         </div>
       </section>
@@ -220,7 +209,7 @@ export const AdminSecurityPage: React.FC = () => {
               <span className="truncate font-semibold text-[#090909] dark:text-white">
                 {log.action} · {log.targetName}
               </span>
-              <span className="font-mono-tabular shrink-0 rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]">
+              <span className="font-mono-tabular shrink-0 text-[11px] text-[#737373] dark:text-[#808080]">
                 {formatShortDateTime(log.timestamp)}
               </span>
             </div>

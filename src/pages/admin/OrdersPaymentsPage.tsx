@@ -3,7 +3,7 @@ import { Receipt, RotateCcw } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, OrderPaymentStatus } from '../../types/store';
-import { formatPrice } from '../../utils/catalog';
+import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
   AdminConfirmDialog,
   AdminDrawerModal,
@@ -50,8 +50,11 @@ export const OrdersPaymentsPage: React.FC = () => {
   const summary = useMemo(() => {
     const paid = orders.filter((o) => o.paymentStatus === 'paid');
     const refunded = orders.filter((o) => o.paymentStatus === 'refunded');
-    const paidRevenue = paid.reduce((s, o) => s + o.priceCents, 0);
-    const refundedTotal = refunded.reduce((s, o) => s + o.priceCents, 0);
+    const paidRevenue = paid.reduce((s, o) => s + Math.max(0, toFiniteNumber(o.priceCents, 0)), 0);
+    const refundedTotal = refunded.reduce(
+      (s, o) => s + Math.max(0, toFiniteNumber(o.priceCents, 0)),
+      0
+    );
     return {
       totalOrders: orders.length,
       paidCount: paid.length,
@@ -92,10 +95,7 @@ export const OrdersPaymentsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Orders & Payments"
-        subtitle="Real server-recorded purchases, payment references, receipts, and refund management."
-      />
+      <AdminPageHeader title="Orders & Payments" />
 
       <AdminStatStrip
         columns={4}

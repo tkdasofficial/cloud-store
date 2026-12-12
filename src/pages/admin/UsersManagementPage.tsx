@@ -3,7 +3,7 @@ import { Shield, UserCheck, UserX } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AccountModerationStatus, AdminUserDirectoryItem } from '../../types/store';
-import { formatPrice } from '../../utils/catalog';
+import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
   AdminConfirmDialog,
   AdminDrawerModal,
@@ -149,10 +149,7 @@ export const UsersManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Users"
-        subtitle="Inspect registered member accounts, download activity, and enforce account restrictions."
-      />
+      <AdminPageHeader title="Users" />
 
       <AdminStatStrip
         columns={4}
@@ -209,21 +206,17 @@ export const UsersManagementPage: React.FC = () => {
               className="flex flex-col gap-3 rounded-[22px] border border-[#E5E5E5] bg-white p-4 dark:border-[#242424] dark:bg-[#141414] sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">{user.fullName}</h2>
                   {user.role === 'admin' && <AdminStatusBadge label="admin" emphasis="solid" />}
-                  <AdminStatusBadge
-                    label={user.status}
-                    emphasis={user.status === 'active' ? 'subtle' : 'solid'}
-                  />
-                  {user.verified && <AdminStatusBadge label="verified" />}
+                  {user.status !== 'active' && <AdminStatusBadge label={user.status} emphasis="solid" />}
                 </div>
                 <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
-                  {user.email}
+                  {user.email}{user.verified ? ' · Verified' : ''}
                 </p>
                 <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
-                  Joined {formatShortDate(user.createdAt)} · {user.downloadCount} downloads ·{' '}
-                  {user.purchaseCount} orders ({formatPrice(user.totalSpentCents)})
+                  Joined {formatShortDate(user.createdAt)} · {toFiniteNumber(user.downloadCount, 0)} downloads ·{' '}
+                  {toFiniteNumber(user.purchaseCount, 0)} orders ({formatPrice(toFiniteNumber(user.totalSpentCents, 0))})
                 </p>
               </div>
 
@@ -397,7 +390,7 @@ export const UsersManagementPage: React.FC = () => {
                               {p.product_name} · {p.receipt_code}
                             </span>
                             <span className="font-mono-tabular shrink-0 text-[11px] font-bold text-[#090909] dark:text-white">
-                              {formatPrice(p.price_cents)}
+                              {formatPrice(toFiniteNumber(p.price_cents, 0))}
                             </span>
                           </div>
                         ))}

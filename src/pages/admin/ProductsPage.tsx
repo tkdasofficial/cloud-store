@@ -106,7 +106,6 @@ export const ProductsPage: React.FC = () => {
     <div className="space-y-5">
       <AdminPageHeader
         title="Products"
-        subtitle={`${products.length} catalog listings synced with Supabase & Google Drive.`}
         action={
           <button
             type="button"
@@ -207,7 +206,7 @@ export const ProductsPage: React.FC = () => {
                     <ProductArtwork product={product} aspect="square" className="h-full w-full" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
                         {product.name}
                       </h2>
@@ -216,17 +215,15 @@ export const ProductsPage: React.FC = () => {
                         emphasis={product.status === 'published' ? 'solid' : 'subtle'}
                       />
                     </div>
-                    <p className="mt-0.5 truncate text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                    <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#808080]">
                       <span className="capitalize">{product.category}</span> · {product.subCategory} ·{' '}
                       <span className="font-mono-tabular">v{product.version}</span> ·{' '}
                       <span className="font-semibold text-[#090909] dark:text-white">
                         {formatPrice(product.priceCents)}
                       </span>
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#808080]">
                       {product.downloadAvailable
-                        ? `Package: ${product.fileName || 'Uploaded'} (${product.downloadSize})`
-                        : 'No package binary uploaded'}
+                        ? ` · ${product.fileName || 'Ready'} (${product.downloadSize})`
+                        : ' · Missing binary'}
                     </p>
                   </div>
                 </div>
@@ -407,7 +404,7 @@ export const ProductsPage: React.FC = () => {
                 }}
                 className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
               >
-                Open 8-Step Editor
+                Open Editor
               </button>
             </div>
           </div>
