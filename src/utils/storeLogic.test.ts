@@ -9,6 +9,8 @@ import {
   replaceHistoryEntry,
   resolveBackAction,
   resolveInitialActivePath,
+  resolveLegacyRedirect,
+  sanitizeInternalPath,
   shouldShowBottomNav,
   shouldShowGlobalHeader,
   syncPopHistoryEntry,
@@ -178,7 +180,7 @@ const sampleProducts: Product[] = [
 ];
 
 test('navigation visibility rules strictly follow primary vs secondary routes', () => {
-  assert.equal(shouldShowBottomNav('/', false, false), true);
+  assert.equal(shouldShowBottomNav('/', false, false), false);
   assert.equal(shouldShowBottomNav('/apps', false, false), true);
   assert.equal(shouldShowBottomNav('/games', false, false), true);
   assert.equal(shouldShowBottomNav('/books', false, false), true);
@@ -187,7 +189,7 @@ test('navigation visibility rules strictly follow primary vs secondary routes', 
 
   // Hidden states
   assert.equal(shouldShowBottomNav('/search', true, false), false);
-  assert.equal(shouldShowBottomNav('/', false, true), false);
+  assert.equal(shouldShowBottomNav('/apps', false, true), false);
   assert.equal(shouldShowBottomNav('/search/results', false, false), false);
   assert.equal(shouldShowBottomNav('/product/app-1', false, false), false);
   assert.equal(shouldShowBottomNav('/account', false, false), false);
@@ -195,7 +197,8 @@ test('navigation visibility rules strictly follow primary vs secondary routes', 
   assert.equal(shouldShowBottomNav('/auth/verify', false, false), false);
   assert.equal(shouldShowBottomNav('/admin', false, false), false);
 
-  assert.equal(shouldShowGlobalHeader('/'), true);
+  assert.equal(shouldShowGlobalHeader('/apps'), true);
+  assert.equal(shouldShowGlobalHeader('/'), false);
   assert.equal(shouldShowGlobalHeader('/search'), false);
   assert.equal(getActiveNavTab('/games'), 'games');
   assert.equal(getActiveNavTab('/'), null);
@@ -706,7 +709,8 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
     '/admin/dashboard',
     '/admin/products',
     '/auth',
-    '/auth/login',
+    '/auth/verify',
+    '/auth/getting-started',
     '/auth/security',
     '/account',
     '/settings',
@@ -721,8 +725,8 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
     assert.equal(seo.schemaOrg, null, `${route} must not emit JSON-LD`);
   }
 
-  // Legal pages hide marketplace header/bottom bar
-  for (const legalPath of ['/privacy-policy', '/terms-of-service', '/contact']) {
+  // Legal, support, and FAQ pages hide marketplace header/bottom bar
+  for (const legalPath of ['/privacy-policy', '/terms-service', '/support', '/faq']) {
     assert.equal(shouldShowBottomNav(legalPath, false, false), false);
     assert.equal(shouldShowGlobalHeader(legalPath), false);
   }
@@ -764,7 +768,7 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
   const directLegal = createInitialHistory('/privacy-policy');
   assert.deepEqual(resolveBackAction(directLegal, '/privacy-policy'), {
     type: 'navigate',
-    target: '/',
+    target: '/apps',
     replace: true,
   });
 
@@ -790,11 +794,11 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
     { type: 'navigate', target: '/search', replace: true }
   );
 
-  // 4. Leaving /account after signing in skips /auth instead of bouncing back into login form
+  // 4. Leaving /account after signing in skips /auth instead of bouncing back into OTP flow
   let authFlow = createInitialHistory('/apps');
   authFlow = pushHistoryEntry(authFlow, '/account').state;
   authFlow = pushHistoryEntry(authFlow, '/auth').state;
-  authFlow = pushHistoryEntry(authFlow, '/auth/login').state;
+  authFlow = pushHistoryEntry(authFlow, '/auth/verify').state;
   authFlow = replaceHistoryEntry(authFlow, '/account');
   assert.deepEqual(resolveBackAction(authFlow, '/account'), {
     type: 'navigate',
@@ -802,7 +806,23 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
     replace: true,
   });
 
-  // 5. Pop synchronization restores exact stack index
+  // 5. Legacy route redirects and safe internal return-path sanitization
+  assert.equal(resolveLegacyRedirect('/'), '/apps');
+  assert.equal(resolveLegacyRedirect('/auth/login'), '/auth');
+  assert.equal(resolveLegacyRedirect('/auth/signup'), '/auth');
+  assert.equal(resolveLegacyRedirect('/auth/forgot-password'), '/auth');
+  assert.equal(resolveLegacyRedirect('/auth/reset-password'), '/auth');
+  assert.equal(resolveLegacyRedirect('/terms-of-service'), '/terms-service');
+  assert.equal(resolveLegacyRedirect('/contact'), '/support');
+  assert.equal(resolveLegacyRedirect('/faq'), null);
+
+  assert.equal(sanitizeInternalPath('/product/app-1'), '/product/app-1');
+  assert.equal(sanitizeInternalPath('/'), '/apps');
+  assert.equal(sanitizeInternalPath('https://evil.example'), '/apps');
+  assert.equal(sanitizeInternalPath('//evil.example'), '/apps');
+  assert.equal(sanitizeInternalPath('/auth/verify'), '/apps');
+
+  // 6. Pop synchronization restores exact stack index
   const popped = syncPopHistoryEntry(searchHist, '/search', 0);
   assert.equal(popped.index, 0);
   assert.equal(getDefaultBackFallback('/admin/products/123/edit'), '/admin/products');
@@ -826,8 +846,8 @@ test('supported platforms strictly normalize to Android, Windows, and macOS', ()
   ]);
 });
 
-test('last active page persistence restores storefront routes cleanly without overriding deep links or auth/admin routes', () => {
-  assert.equal(isRestorableActiveRoute('/'), true);
+test('app launch always redirects root to /apps while preserving explicit deep links', () => {
+  assert.equal(isRestorableActiveRoute('/'), false);
   assert.equal(isRestorableActiveRoute('/games'), true);
   assert.equal(isRestorableActiveRoute('/apps'), true);
   assert.equal(isRestorableActiveRoute('/books'), true);
@@ -836,27 +856,27 @@ test('last active page persistence restores storefront routes cleanly without ov
   assert.equal(isRestorableActiveRoute('/product/game-1'), true);
   assert.equal(isRestorableActiveRoute('/account'), true);
   assert.equal(isRestorableActiveRoute('/auth'), false);
-  assert.equal(isRestorableActiveRoute('/auth/login'), false);
+  assert.equal(isRestorableActiveRoute('/auth/verify'), false);
+  assert.equal(isRestorableActiveRoute('/auth/getting-started'), false);
   assert.equal(isRestorableActiveRoute('/admin/dashboard'), false);
   assert.equal(isRestorableActiveRoute('/unknown-route'), false);
 
-  // Opening root '/' restores last saved active page
-  assert.equal(resolveInitialActivePath('/', '/games'), '/games');
-  assert.equal(resolveInitialActivePath('/', '/books'), '/books');
-  assert.equal(resolveInitialActivePath('/', '/product/app-1'), '/product/app-1');
-
-  // Invalid or excluded saved routes safely fall back to '/'
-  assert.equal(resolveInitialActivePath('/', '/auth/login'), '/');
-  assert.equal(resolveInitialActivePath('/', '/admin/dashboard'), '/');
-  assert.equal(resolveInitialActivePath('/', null), '/');
-
-  // Explicit deep links and password recovery hashes are never overridden
-  assert.equal(resolveInitialActivePath('/apps', '/games'), '/apps');
-  assert.equal(resolveInitialActivePath('/product/book-1', '/games'), '/product/book-1');
+  // First time and every launch at '/' always lands on '/apps'
+  assert.equal(resolveInitialActivePath('/', null), '/apps');
+  assert.equal(resolveInitialActivePath('/', '/games'), '/apps');
+  assert.equal(resolveInitialActivePath('/', '/books'), '/apps');
+  assert.equal(resolveInitialActivePath('/', '/product/app-1'), '/apps');
+  assert.equal(resolveInitialActivePath('/', '/auth/verify'), '/apps');
+  assert.equal(resolveInitialActivePath('/', '/admin/dashboard'), '/apps');
   assert.equal(
     resolveInitialActivePath('/', '/games', '#access_token=abc&type=recovery'),
-    '/'
+    '/apps'
   );
+
+  // Explicit deep links remain accessible
+  assert.equal(resolveInitialActivePath('/apps', '/games'), '/apps');
+  assert.equal(resolveInitialActivePath('/product/book-1', '/games'), '/product/book-1');
+  assert.equal(resolveInitialActivePath('/auth/login', null), '/auth');
 });
 
 test('multi-word search queries like Adventure Survival return relevant apps, games, books, and assets automatically', () => {

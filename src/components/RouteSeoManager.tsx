@@ -63,7 +63,7 @@ function upsertJsonLd(schema: Record<string, unknown> | null): void {
 }
 
 export const RouteSeoManager: React.FC = () => {
-  const { pathname, getProductById, searchState, resolvedTheme } = useStore();
+  const { pathname, getProductById, searchState, resolvedTheme, storeConfig } = useStore();
   const normalized = normalizePathname(pathname);
   const product = normalized.startsWith('/product/')
     ? getProductById(normalized.replace('/product/', ''))
@@ -74,6 +74,7 @@ export const RouteSeoManager: React.FC = () => {
       product,
       searchQuery: normalized === '/search/results' ? searchState.query : undefined,
       origin: typeof window !== 'undefined' ? window.location.origin : '',
+      storeConfig,
     });
 
     document.title = seo.title;
@@ -103,7 +104,7 @@ export const RouteSeoManager: React.FC = () => {
 
     upsertCanonicalLink(seo.canonicalUrl);
     upsertJsonLd(seo.schemaOrg);
-  }, [normalized, product, searchState.query, resolvedTheme]);
+  }, [normalized, product, searchState.query, resolvedTheme, storeConfig]);
 
   return null;
 };

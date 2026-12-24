@@ -1,8 +1,9 @@
 export type PrimaryNavTab = 'apps' | 'games' | 'search' | 'books' | 'assets';
 
 export const LAST_ACTIVE_PAGE_STORAGE_KEY = 'heaven_store_last_active_page_v1';
+export const DEFAULT_HOME_PATH = '/apps';
 
-const MAIN_BROWSING_PATHS = new Set(['/', '/apps', '/games', '/books', '/assets']);
+const MAIN_BROWSING_PATHS = new Set(['/apps', '/games', '/books', '/assets']);
 
 export function normalizePathname(pathname: string): string {
   if (!pathname) return '/';
@@ -13,7 +14,6 @@ export function normalizePathname(pathname: string): string {
 export function isRestorableActiveRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (
-    clean === '/' ||
     clean === '/apps' ||
     clean === '/games' ||
     clean === '/books' ||
@@ -26,8 +26,9 @@ export function isRestorableActiveRoute(pathname: string): boolean {
     clean === '/purchases' ||
     clean === '/wishlist' ||
     clean === '/privacy-policy' ||
-    clean === '/terms-of-service' ||
-    clean === '/contact'
+    clean === '/terms-service' ||
+    clean === '/support' ||
+    clean === '/faq'
   ) {
     return true;
   }
@@ -37,20 +38,48 @@ export function isRestorableActiveRoute(pathname: string): boolean {
   return false;
 }
 
+export function sanitizeInternalPath(
+  candidate: string | null | undefined,
+  fallback = DEFAULT_HOME_PATH
+): string {
+  const raw = String(candidate ?? '').trim();
+  if (!raw) return fallback;
+  if (!raw.startsWith('/') || raw.startsWith('//')) return fallback;
+  if (/^[a-z]+:/i.test(raw) || raw.includes('\\')) return fallback;
+  const normalized = normalizePathname(raw);
+  if (normalized === '/') return DEFAULT_HOME_PATH;
+  if (isAuthPath(normalized)) return fallback;
+  return normalized;
+}
+
+export function resolveLegacyRedirect(pathname: string): string | null {
+  const clean = normalizePathname(pathname);
+  if (clean === '/') return DEFAULT_HOME_PATH;
+  if (
+    clean === '/auth/login' ||
+    clean === '/auth/signup' ||
+    clean === '/auth/forgot-password' ||
+    clean === '/auth/reset-password'
+  ) {
+    return '/auth';
+  }
+  if (clean === '/terms-of-service') return '/terms-service';
+  if (clean === '/contact') return '/support';
+  return null;
+}
+
 export function resolveInitialActivePath(
   browserPathname: string,
-  savedLastActivePath: string | null | undefined,
-  locationHash?: string
+  _savedLastActivePath?: string | null,
+  _locationHash?: string
 ): string {
   const browserClean = normalizePathname(browserPathname || '/');
-  if (locationHash && locationHash.includes('type=recovery')) {
-    return browserClean;
+  if (browserClean === '/') {
+    return DEFAULT_HOME_PATH;
   }
-  if (browserClean === '/' && savedLastActivePath) {
-    const savedClean = normalizePathname(savedLastActivePath);
-    if (isRestorableActiveRoute(savedClean)) {
-      return savedClean;
-    }
+  const legacy = resolveLegacyRedirect(browserClean);
+  if (legacy) {
+    return legacy;
   }
   return browserClean;
 }
@@ -105,7 +134,7 @@ export function getDefaultBackFallback(pathname: string, productCategory?: strin
     ) {
       return `/${productCategory}`;
     }
-    return '/';
+    return DEFAULT_HOME_PATH;
   }
   if (
     normalized === '/settings' ||
@@ -115,23 +144,22 @@ export function getDefaultBackFallback(pathname: string, productCategory?: strin
   ) {
     return '/account';
   }
-  if (normalized === '/account') return '/';
-  if (normalized === '/auth') return '/account';
-  if (normalized === '/auth/login' || normalized === '/auth/signup') return '/auth';
-  if (normalized === '/auth/verify') return '/auth/signup';
-  if (normalized === '/auth/forgot-password') return '/auth/login';
-  if (normalized === '/auth/reset-password') return '/auth/forgot-password';
+  if (normalized === '/account') return DEFAULT_HOME_PATH;
+  if (normalized === '/auth') return DEFAULT_HOME_PATH;
+  if (normalized === '/auth/verify') return '/auth';
+  if (normalized === '/auth/getting-started') return '/auth/verify';
   if (normalized === '/auth/security') return '/auth';
   if (normalized.startsWith('/admin/products/')) return '/admin/products';
   if (normalized.startsWith('/admin/')) return '/admin/dashboard';
   if (
     normalized === '/privacy-policy' ||
-    normalized === '/terms-of-service' ||
-    normalized === '/contact'
+    normalized === '/terms-service' ||
+    normalized === '/support' ||
+    normalized === '/faq'
   ) {
-    return '/';
+    return DEFAULT_HOME_PATH;
   }
-  return '/';
+  return DEFAULT_HOME_PATH;
 }
 
 export interface InAppHistoryState {

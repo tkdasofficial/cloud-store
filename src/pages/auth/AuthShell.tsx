@@ -18,9 +18,10 @@ export const AuthShell: React.FC<AuthShellProps> = ({
   children,
 }) => {
   const { goBack } = useStore();
+
   return (
     <div className="min-h-screen bg-white px-4 py-6 dark:bg-[#090909] sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-md rounded-[32px] bg-[#F5F5F5] p-5 sm:border sm:border-[#E5E5E5] sm:bg-white sm:p-8 sm:shadow-sm dark:bg-[#090909] dark:sm:border-[#242424] dark:sm:bg-[#141414]">
+      <div className="mx-auto max-w-md rounded-[28px] border border-[#E5E5E5] bg-white p-5 sm:p-8 dark:border-[#242424] dark:bg-[#141414]">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -34,20 +35,21 @@ export const AuthShell: React.FC<AuthShellProps> = ({
               }
             }}
             aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#EBEBEB] text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
+            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <span className="font-display text-[13px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
+
+          <span className="font-display text-[14px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
             Cloud Store
           </span>
         </div>
 
         <div className="mt-7">
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white">
+          <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[26px]">
             {title}
           </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#737373] dark:text-[#B3B3B3]">
+          <p className="mt-2 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
             {subtitle}
           </p>
         </div>

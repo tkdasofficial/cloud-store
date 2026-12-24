@@ -6,7 +6,10 @@ import type {
   AdminSecurityChallenge,
   DownloadRecord,
   DriveReconcileReport,
-  OtpRecord,
+  FaqCategory,
+  FaqItem,
+  LegalDocument,
+  PendingIntendedAction,
   Product,
   ProductCategory,
   ProductMediaItem,
@@ -16,21 +19,26 @@ import type {
   SearchFilters,
   StoreCollection,
   StoreSettings,
+  StoreSystemConfig,
   ThemePreference,
   UserAccount,
 } from '../types/store';
-import { validateEmailFormat, validatePasswordStrength } from '../utils/auth';
+import { validateEmailFormat } from '../utils/auth';
 import { toFiniteNumber } from '../utils/catalog';
+import { normalizeLegalDocument } from '../utils/legalDocs';
 import { normalizeSearchHistory } from '../utils/search';
 import {
+  DEFAULT_HOME_PATH,
   LAST_ACTIVE_PAGE_STORAGE_KEY,
   createInitialHistory,
-  isRestorableActiveRoute,
+  isAuthPath,
   normalizePathname,
   pushHistoryEntry,
   replaceHistoryEntry,
   resolveBackAction,
   resolveInitialActivePath,
+  resolveLegacyRedirect,
+  sanitizeInternalPath,
   syncPopHistoryEntry,
   type InAppHistoryState,
 } from '../utils/navigation';
@@ -65,16 +73,42 @@ const LOCAL_STORAGE_KEYS = {
   lastActivePage: LAST_ACTIVE_PAGE_STORAGE_KEY,
 };
 
+const SESSION_STORAGE_KEYS = {
+  intendedAction: 'heaven_store_intended_action_v1',
+  lastStorefrontPath: 'heaven_store_last_storefront_path_v1',
+  pendingAuthEmail: 'heaven_store_pending_auth_email_v1',
+  pendingOtpChallenge: 'heaven_store_pending_otp_challenge_v1',
+};
+
+export const DEFAULT_STORE_SYSTEM_CONFIG: StoreSystemConfig = {
+  storeName: 'HEAVEN Cloud Store',
+  storeTagline: 'Curated apps, games, books, and digital assets.',
+  logoUrl: '',
+  supportEmail: '',
+  supportAvailability: '',
+  supportInstructions: '',
+  supportFormEnabled: true,
+  minimumAgeYears: 13,
+  allowGuestDownloads: true,
+  maintenanceMode: false,
+  defaultLicenseType: 'HEAVEN Standard Digital License',
+  featuredLimit: 8,
+  showFeaturedCollections: true,
+  requireSignedInPaidDownloads: true,
+};
+
 interface SavedSearchState {
   query: string;
   filters: SearchFilters;
   scrollY: number;
 }
 
-interface PendingSignupPayload {
-  fullName: string;
+export interface UserOtpChallenge {
   email: string;
-  password: string;
+  flow: 'signin' | 'signup';
+  expiresAt: number;
+  resendAvailableAt: number;
+  attemptsRemaining: number;
 }
 
 export interface DriveActionResult {
@@ -144,47 +178,62 @@ interface StoreContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
 
+  // Platform Store Config, Legal & FAQ
+  storeConfig: StoreSystemConfig;
+  legalDocs: Partial<Record<'legal_terms' | 'legal_privacy', LegalDocument>>;
+  faqItems: FaqItem[];
+  publicConfigLoading: boolean;
+  reloadPublicConfig: () => Promise<void>;
+
   // Auth
   users: UserAccount[];
   currentUser: UserAccount | null;
   authLoading: boolean;
   adminSessionVerified: boolean;
   pendingAdminSecurity: AdminSecurityChallenge | null;
-  recoverySessionReady: boolean;
   pendingAuthEmail: string;
   setPendingAuthEmail: (email: string) => void;
-  pendingSignup: PendingSignupPayload | null;
-  otpPurpose: 'signup' | 'reset';
-  activeOtpRecord: OtpRecord | null;
-  simulatedInboxOtp: string | null;
-  startEmailAuth: (email: string) => { nextRoute: '/auth/login' | '/auth/signup' };
-  beginSignup: (
-    payload: PendingSignupPayload
-  ) => Promise<{ ok: boolean; error?: string; autoSignedIn?: boolean }>;
-  loginWithPassword: (
+  pendingOtpChallenge: UserOtpChallenge | null;
+  pendingIntendedAction: PendingIntendedAction | null;
+  requestAuthRedirect: (action?: PendingIntendedAction) => void;
+  clearPendingIntendedAction: () => void;
+  sendUserEmailOtp: (
     email: string,
-    password: string
+    termsAccepted?: boolean
   ) => Promise<{
     ok: boolean;
     error?: string;
+    requiresConsent?: boolean;
+    flow?: 'signin' | 'signup';
+    expiresAt?: number;
+    resendAvailableAt?: number;
+    attemptsRemaining?: number;
+  }>;
+  verifyUserEmailOtp: (
+    email: string,
+    code: string
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    code?: string;
+    attemptsRemaining?: number;
+    nextRoute?: string;
     requiresAdminSecurity?: boolean;
+    requiresGettingStarted?: boolean;
+    isNewUser?: boolean;
+  }>;
+  completeUserProfile: (
+    fullName: string,
+    dateOfBirth: string
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
     nextRoute?: string;
   }>;
   issueAdminOtp: () => Promise<{ ok: boolean; error?: string }>;
   verifyAdminOtp: (code: string) => Promise<{ ok: boolean; error?: string }>;
   cancelAdminSecurity: () => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
-  completePasswordRecoverySession: (
-    newPassword: string
-  ) => Promise<{ ok: boolean; error?: string }>;
-  resendOtp: () => Promise<{ ok: boolean; error?: string }>;
-  verifyOtpAndComplete: (
-    code: string,
-    newPassword?: string,
-    emailOverride?: string
-  ) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => void;
-  changePassword: (currentPwd: string, nextPwd: string) => Promise<{ ok: boolean; error?: string }>;
   deleteCurrentAccount: () => void;
 
   // Admin + Google Drive Backend Controls
@@ -237,6 +286,63 @@ function writeJson<T>(key: string, value: T): void {
   }
 }
 
+function readSessionJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSessionJson<T>(key: string, value: T | null): void {
+  try {
+    if (value === null) {
+      sessionStorage.removeItem(key);
+    } else {
+      sessionStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
+function normalizeStoreConfig(raw: Record<string, unknown> | null | undefined): StoreSystemConfig {
+  const src = raw ?? {};
+  const parsedAge = Number(src.minimumAgeYears ?? DEFAULT_STORE_SYSTEM_CONFIG.minimumAgeYears);
+  const minimumAgeYears = Number.isFinite(parsedAge)
+    ? Math.min(21, Math.max(13, Math.round(parsedAge)))
+    : DEFAULT_STORE_SYSTEM_CONFIG.minimumAgeYears;
+  const parsedLimit = Number(src.featuredLimit ?? DEFAULT_STORE_SYSTEM_CONFIG.featuredLimit);
+  const featuredLimit = Number.isFinite(parsedLimit)
+    ? Math.min(24, Math.max(1, Math.round(parsedLimit)))
+    : DEFAULT_STORE_SYSTEM_CONFIG.featuredLimit;
+
+  return {
+    storeName:
+      typeof src.storeName === 'string' && src.storeName.trim()
+        ? src.storeName.trim()
+        : DEFAULT_STORE_SYSTEM_CONFIG.storeName,
+    storeTagline: typeof src.storeTagline === 'string' ? src.storeTagline.trim() : DEFAULT_STORE_SYSTEM_CONFIG.storeTagline,
+    logoUrl: typeof src.logoUrl === 'string' ? src.logoUrl.trim() : '',
+    supportEmail: typeof src.supportEmail === 'string' ? src.supportEmail.trim() : '',
+    supportAvailability: typeof src.supportAvailability === 'string' ? src.supportAvailability.trim() : '',
+    supportInstructions: typeof src.supportInstructions === 'string' ? src.supportInstructions.trim() : '',
+    supportFormEnabled: src.supportFormEnabled !== false,
+    minimumAgeYears,
+    allowGuestDownloads: src.allowGuestDownloads !== false,
+    maintenanceMode: Boolean(src.maintenanceMode),
+    defaultLicenseType:
+      typeof src.defaultLicenseType === 'string' && src.defaultLicenseType.trim()
+        ? src.defaultLicenseType.trim()
+        : DEFAULT_STORE_SYSTEM_CONFIG.defaultLicenseType,
+    featuredLimit,
+    showFeaturedCollections: src.showFeaturedCollections !== false,
+    requireSignedInPaidDownloads: src.requireSignedInPaidDownloads !== false,
+  };
+}
+
 function buildFallbackUser(authUser: SupabaseAuthUser): UserAccount {
   const email = authUser.email ?? '';
   const metaName =
@@ -250,8 +356,48 @@ function buildFallbackUser(authUser: SupabaseAuthUser): UserAccount {
     passwordHash: '',
     role: 'user',
     verified: Boolean(authUser.email_confirmed_at),
+    profileCompleted: Boolean(metaName.trim()),
     createdAt: authUser.created_at ?? new Date().toISOString(),
   };
+}
+
+async function callUserOtpEndpoint<T extends Record<string, unknown>>(
+  body: Record<string, unknown>,
+  accessToken?: string | null
+): Promise<{ ok: boolean; status: number; data: T & { error?: string; code?: string } }> {
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      apikey: SUPABASE_LINK_CONFIG.anonKey,
+    };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    const res = await fetch(`${SUPABASE_LINK_CONFIG.url}/functions/v1/user-auth-otp`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    const parsed = (await res.json().catch(() => ({}))) as T & {
+      ok?: boolean;
+      error?: string;
+      code?: string;
+    };
+    return {
+      ok: Boolean(res.ok && parsed.ok !== false),
+      status: res.status,
+      data: parsed,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: { error: 'Unable to reach verification service. Please try again.' } as T & {
+        error?: string;
+        code?: string;
+      },
+    };
+  }
 }
 
 interface AdminOtpApiResponse {
@@ -396,17 +542,14 @@ function parseFilenameFromDisposition(header: string | null): string | null {
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const startupPathRef = useRef<string | null>(null);
   if (startupPathRef.current === null) {
-    let savedLastPath: string | null = null;
     try {
-      savedLastPath = localStorage.getItem(LOCAL_STORAGE_KEYS.lastActivePage);
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.lastActivePage);
     } catch {
-      savedLastPath = null;
+      // Ignore storage access errors
     }
-    startupPathRef.current = resolveInitialActivePath(
-      window.location.pathname || '/',
-      savedLastPath,
-      window.location.hash
-    );
+    const resolvedInitial = resolveInitialActivePath(window.location.pathname || '/');
+    const legacyTarget = resolveLegacyRedirect(resolvedInitial);
+    startupPathRef.current = legacyTarget ?? resolvedInitial;
   }
   const [pathname, setPathname] = useState<string>(startupPathRef.current);
   const historyRef = useRef<InAppHistoryState>(createInitialHistory(startupPathRef.current));
@@ -472,6 +615,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
+  // Platform config, Legal docs & FAQ
+  const [storeConfig, setStoreConfig] = useState<StoreSystemConfig>(DEFAULT_STORE_SYSTEM_CONFIG);
+  const [legalDocs, setLegalDocs] = useState<
+    Partial<Record<'legal_terms' | 'legal_privacy', LegalDocument>>
+  >({});
+  const [faqItems, setFaqItems] = useState<FaqItem[]>([]);
+  const [publicConfigLoading, setPublicConfigLoading] = useState(true);
+
   // User & Auth state
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -479,8 +630,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [pendingAdminSecurity, setPendingAdminSecurity] = useState<AdminSecurityChallenge | null>(
     null
   );
-  const [recoverySessionReady, setRecoverySessionReady] = useState(false);
-  const recoveryModeRef = useRef(false);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [adminLogs, setAdminLogs] = useState<AdminActivityLog[]>([]);
 
@@ -520,11 +669,51 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     scrollY: 0,
   });
 
-  const [pendingAuthEmail, setPendingAuthEmail] = useState('');
-  const [pendingSignup, setPendingSignup] = useState<PendingSignupPayload | null>(null);
-  const [otpPurpose, setOtpPurpose] = useState<'signup' | 'reset'>('signup');
-  const [activeOtpRecord, setActiveOtpRecord] = useState<OtpRecord | null>(null);
-  const [simulatedInboxOtp] = useState<string | null>(null);
+  const [pendingAuthEmail, setPendingAuthEmailState] = useState<string>(() =>
+    readSessionJson<string>(SESSION_STORAGE_KEYS.pendingAuthEmail, '')
+  );
+  const [pendingOtpChallenge, setPendingOtpChallengeState] = useState<UserOtpChallenge | null>(() =>
+    readSessionJson<UserOtpChallenge | null>(SESSION_STORAGE_KEYS.pendingOtpChallenge, null)
+  );
+  const [pendingIntendedAction, setPendingIntendedActionState] =
+    useState<PendingIntendedAction | null>(() =>
+      readSessionJson<PendingIntendedAction | null>(SESSION_STORAGE_KEYS.intendedAction, null)
+    );
+  const lastStorefrontPathRef = useRef<string>(
+    sanitizeInternalPath(
+      readSessionJson<string>(SESSION_STORAGE_KEYS.lastStorefrontPath, DEFAULT_HOME_PATH),
+      DEFAULT_HOME_PATH
+    )
+  );
+
+  const setPendingAuthEmail = useCallback((email: string) => {
+    const clean = email.trim().toLowerCase();
+    setPendingAuthEmailState(clean);
+    writeSessionJson(SESSION_STORAGE_KEYS.pendingAuthEmail, clean || null);
+  }, []);
+
+  const setPendingOtpChallenge = useCallback((challenge: UserOtpChallenge | null) => {
+    setPendingOtpChallengeState(challenge);
+    writeSessionJson(SESSION_STORAGE_KEYS.pendingOtpChallenge, challenge);
+  }, []);
+
+  const setPendingIntendedAction = useCallback((action: PendingIntendedAction | null) => {
+    if (!action) {
+      setPendingIntendedActionState(null);
+      writeSessionJson(SESSION_STORAGE_KEYS.intendedAction, null);
+      return;
+    }
+    const sanitized: PendingIntendedAction = {
+      ...action,
+      returnPath: sanitizeInternalPath(action.returnPath, DEFAULT_HOME_PATH),
+    };
+    setPendingIntendedActionState(sanitized);
+    writeSessionJson(SESSION_STORAGE_KEYS.intendedAction, sanitized);
+  }, []);
+
+  const clearPendingIntendedAction = useCallback(() => {
+    setPendingIntendedAction(null);
+  }, [setPendingIntendedAction]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -535,6 +724,66 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const t = window.setTimeout(() => setToastMessage(null), 3600);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
+
+  const reloadPublicConfig = useCallback(async () => {
+    setPublicConfigLoading(true);
+    try {
+      const [cfgRowsRes, faqRes] = await Promise.all([
+        supabase
+          .from('store_config')
+          .select('key, value')
+          .in('key', ['store_settings', 'legal_terms', 'legal_privacy']),
+        supabase
+          .from('faq_items')
+          .select('id, category, question, answer, display_order, is_published, created_at, updated_at')
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true }),
+      ]);
+
+      if (!cfgRowsRes.error && Array.isArray(cfgRowsRes.data)) {
+        const nextDocs: Partial<Record<'legal_terms' | 'legal_privacy', LegalDocument>> = {};
+        for (const row of cfgRowsRes.data as Array<{ key: string; value: unknown }>) {
+          if (row.key === 'store_settings') {
+            setStoreConfig(normalizeStoreConfig(row.value as Record<string, unknown>));
+          } else if (row.key === 'legal_terms' || row.key === 'legal_privacy') {
+            const normalized = normalizeLegalDocument(row.key, row.value);
+            if (normalized) {
+              nextDocs[row.key] = normalized;
+            }
+          }
+        }
+        setLegalDocs(nextDocs);
+      }
+
+      if (!faqRes.error && Array.isArray(faqRes.data)) {
+        setFaqItems(
+          (faqRes.data as Array<{
+            id: string;
+            category: string;
+            question: string;
+            answer: string;
+            display_order: number;
+            is_published: boolean;
+            created_at?: string;
+            updated_at?: string;
+          }>).map((r) => ({
+            id: r.id,
+            category: r.category as FaqCategory,
+            question: r.question,
+            answer: r.answer,
+            sortOrder: toFiniteNumber(r.display_order, 0),
+            isPublished: r.is_published !== false,
+            createdAt: r.created_at,
+            updatedAt: r.updated_at,
+          }))
+        );
+      }
+    } catch {
+      // Keep current safe defaults if temporarily unreachable
+    } finally {
+      setPublicConfigLoading(false);
+    }
+  }, []);
 
   const loadCatalogFromSupabase = useCallback(async () => {
     setCatalogLoading(true);
@@ -634,9 +883,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const syncUserSessionData = useCallback(
     async (
-      authUser: SupabaseAuthUser | null,
-      options?: { isRecovery?: boolean }
-    ): Promise<{ isAdmin: boolean; verified: boolean; isRecovery?: boolean }> => {
+      authUser: SupabaseAuthUser | null
+    ): Promise<{ isAdmin: boolean; verified: boolean; profileCompleted: boolean }> => {
       if (!authUser) {
         setCurrentUser(null);
         setAdminSessionVerified(false);
@@ -646,15 +894,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setPurchases([]);
         setWishlistIds([]);
         setAdminLogs([]);
-        return { isAdmin: false, verified: false };
-      }
-
-      if (options?.isRecovery || recoveryModeRef.current) {
-        setCurrentUser(null);
-        setAdminSessionVerified(false);
-        setPendingAdminSecurity(null);
-        setRecoverySessionReady(true);
-        return { isAdmin: false, verified: false, isRecovery: true };
+        return { isAdmin: false, verified: false, profileCompleted: false };
       }
 
       try {
@@ -678,7 +918,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ? `Account suspended: ${userAccount.statusReason}`
               : 'This account has been suspended by an administrator.'
           );
-          return { isAdmin: false, verified: false };
+          return { isAdmin: false, verified: false, profileCompleted: false };
         }
 
         if (userAccount.role === 'admin') {
@@ -718,7 +958,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ),
               initialError: prev?.initialError ?? null,
             }));
-            return { isAdmin: true, verified: false };
+            return { isAdmin: true, verified: false, profileCompleted: true };
           }
 
           setAdminSessionVerified(true);
@@ -785,36 +1025,36 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (!logsRes.error && Array.isArray(logsRes.data)) {
             setAdminLogs((logsRes.data as AdminLogRow[]).map(mapRowToAdminLog));
           }
-          await loadCatalogFromSupabase();
-          return { isAdmin: true, verified: true };
+          await Promise.all([loadCatalogFromSupabase(), reloadPublicConfig()]);
+          return { isAdmin: true, verified: true, profileCompleted: true };
         } else {
           setUsers([userAccount]);
           setAdminLogs([]);
-          return { isAdmin: false, verified: true };
+          return {
+            isAdmin: false,
+            verified: true,
+            profileCompleted: Boolean(userAccount.profileCompleted),
+          };
         }
       } catch {
         setCurrentUser(null);
         setAdminSessionVerified(false);
-        return { isAdmin: false, verified: false };
+        return { isAdmin: false, verified: false, profileCompleted: false };
       }
     },
-    [loadCatalogFromSupabase]
+    [loadCatalogFromSupabase, reloadPublicConfig, setPendingAuthEmail, showToast]
   );
 
   useEffect(() => {
     let active = true;
     loadCatalogFromSupabase();
+    reloadPublicConfig();
 
     supabase.auth
       .getSession()
       .then(async ({ data }) => {
         if (!active) return;
-        const hash = window.location.hash || '';
-        const isRecoveryHash = hash.includes('type=recovery');
-        if (isRecoveryHash) {
-          recoveryModeRef.current = true;
-        }
-        await syncUserSessionData(data.session?.user ?? null, { isRecovery: isRecoveryHash });
+        await syncUserSessionData(data.session?.user ?? null);
       })
       .finally(() => {
         if (active) setAuthLoading(false);
@@ -823,21 +1063,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === 'PASSWORD_RECOVERY') {
-        recoveryModeRef.current = true;
-        setRecoverySessionReady(true);
-        syncUserSessionData(session?.user ?? null, { isRecovery: true });
-        historyRef.current = replaceHistoryEntry(historyRef.current, '/auth/reset-password');
-        window.history.replaceState(
-          { heavenIdx: historyRef.current.index },
-          '',
-          '/auth/reset-password'
-        );
-        setPathname('/auth/reset-password');
+        historyRef.current = replaceHistoryEntry(historyRef.current, '/auth');
+        window.history.replaceState({ heavenIdx: historyRef.current.index }, '', '/auth');
+        setPathname('/auth');
         return;
       }
       if (event === 'SIGNED_OUT') {
-        recoveryModeRef.current = false;
-        setRecoverySessionReady(false);
         syncUserSessionData(null);
         return;
       }
@@ -848,10 +1079,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       active = false;
       authListener.subscription.unsubscribe();
     };
-  }, [loadCatalogFromSupabase, syncUserSessionData]);
+  }, [loadCatalogFromSupabase, reloadPublicConfig, syncUserSessionData]);
 
   useEffect(() => {
-    const initialPath = startupPathRef.current ?? normalizePathname(window.location.pathname || '/');
+    const initialPath = startupPathRef.current ?? DEFAULT_HOME_PATH;
     const browserPath = normalizePathname(window.location.pathname || '/');
     const currentState = window.history.state as { heavenIdx?: number } | null;
 
@@ -862,7 +1093,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ) {
       const idx = currentState.heavenIdx;
       const seededEntries = Array.from({ length: idx + 1 }, (_, i) =>
-        i === idx ? initialPath : '/'
+        i === idx ? initialPath : DEFAULT_HOME_PATH
       );
       historyRef.current = { entries: seededEntries, index: idx };
     } else {
@@ -875,7 +1106,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const onPopState = (event: PopStateEvent) => {
-      const next = normalizePathname(window.location.pathname || '/');
+      const rawNext = normalizePathname(window.location.pathname || '/');
+      const next = rawNext === '/' ? DEFAULT_HOME_PATH : rawNext;
       const popState = event.state as { heavenIdx?: number } | null;
       historyRef.current = syncPopHistoryEntry(
         historyRef.current,
@@ -891,20 +1123,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
-    if (!isRestorableActiveRoute(pathname)) return;
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEYS.lastActivePage, pathname);
-    } catch {
-      // Ignore storage quota errors cleanly
+    if (!isAuthPath(pathname) && !pathname.startsWith('/admin')) {
+      const safe = sanitizeInternalPath(pathname, DEFAULT_HOME_PATH);
+      lastStorefrontPathRef.current = safe;
+      writeSessionJson(SESSION_STORAGE_KEYS.lastStorefrontPath, safe);
     }
   }, [pathname]);
 
   const navigate = useCallback(
     (to: string, opts?: { replace?: boolean }) => {
-      const target = normalizePathname(to);
+      const rawTarget = normalizePathname(to);
+      const target = rawTarget === '/' ? DEFAULT_HOME_PATH : rawTarget;
       if (target === pathname) {
         if (target !== '/search/results') {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: 'auto' });
         }
         return;
       }
@@ -923,13 +1155,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setFullscreenViewer(false);
       if (target === '/search/results') {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: searchState.scrollY });
+          window.scrollTo({ top: searchState.scrollY, behavior: 'auto' });
         });
       } else {
-        window.scrollTo({ top: 0 });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
     },
     [pathname, searchState.scrollY]
+  );
+
+  const requestAuthRedirect = useCallback(
+    (action?: PendingIntendedAction) => {
+      const returnPath = sanitizeInternalPath(action?.returnPath ?? pathname, DEFAULT_HOME_PATH);
+      setPendingIntendedAction({
+        returnPath,
+        actionType: action?.actionType ?? 'navigate',
+        productId: action?.productId,
+      });
+      navigate('/auth');
+    },
+    [navigate, pathname, setPendingIntendedAction]
   );
 
   const goBack = useCallback(
@@ -943,6 +1188,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ('fallback' in arg || 'preferTarget' in arg)
           ? arg
           : undefined;
+
+      // Deterministic auth back behavior so repeated Back taps never loop
+      if (pathname === '/auth') {
+        const target = sanitizeInternalPath(
+          opts?.preferTarget ?? opts?.fallback ?? pendingIntendedAction?.returnPath ?? lastStorefrontPathRef.current,
+          DEFAULT_HOME_PATH
+        );
+        navigate(target, { replace: true });
+        return;
+      }
+      if (pathname === '/auth/verify') {
+        navigate('/auth', { replace: true });
+        return;
+      }
+      if (pathname === '/auth/getting-started') {
+        navigate('/auth/verify', { replace: true });
+        return;
+      }
+      if (pathname === '/auth/security') {
+        navigate('/auth', { replace: true });
+        return;
+      }
 
       let productCategory: string | undefined;
       if (pathname.startsWith('/product/')) {
@@ -973,17 +1240,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setFullscreenViewer(false);
         if (prevPath === '/search/results') {
           window.requestAnimationFrame(() => {
-            window.scrollTo({ top: searchState.scrollY });
+            window.scrollTo({ top: searchState.scrollY, behavior: 'auto' });
           });
         } else {
-          window.scrollTo({ top: 0 });
+          window.scrollTo({ top: 0, behavior: 'auto' });
         }
         return;
       }
 
       navigate(action.target, { replace: action.replace });
     },
-    [navigate, pathname, products, searchState.scrollY]
+    [navigate, pathname, pendingIntendedAction?.returnPath, products, searchState.scrollY]
   );
 
   const persistUserSettings = useCallback(
@@ -1092,12 +1359,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive (with optional live format compilation)
   const triggerDownload = useCallback(
     async (product: Product, versionOverride?: string, targetFormat?: string) => {
+      if (storeConfig.maintenanceMode && !adminSessionVerified) {
+        showToast('HEAVEN Cloud Store is temporarily undergoing maintenance.');
+        return;
+      }
+
       if (product.priceCents > 0) {
+        if (!currentUser && !adminSessionVerified) {
+          showToast('Sign in to access paid products.');
+          requestAuthRedirect({
+            returnPath: `/product/${product.slug || product.id}`,
+            actionType: 'purchase',
+            productId: product.id,
+          });
+          return;
+        }
         const owned = purchases.some((p) => p.productId === product.id);
         if (!owned && !adminSessionVerified) {
           showToast('Purchase verification required before downloading paid products.');
           return;
         }
+      } else if (!storeConfig.allowGuestDownloads && !currentUser && !adminSessionVerified) {
+        showToast('Sign in to download this product.');
+        requestAuthRedirect({
+          returnPath: `/product/${product.slug || product.id}`,
+          actionType: 'download',
+          productId: product.id,
+        });
+        return;
       }
 
       if (!product.downloadAvailable) {
@@ -1287,7 +1576,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
       }
     },
-    [activeDownloads, adminSessionVerified, currentUser, purchases, showToast]
+    [
+      activeDownloads,
+      adminSessionVerified,
+      currentUser,
+      purchases,
+      requestAuthRedirect,
+      showToast,
+      storeConfig.allowGuestDownloads,
+      storeConfig.maintenanceMode,
+    ]
   );
 
   const retryDownload = useCallback(
@@ -1335,91 +1633,139 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [currentUser, showToast, wishlistIds]
   );
 
-  // Supabase Auth flows (preserved intact)
-  const startEmailAuth = useCallback(
-    (email: string): { nextRoute: '/auth/login' | '/auth/signup' } => {
-      const clean = email.trim().toLowerCase();
-      setPendingAuthEmail(clean);
-      return { nextRoute: '/auth/login' };
-    },
-    []
-  );
-
-  const beginSignup = useCallback(
-    async (payload: PendingSignupPayload) => {
-      const cleanEmail = payload.email.trim().toLowerCase();
-      if (!payload.fullName.trim()) {
-        return { ok: false, error: 'Full name is required.' };
-      }
+  // Universal 8-digit Email OTP Auth (server-generated, hashed, single-use)
+  const sendUserEmailOtp = useCallback(
+    async (email: string, termsAccepted = false) => {
+      const cleanEmail = email.trim().toLowerCase();
       if (!validateEmailFormat(cleanEmail)) {
         return { ok: false, error: 'Enter a valid email address.' };
       }
-      const pwdCheck = validatePasswordStrength(payload.password);
-      if (!pwdCheck.valid) {
-        return { ok: false, error: pwdCheck.message };
-      }
 
-      const { data, error } = await supabase.auth.signUp({
+      const res = await callUserOtpEndpoint<{
+        requiresConsent?: boolean;
+        flow?: 'signin' | 'signup';
+        expiresAt?: number;
+        resendAvailableAt?: number;
+        attemptsRemaining?: number;
+      }>({
+        action: 'send_otp',
         email: cleanEmail,
-        password: payload.password,
-        options: {
-          data: {
-            full_name: payload.fullName.trim(),
-          },
-        },
+        termsAccepted,
       });
 
-      if (error) {
-        return { ok: false, error: error.message };
+      if (!res.ok) {
+        if (typeof res.data.resendAvailableAt === 'number') {
+          setPendingOtpChallenge({
+            email: cleanEmail,
+            flow: pendingOtpChallenge?.flow ?? 'signin',
+            expiresAt: pendingOtpChallenge?.expiresAt ?? Date.now() + 5 * 60 * 1000,
+            resendAvailableAt: res.data.resendAvailableAt,
+            attemptsRemaining: pendingOtpChallenge?.attemptsRemaining ?? 5,
+          });
+        }
+        return {
+          ok: false,
+          error: res.data.error || 'Could not send verification code.',
+          resendAvailableAt: res.data.resendAvailableAt,
+        };
       }
 
       setPendingAuthEmail(cleanEmail);
-      setPendingSignup({ ...payload, email: cleanEmail });
 
-      if (data.session?.user) {
-        await syncUserSessionData(data.session.user);
-        showToast('Welcome to Cloud Store.');
-        return { ok: true, autoSignedIn: true };
+      if (res.data.requiresConsent) {
+        return {
+          ok: true,
+          requiresConsent: true,
+          flow: 'signup' as const,
+        };
       }
 
-      const now = Date.now();
-      setOtpPurpose('signup');
-      setActiveOtpRecord({
+      const flow: 'signin' | 'signup' = res.data.flow === 'signup' ? 'signup' : 'signin';
+      const expiresAt = toFiniteNumber(res.data.expiresAt, Date.now() + 5 * 60 * 1000);
+      const resendAvailableAt = toFiniteNumber(res.data.resendAvailableAt, Date.now() + 30 * 1000);
+      const attemptsRemaining = Math.max(0, Math.round(toFiniteNumber(res.data.attemptsRemaining, 5)));
+
+      setPendingOtpChallenge({
         email: cleanEmail,
-        purpose: 'signup',
-        codeHash: '',
-        expiresAt: now + 60 * 60 * 1000,
-        resendAvailableAt: now + 60 * 1000,
-        attempts: 0,
-        maxAttempts: 5,
-        used: false,
+        flow,
+        expiresAt,
+        resendAvailableAt,
+        attemptsRemaining,
       });
-      return { ok: true, autoSignedIn: false };
+
+      return {
+        ok: true,
+        requiresConsent: false,
+        flow,
+        expiresAt,
+        resendAvailableAt,
+        attemptsRemaining,
+      };
     },
-    [showToast, syncUserSessionData]
+    [pendingOtpChallenge?.attemptsRemaining, pendingOtpChallenge?.expiresAt, pendingOtpChallenge?.flow, setPendingAuthEmail, setPendingOtpChallenge]
   );
 
-  const loginWithPassword = useCallback(
-    async (email: string, password: string) => {
+  const verifyUserEmailOtp = useCallback(
+    async (email: string, code: string) => {
       const cleanEmail = email.trim().toLowerCase();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-      if (error || !data.user) {
-        return { ok: false, error: error?.message || 'Invalid email or password.' };
+      const cleanCode = code.replace(/\D/g, '');
+      if (!validateEmailFormat(cleanEmail)) {
+        return { ok: false, error: 'Enter a valid email address.' };
+      }
+      if (!/^\d{8}$/.test(cleanCode)) {
+        return { ok: false, error: 'Enter the complete 8-digit verification code.' };
       }
 
-      recoveryModeRef.current = false;
-      setRecoverySessionReady(false);
-      setPendingAuthEmail(cleanEmail);
+      const res = await callUserOtpEndpoint<{
+        hashedToken?: string;
+        verificationType?: 'magiclink';
+        isNewUser?: boolean;
+        profileCompleted?: boolean;
+        isAdmin?: boolean;
+        attemptsRemaining?: number;
+      }>({
+        action: 'verify_otp',
+        email: cleanEmail,
+        code: cleanCode,
+      });
 
-      const syncRes = await syncUserSessionData(data.user);
+      if (!res.ok || !res.data.hashedToken) {
+        if (typeof res.data.attemptsRemaining === 'number') {
+          setPendingOtpChallenge(
+            pendingOtpChallenge
+              ? { ...pendingOtpChallenge, attemptsRemaining: res.data.attemptsRemaining }
+              : null
+          );
+        }
+        return {
+          ok: false,
+          error: res.data.error || 'Verification failed.',
+          code: res.data.code,
+          attemptsRemaining: res.data.attemptsRemaining,
+        };
+      }
+
+      // Establish a real Supabase Auth session via one-time hashed token
+      const { data: otpData, error: otpErr } = await supabase.auth.verifyOtp({
+        token_hash: res.data.hashedToken,
+        type: 'magiclink',
+      });
+
+      if (otpErr || !otpData.user) {
+        return {
+          ok: false,
+          error: otpErr?.message || 'Could not establish a signed-in session. Please try again.',
+        };
+      }
+
+      setPendingOtpChallenge(null);
+      const syncRes = await syncUserSessionData(otpData.user);
+
+      // Admin accounts still enforce mandatory secondary 2FA step
       if (syncRes.isAdmin && !syncRes.verified) {
         const accessToken =
-          data.session?.access_token ??
+          otpData.session?.access_token ??
           (await supabase.auth.getSession()).data.session?.access_token;
-
         if (accessToken) {
           const issueRes = await callAdminOtpEndpoint(accessToken, { action: 'issue' });
           if (issueRes.ok) {
@@ -1433,23 +1779,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           } else {
             setPendingAdminSecurity((prev) => ({
               email: cleanEmail,
-              expiresAt: toFiniteNumber(
-                issueRes.expiresAt,
-                toFiniteNumber(prev?.expiresAt, Date.now() + 5 * 60 * 1000)
-              ),
-              resendAvailableAt: toFiniteNumber(
-                issueRes.resendAvailableAt,
-                toFiniteNumber(prev?.resendAvailableAt, 0)
-              ),
-              attemptsRemaining: Math.max(
-                0,
-                Math.round(toFiniteNumber(prev?.attemptsRemaining, 5))
-              ),
-              initialError: issueRes.error ?? 'Failed to dispatch 8-digit verification code.',
+              expiresAt: toFiniteNumber(issueRes.expiresAt, prev?.expiresAt ?? Date.now() + 5 * 60 * 1000),
+              resendAvailableAt: toFiniteNumber(issueRes.resendAvailableAt, prev?.resendAvailableAt ?? 0),
+              attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(prev?.attemptsRemaining, 5))),
+              initialError: issueRes.error ?? 'Failed to dispatch Admin security code.',
             }));
           }
         }
-
         return {
           ok: true,
           requiresAdminSecurity: true,
@@ -1457,26 +1793,82 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       }
 
-      const displayName =
-        typeof data.user.user_metadata?.full_name === 'string' &&
-        data.user.user_metadata.full_name.trim()
-          ? data.user.user_metadata.full_name.trim()
-          : cleanEmail;
-      showToast(`Signed in as ${displayName}.`);
+      // Only send newly created or genuinely incomplete non-admin profiles to Getting Started
+      if (!syncRes.isAdmin && !res.data.profileCompleted && !syncRes.profileCompleted) {
+        return {
+          ok: true,
+          requiresGettingStarted: true,
+          isNewUser: Boolean(res.data.isNewUser),
+          nextRoute: '/auth/getting-started',
+        };
+      }
+
+      const intended = pendingIntendedAction?.returnPath;
+      const nextRoute = sanitizeInternalPath(intended, DEFAULT_HOME_PATH);
+      if (intended) {
+        clearPendingIntendedAction();
+      }
+      showToast('Signed in to Cloud Store.');
       return {
         ok: true,
-        requiresAdminSecurity: false,
-        nextRoute: syncRes.isAdmin ? '/admin/dashboard' : '/account',
+        isNewUser: Boolean(res.data.isNewUser),
+        nextRoute,
       };
     },
-    [showToast, syncUserSessionData]
+    [
+      clearPendingIntendedAction,
+      pendingIntendedAction?.returnPath,
+      pendingOtpChallenge,
+      setPendingOtpChallenge,
+      showToast,
+      syncUserSessionData,
+    ]
+  );
+
+  const completeUserProfile = useCallback(
+    async (fullName: string, dateOfBirth: string) => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        return { ok: false, error: 'Your session expired. Please verify your email again.' };
+      }
+
+      const res = await callUserOtpEndpoint<{
+        fullName?: string;
+        dateOfBirth?: string;
+        profileCompleted?: boolean;
+      }>(
+        {
+          action: 'complete_profile',
+          fullName: fullName.trim(),
+          dateOfBirth: dateOfBirth.trim(),
+        },
+        accessToken
+      );
+
+      if (!res.ok) {
+        return { ok: false, error: res.data.error || 'Could not save your profile.' };
+      }
+
+      const { data: userData } = await supabase.auth.getUser();
+      await syncUserSessionData(userData.user ?? null);
+
+      const intended = pendingIntendedAction?.returnPath;
+      const nextRoute = sanitizeInternalPath(intended, DEFAULT_HOME_PATH);
+      if (intended) {
+        clearPendingIntendedAction();
+      }
+      showToast('Welcome to Cloud Store.');
+      return { ok: true, nextRoute };
+    },
+    [clearPendingIntendedAction, pendingIntendedAction?.returnPath, showToast, syncUserSessionData]
   );
 
   const issueAdminOtp = useCallback(async () => {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) {
-      return { ok: false, error: 'Sign in with your Administrator password first.' };
+      return { ok: false, error: 'Sign in with your Administrator account first.' };
     }
 
     const res = await callAdminOtpEndpoint(accessToken, { action: 'issue' });
@@ -1555,153 +1947,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await syncUserSessionData(null);
   }, [syncUserSessionData]);
 
-  const requestPasswordReset = useCallback(async (email: string) => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!validateEmailFormat(cleanEmail)) {
-      return { ok: false, error: 'Enter a valid email address.' };
-    }
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
-    });
-    if (error) {
-      return { ok: false, error: error.message };
-    }
-    const now = Date.now();
-    setPendingAuthEmail(cleanEmail);
-    setOtpPurpose('reset');
-    setActiveOtpRecord({
-      email: cleanEmail,
-      purpose: 'reset',
-      codeHash: '',
-      expiresAt: now + 60 * 60 * 1000,
-      resendAvailableAt: now + 60 * 1000,
-      attempts: 0,
-      maxAttempts: 5,
-      used: false,
-    });
-    return { ok: true };
-  }, []);
-
-  const completePasswordRecoverySession = useCallback(
-    async (newPassword: string) => {
-      const check = validatePasswordStrength(newPassword);
-      if (!check.valid) {
-        return { ok: false, error: check.message };
-      }
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        return { ok: false, error: error.message };
-      }
-      recoveryModeRef.current = false;
-      setRecoverySessionReady(false);
-      await supabase.auth.signOut();
-      await syncUserSessionData(null);
-      showToast('Password updated. Sign in to continue.');
-      return { ok: true };
-    },
-    [showToast, syncUserSessionData]
-  );
-
-  const resendOtp = useCallback(async () => {
-    if (!activeOtpRecord) {
-      return { ok: false, error: 'No active verification session.' };
-    }
-    const now = Date.now();
-    const resendAt = toFiniteNumber(activeOtpRecord.resendAvailableAt, 0);
-    if (now < resendAt) {
-      const secs = Math.max(1, Math.ceil((resendAt - now) / 1000));
-      return { ok: false, error: `Please wait ${secs}s before requesting another code.` };
-    }
-
-    if (otpPurpose === 'signup') {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: activeOtpRecord.email,
-      });
-      if (error) return { ok: false, error: error.message };
-    } else {
-      const { error } = await supabase.auth.resetPasswordForEmail(activeOtpRecord.email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
-      });
-      if (error) return { ok: false, error: error.message };
-    }
-
-    setActiveOtpRecord((prev) =>
-      prev
-        ? {
-            ...prev,
-            resendAvailableAt: now + 60 * 1000,
-          }
-        : null
-    );
-    return { ok: true };
-  }, [activeOtpRecord, otpPurpose]);
-
-  const verifyOtpAndComplete = useCallback(
-    async (code: string, newPassword?: string, emailOverride?: string) => {
-      const cleanOverride = emailOverride?.trim().toLowerCase() ?? '';
-      const targetEmail = cleanOverride || activeOtpRecord?.email || '';
-      const effectivePurpose = cleanOverride && !activeOtpRecord ? 'reset' : otpPurpose;
-
-      if (!targetEmail) {
-        return { ok: false, error: 'Verification session expired. Request a new code.' };
-      }
-      const token = code.trim();
-      if (!/^\d{6,8}$/.test(token)) {
-        return { ok: false, error: 'Enter the 6 to 8-digit verification code from your email.' };
-      }
-
-      if (effectivePurpose === 'signup') {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email: targetEmail,
-          token,
-          type: 'signup',
-        });
-        if (error) {
-          return { ok: false, error: error.message };
-        }
-        if (data.user) {
-          await syncUserSessionData(data.user);
-        }
-        setPendingSignup(null);
-        setActiveOtpRecord(null);
-        showToast('Email verified. Welcome to Cloud Store.');
-        return { ok: true };
-      }
-
-      if (effectivePurpose === 'reset') {
-        if (!newPassword) {
-          return { ok: false, error: 'Enter a new password.' };
-        }
-        const pwdCheck = validatePasswordStrength(newPassword);
-        if (!pwdCheck.valid) {
-          return { ok: false, error: pwdCheck.message };
-        }
-        const { error: verifyErr } = await supabase.auth.verifyOtp({
-          email: targetEmail,
-          token,
-          type: 'recovery',
-        });
-        if (verifyErr) {
-          return { ok: false, error: verifyErr.message };
-        }
-        const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
-        if (updateErr) {
-          return { ok: false, error: updateErr.message };
-        }
-        recoveryModeRef.current = false;
-        setRecoverySessionReady(false);
-        await supabase.auth.signOut();
-        setActiveOtpRecord(null);
-        showToast('Password updated. You can now sign in.');
-        return { ok: true };
-      }
-
-      return { ok: false, error: 'Unable to complete verification.' };
-    },
-    [activeOtpRecord, otpPurpose, showToast, syncUserSessionData]
-  );
-
   const signOut = useCallback(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       const accessToken = data.session?.access_token;
@@ -1709,35 +1954,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         await callAdminOtpEndpoint(accessToken, { action: 'revoke' });
       }
       await supabase.auth.signOut();
+      setPendingOtpChallenge(null);
+      setPendingAuthEmail('');
       await syncUserSessionData(null);
       showToast('Signed out.');
     });
-  }, [currentUser?.role, pendingAdminSecurity, showToast, syncUserSessionData]);
-
-  const changePassword = useCallback(
-    async (currentPwd: string, nextPwd: string) => {
-      if (!currentUser) return { ok: false, error: 'Not signed in.' };
-      const check = validatePasswordStrength(nextPwd);
-      if (!check.valid) return { ok: false, error: check.message };
-
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email: currentUser.email,
-        password: currentPwd,
-      });
-      if (reauthError) {
-        return { ok: false, error: 'Current password is incorrect.' };
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({ password: nextPwd });
-      if (updateError) {
-        return { ok: false, error: updateError.message };
-      }
-
-      showToast('Password changed.');
-      return { ok: true };
-    },
-    [currentUser, showToast]
-  );
+  }, [currentUser?.role, pendingAdminSecurity, setPendingAuthEmail, setPendingOtpChallenge, showToast, syncUserSessionData]);
 
   const deleteCurrentAccount = useCallback(() => {
     if (!currentUser) return;
@@ -1749,7 +1971,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       await supabase.auth.signOut();
       await syncUserSessionData(null);
       showToast('Account removed.');
-      navigate('/');
+      navigate(DEFAULT_HOME_PATH);
     });
   }, [currentUser, navigate, showToast, syncUserSessionData]);
 
@@ -2154,30 +2376,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         toggleWishlist,
         toastMessage,
         showToast,
+        storeConfig,
+        legalDocs,
+        faqItems,
+        publicConfigLoading,
+        reloadPublicConfig,
         users,
         currentUser,
         authLoading,
         adminSessionVerified,
         pendingAdminSecurity,
-        recoverySessionReady,
         pendingAuthEmail,
         setPendingAuthEmail,
-        pendingSignup,
-        otpPurpose,
-        activeOtpRecord,
-        simulatedInboxOtp,
-        startEmailAuth,
-        beginSignup,
-        loginWithPassword,
+        pendingOtpChallenge,
+        pendingIntendedAction,
+        requestAuthRedirect,
+        clearPendingIntendedAction,
+        sendUserEmailOtp,
+        verifyUserEmailOtp,
+        completeUserProfile,
         issueAdminOtp,
         verifyAdminOtp,
         cancelAdminSecurity,
-        requestPasswordReset,
-        completePasswordRecoverySession,
-        resendOtp,
-        verifyOtpAndComplete,
         signOut,
-        changePassword,
         deleteCurrentAccount,
         adminLogs,
         verifyDriveConnection,

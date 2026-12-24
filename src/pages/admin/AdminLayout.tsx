@@ -99,10 +99,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               className="inline-flex min-h-[38px] items-center gap-2 rounded-full px-3 text-left transition-colors hover:bg-[#F5F5F5] dark:hover:bg-[#1B1B1B]"
             >
               <span className="font-display text-[15px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white">
-                HEAVEN
-              </span>
-              <span className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-                Console
+                Cloud Store
               </span>
             </button>
           </div>
@@ -148,7 +145,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/apps')}
                   className={`${ADMIN_BTN_PRIMARY} min-h-[38px] px-4`}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -234,10 +231,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#202020]">
                 <div className="flex items-center gap-2 px-2">
                   <span className="font-display text-[15px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white">
-                    HEAVEN
-                  </span>
-                  <span className="text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-                    Console
+                    Cloud Store
                   </span>
                 </div>
                 <button

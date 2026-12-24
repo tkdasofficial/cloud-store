@@ -103,6 +103,12 @@ export interface ProfileRow {
   email: string;
   role: UserRole;
   verified: boolean;
+  date_of_birth?: string | null;
+  profile_completed?: boolean | null;
+  terms_accepted_at?: string | null;
+  terms_version?: string | null;
+  privacy_accepted_at?: string | null;
+  privacy_version?: string | null;
   admin_2fa_required?: boolean;
   status?: 'active' | 'restricted' | 'suspended';
   status_reason?: string | null;
@@ -262,6 +268,15 @@ export function mapRowToUser(row: ProfileRow): UserAccount {
     passwordHash: '',
     role: row.role,
     verified: Boolean(row.verified),
+    dateOfBirth: row.date_of_birth ?? null,
+    profileCompleted:
+      row.profile_completed !== undefined && row.profile_completed !== null
+        ? Boolean(row.profile_completed)
+        : Boolean(row.full_name?.trim()),
+    termsAcceptedAt: row.terms_accepted_at ?? null,
+    termsVersion: row.terms_version ?? null,
+    privacyAcceptedAt: row.privacy_accepted_at ?? null,
+    privacyVersion: row.privacy_version ?? null,
     admin2faRequired: row.admin_2fa_required ?? true,
     status: row.status ?? 'active',
     statusReason: row.status_reason ?? null,

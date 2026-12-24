@@ -104,6 +104,12 @@ export interface UserAccount {
   passwordHash: string;
   role: UserRole;
   verified: boolean;
+  dateOfBirth?: string | null;
+  profileCompleted?: boolean;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  privacyAcceptedAt?: string | null;
+  privacyVersion?: string | null;
   admin2faRequired?: boolean;
   status?: AccountModerationStatus;
   statusReason?: string | null;
@@ -346,13 +352,96 @@ export interface AdminSecurityOverview {
 export interface StoreSystemConfig {
   storeName: string;
   storeTagline: string;
+  logoUrl: string;
   supportEmail: string;
+  supportAvailability: string;
+  supportInstructions: string;
+  supportFormEnabled: boolean;
+  minimumAgeYears: number;
   allowGuestDownloads: boolean;
   maintenanceMode: boolean;
   defaultLicenseType: string;
   featuredLimit: number;
   showFeaturedCollections: boolean;
   requireSignedInPaidDownloads: boolean;
+}
+
+export interface LegalSection {
+  id: string;
+  title: string;
+  body: string;
+}
+
+export interface LegalDocument {
+  key: 'legal_terms' | 'legal_privacy';
+  title: string;
+  subtitle: string;
+  version: string;
+  lastUpdated: string;
+  status: 'draft' | 'published';
+  sections: LegalSection[];
+}
+
+export type FaqCategory =
+  | 'Account & Login'
+  | 'Email OTP & Verification'
+  | 'Downloads'
+  | 'App Installation'
+  | 'Updates'
+  | 'Store Policies'
+  | 'Privacy & Security'
+  | 'Product Support'
+  | 'Technical Issues'
+  | 'General Questions'
+  | (string & {});
+
+export interface FaqItem {
+  id: string;
+  category: FaqCategory;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  isPublished: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type SupportRequestCategory =
+  | 'General Support'
+  | 'Account and Authentication Issues'
+  | 'OTP and Email Verification'
+  | 'Product Download Problems'
+  | 'Purchase and Payment Assistance'
+  | 'Product Information and Version Issues'
+  | 'Privacy Requests'
+  | 'Copyright and Intellectual Property Complaints'
+  | 'Security Reports'
+  | 'Account Deletion Requests'
+  | (string & {});
+
+export type SupportRequestStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+
+export interface SupportRequestItem {
+  id: string;
+  user_id: string | null;
+  email: string;
+  name?: string | null;
+  category: SupportRequestCategory;
+  subject: string;
+  message: string;
+  status: SupportRequestStatus;
+  admin_note?: string | null;
+  resolution_note?: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PendingIntendedAction {
+  returnPath: string;
+  actionType?: 'navigate' | 'download' | 'purchase' | 'wishlist';
+  productId?: string;
 }
 
 export interface SystemHealthStatus {

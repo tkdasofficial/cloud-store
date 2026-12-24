@@ -24,7 +24,7 @@ export const SITE_SEO_CONFIG = {
   faviconPath: '/assets/aistudio/b7246a73-a7b5-4c12-b2df-4c295f19e3d2_faa8d4eb.png',
   themeColorLight: '#FFFFFF',
   themeColorDark: '#090909',
-  supportEmail: 'support@heaven.cloud',
+  supportEmail: '',
 } as const;
 
 export const INDEXABLE_PUBLIC_PATHS = [
@@ -35,8 +35,9 @@ export const INDEXABLE_PUBLIC_PATHS = [
   '/assets',
   '/search',
   '/privacy-policy',
-  '/terms-of-service',
-  '/contact',
+  '/terms-service',
+  '/support',
+  '/faq',
 ] as const;
 
 export interface ResolvedRouteSeo {
@@ -62,6 +63,12 @@ export interface ResolveRouteSeoOptions {
   product?: Product | null;
   searchQuery?: string;
   origin?: string;
+  storeConfig?: {
+    storeName?: string;
+    storeTagline?: string;
+    logoUrl?: string;
+    supportEmail?: string;
+  } | null;
 }
 
 const CATEGORY_DISPLAY: Record<ProductCategory, string> = {
@@ -178,23 +185,29 @@ function buildProductSchema(
   return baseSchema;
 }
 
-function buildMarketplaceHomeSchema(origin: string): Record<string, unknown> {
+function buildMarketplaceHomeSchema(
+  origin: string,
+  siteName: string,
+  description: string,
+  logoUrl: string,
+  supportEmail: string
+): Record<string, unknown> {
   const homeUrl = origin ? `${origin}/` : undefined;
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'Organization',
-        name: SITE_SEO_CONFIG.websiteName,
+        name: siteName,
         alternateName: SITE_SEO_CONFIG.brandName,
         ...(homeUrl ? { url: homeUrl } : {}),
-        logo: SITE_SEO_CONFIG.officialLogoUrl,
-        email: SITE_SEO_CONFIG.supportEmail,
+        logo: logoUrl,
+        ...(supportEmail ? { email: supportEmail } : {}),
       },
       {
         '@type': 'WebSite',
-        name: SITE_SEO_CONFIG.websiteName,
-        description: SITE_SEO_CONFIG.defaultDescription,
+        name: siteName,
+        description,
         ...(homeUrl ? { url: homeUrl } : {}),
       },
     ],
@@ -209,6 +222,7 @@ function buildStaticResult(params: {
   robots: ResolvedRouteSeo['robots'];
   ogType?: ResolvedRouteSeo['ogType'];
   ogImage?: string;
+  ogSiteName?: string;
   canonicalUrl?: string;
   schemaOrg?: Record<string, unknown> | null;
 }): ResolvedRouteSeo {
@@ -224,7 +238,7 @@ function buildStaticResult(params: {
     ogTitle: params.title,
     ogDescription: params.description,
     ogImage,
-    ogSiteName: SITE_SEO_CONFIG.websiteName,
+    ogSiteName: params.ogSiteName || SITE_SEO_CONFIG.websiteName,
     twitterCard: 'summary_large_image',
     twitterTitle: params.title,
     twitterDescription: params.description,
@@ -239,36 +253,38 @@ export function resolveRouteSeo(
 ): ResolvedRouteSeo {
   const normalized = normalizePathname(pathname);
   const origin = resolveSiteOrigin(options.origin);
-  const logoUrl = SITE_SEO_CONFIG.officialLogoUrl;
+  const siteName = options.storeConfig?.storeName?.trim() || SITE_SEO_CONFIG.websiteName;
+  const tagline = options.storeConfig?.storeTagline?.trim() || '';
+  const supportEmail = options.storeConfig?.supportEmail?.trim() || '';
+  const logoUrl = resolveSocialImageUrl(options.storeConfig?.logoUrl, origin);
 
   // 1. Admin routes — strictly non-indexable, never emit canonical or Schema.org
   if (normalized === '/admin' || normalized.startsWith('/admin/')) {
     return buildStaticResult({
       pathname: normalized,
-      title: 'Admin Console | HEAVEN Cloud Store',
-      description: 'Restricted HEAVEN Cloud Store administration workspace.',
+      title: `Admin Console | ${siteName}`,
+      description: `Restricted ${siteName} administration workspace.`,
       robots: 'noindex, nofollow',
       ogImage: logoUrl,
+      ogSiteName: siteName,
     });
   }
 
   // 2. Authentication routes — strictly non-indexable
   if (normalized === '/auth' || normalized.startsWith('/auth/')) {
     const authTitles: Record<string, string> = {
-      '/auth': 'Sign In or Create Account | HEAVEN Cloud Store',
-      '/auth/login': 'Sign In | HEAVEN Cloud Store',
-      '/auth/signup': 'Create Account | HEAVEN Cloud Store',
-      '/auth/verify': 'Verify Account | HEAVEN Cloud Store',
-      '/auth/forgot-password': 'Forgot Password | HEAVEN Cloud Store',
-      '/auth/reset-password': 'Reset Password | HEAVEN Cloud Store',
-      '/auth/security': 'Security Verification | HEAVEN Cloud Store',
+      '/auth': `Sign In or Continue | ${siteName}`,
+      '/auth/verify': `Verify Email Code | ${siteName}`,
+      '/auth/getting-started': `Getting Started | ${siteName}`,
+      '/auth/security': `Security Verification | ${siteName}`,
     };
     return buildStaticResult({
       pathname: normalized,
-      title: authTitles[normalized] ?? 'Authentication | HEAVEN Cloud Store',
-      description: 'Secure account authentication for HEAVEN Cloud Store.',
+      title: authTitles[normalized] ?? `Authentication | ${siteName}`,
+      description: `Secure email verification and account access for ${siteName}.`,
       robots: 'noindex, nofollow',
       ogImage: logoUrl,
+      ogSiteName: siteName,
     });
   }
 
@@ -348,14 +364,17 @@ export function resolveRouteSeo(
   const canonicalUrl = resolveCanonicalUrl(normalized, origin);
 
   if (normalized === '/') {
+    const homeTitle = tagline ? `${siteName} — ${tagline}` : `${siteName} — Apps, Games, Books & Digital Assets`;
+    const homeDesc = tagline || SITE_SEO_CONFIG.defaultDescription;
     return buildStaticResult({
       pathname: normalized,
-      title: SITE_SEO_CONFIG.defaultTitle,
-      description: SITE_SEO_CONFIG.defaultDescription,
+      title: homeTitle,
+      description: homeDesc,
       robots: 'index, follow',
       canonicalUrl,
       ogImage: logoUrl,
-      schemaOrg: buildMarketplaceHomeSchema(origin),
+      ogSiteName: siteName,
+      schemaOrg: buildMarketplaceHomeSchema(origin, siteName, homeDesc, logoUrl, supportEmail),
     });
   }
 
@@ -487,9 +506,9 @@ export function resolveRouteSeo(
   }
 
   if (normalized === '/privacy-policy') {
-    const title = 'Privacy Policy | HEAVEN Cloud Store';
+    const title = `Privacy Policy | ${siteName}`;
     const description =
-      'Learn how HEAVEN Cloud Store collects, processes, stores, and protects account, download, and marketplace data.';
+      'Learn how HEAVEN Cloud Store collects, processes, stores, and protects account, download, and support request data.';
     return buildStaticResult({
       pathname: normalized,
       title,
@@ -498,6 +517,7 @@ export function resolveRouteSeo(
       robots: 'index, follow',
       canonicalUrl,
       ogImage: logoUrl,
+      ogSiteName: siteName,
       schemaOrg: {
         '@context': 'https://schema.org',
         '@type': 'WebPage',
@@ -508,10 +528,10 @@ export function resolveRouteSeo(
     });
   }
 
-  if (normalized === '/terms-of-service') {
-    const title = 'Terms of Service | HEAVEN Cloud Store';
+  if (normalized === '/terms-service') {
+    const title = `Terms of Service | ${siteName}`;
     const description =
-      'Review the Terms of Service governing digital downloads, product licensing, and account responsibilities on HEAVEN Cloud Store.';
+      'Review the Terms of Service governing account use, digital downloads, product licensing, and platform responsibilities on HEAVEN Cloud Store.';
     return buildStaticResult({
       pathname: normalized,
       title,
@@ -520,6 +540,7 @@ export function resolveRouteSeo(
       robots: 'index, follow',
       canonicalUrl,
       ogImage: logoUrl,
+      ogSiteName: siteName,
       schemaOrg: {
         '@context': 'https://schema.org',
         '@type': 'WebPage',
@@ -530,18 +551,19 @@ export function resolveRouteSeo(
     });
   }
 
-  if (normalized === '/contact') {
-    const title = 'Contact & Legal Support | HEAVEN Cloud Store';
+  if (normalized === '/support') {
+    const title = `Support | ${siteName}`;
     const description =
-      'Reach HEAVEN Cloud Store support for account assistance, privacy requests, copyright notices, and security reports.';
+      'Get help with accounts, email OTP verification, downloads, installations, privacy requests, and legal concerns on HEAVEN Cloud Store.';
     return buildStaticResult({
       pathname: normalized,
       title,
       description,
-      keywords: 'HEAVEN Cloud Store contact, support, privacy requests, copyright, security',
+      keywords: 'HEAVEN Cloud Store support, help center, account help, download support',
       robots: 'index, follow',
       canonicalUrl,
       ogImage: logoUrl,
+      ogSiteName: siteName,
       schemaOrg: {
         '@context': 'https://schema.org',
         '@type': 'ContactPage',
@@ -550,9 +572,32 @@ export function resolveRouteSeo(
         ...(canonicalUrl ? { url: canonicalUrl } : {}),
         mainEntity: {
           '@type': 'Organization',
-          name: SITE_SEO_CONFIG.websiteName,
-          email: SITE_SEO_CONFIG.supportEmail,
+          name: siteName,
+          ...(supportEmail ? { email: supportEmail } : {}),
         },
+      },
+    });
+  }
+
+  if (normalized === '/faq') {
+    const title = `FAQ | ${siteName}`;
+    const description =
+      'Frequently asked questions about HEAVEN Cloud Store accounts, email OTP verification, downloads, updates, and store policies.';
+    return buildStaticResult({
+      pathname: normalized,
+      title,
+      description,
+      keywords: 'HEAVEN Cloud Store FAQ, frequently asked questions, help',
+      robots: 'index, follow',
+      canonicalUrl,
+      ogImage: logoUrl,
+      ogSiteName: siteName,
+      schemaOrg: {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        name: title,
+        description,
+        ...(canonicalUrl ? { url: canonicalUrl } : {}),
       },
     });
   }
@@ -560,9 +605,10 @@ export function resolveRouteSeo(
   // Fallback 404
   return buildStaticResult({
     pathname: normalized,
-    title: 'Page Not Found | HEAVEN Cloud Store',
-    description: 'The requested page could not be found on HEAVEN Cloud Store.',
+    title: `Page Not Found | ${siteName}`,
+    description: `The requested page could not be found on ${siteName}.`,
     robots: 'noindex, nofollow',
     ogImage: logoUrl,
+    ogSiteName: siteName,
   });
 }

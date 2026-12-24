@@ -11,11 +11,11 @@ export const GlobalHeader: React.FC = () => {
       <div className="mx-auto flex h-[56px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/apps')}
           aria-label="Cloud Store Home"
           className="flex min-h-[40px] shrink-0 items-center rounded-full pr-2 text-left transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
         >
-          <span className="font-display text-[19px] font-bold leading-none tracking-[-0.02em] text-[#090909] dark:text-white whitespace-nowrap">
+          <span className="font-display text-[17px] font-bold leading-none tracking-[-0.02em] text-[#090909] dark:text-white whitespace-nowrap sm:text-[18px]">
             Cloud Store
           </span>
         </button>

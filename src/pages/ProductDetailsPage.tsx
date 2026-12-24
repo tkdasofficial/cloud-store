@@ -94,6 +94,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     setSearchState,
     showToast,
     setFullscreenViewer,
+    storeConfig,
+    requestAuthRedirect,
   } = useStore();
 
   const product = getProductById(productId);
@@ -345,10 +347,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </p>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/apps')}
             className="mt-6 min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
-            Return Home
+            Browse Apps
           </button>
         </div>
       </main>
@@ -393,7 +395,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     if (actionState === 'PURCHASE') {
       if (!currentUser) {
         showToast('Sign in with your email to purchase products.');
-        navigate('/auth');
+        requestAuthRedirect({
+          returnPath: `/product/${product.slug || product.id}`,
+          actionType: 'purchase',
+          productId: product.id,
+        });
         return;
       }
       setCheckoutNoticeOpen(true);
@@ -731,7 +737,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               type="button"
               onClick={() => {
                 const res = toggleWishlist(product.id);
-                if (res.requiresAuth) navigate('/auth');
+                if (res.requiresAuth) {
+                  requestAuthRedirect({
+                    returnPath: `/product/${product.slug || product.id}`,
+                    actionType: 'wishlist',
+                    productId: product.id,
+                  });
+                }
               }}
               aria-label={inWishlist ? 'Remove from Wishlist' : 'Save to Wishlist'}
               className={`flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors ${
@@ -785,7 +797,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                   onClick={() => {
                     setMoreOpen(false);
                     const res = toggleWishlist(product.id);
-                    if (res.requiresAuth) navigate('/auth');
+                    if (res.requiresAuth) {
+                      requestAuthRedirect({
+                        returnPath: `/product/${product.slug || product.id}`,
+                        actionType: 'wishlist',
+                        productId: product.id,
+                      });
+                    }
                   }}
                   className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-xs font-semibold text-[#090909] hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#1E1E1E]"
                 >
@@ -1141,6 +1159,35 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </div>
           </section>
         )}
+
+        {/* License & Store Policies */}
+        <section className="mt-8 border-t border-[#E5E5E5] pt-5 dark:border-[#242424]">
+          <p className="text-[12px] font-medium text-[#090909] dark:text-white">
+            {product.licenseType || storeConfig.defaultLicenseType}
+          </p>
+          {product.licenseInfo && (
+            <p className="mt-1 text-[12px] leading-relaxed text-[#737373] dark:text-[#8A8A8A]">
+              {product.licenseInfo}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+            {[
+              { label: 'Terms', path: '/terms-service' },
+              { label: 'Privacy', path: '/privacy-policy' },
+              { label: 'Support', path: '/support' },
+              { label: 'FAQ', path: '/faq' },
+            ].map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className="transition-colors hover:text-[#090909] dark:hover:text-white"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </section>
 
       </main>
 

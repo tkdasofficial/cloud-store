@@ -3,8 +3,12 @@ import { StoreProvider, useStore } from './context/StoreContext';
 import { GlobalHeader } from './components/GlobalHeader';
 import { BottomNav } from './components/BottomNav';
 import { RouteSeoManager } from './components/RouteSeoManager';
-import { LAST_ACTIVE_PAGE_STORAGE_KEY, shouldShowGlobalHeader } from './utils/navigation';
-import { HomePage } from './pages/HomePage';
+import {
+  DEFAULT_HOME_PATH,
+  LAST_ACTIVE_PAGE_STORAGE_KEY,
+  resolveLegacyRedirect,
+  shouldShowGlobalHeader,
+} from './utils/navigation';
 import { AppsPage } from './pages/AppsPage';
 import { GamesPage } from './pages/GamesPage';
 import { BooksPage } from './pages/BooksPage';
@@ -14,21 +18,17 @@ import { SearchResultsPage } from './pages/SearchResultsPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
 import {
   AuthEntryPage,
-  ForgotPasswordPage,
-  LoginPage,
-  ResetPasswordPage,
+  GettingStartedPage,
   SecurityPage,
-  SignupPage,
   VerifyOtpPage,
 } from './pages/AuthPages';
 import { AccountPage } from './pages/AccountPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DownloadsPage, PurchasesPage, WishlistPage } from './pages/LibraryPages';
-import {
-  ContactSupportPage,
-  PrivacyPolicyPage,
-  TermsOfServicePage,
-} from './pages/LegalPages';
+import { PrivacyPolicyPage } from './pages/privacy-policy';
+import { TermsOfServicePage } from './pages/terms-service';
+import { SupportPage } from './pages/support';
+import { FaqPage } from './pages/faq';
 import { AdminRouter } from './pages/admin/AdminRouter';
 
 class StoreErrorBoundary extends React.Component<
@@ -52,7 +52,7 @@ class StoreErrorBoundary extends React.Component<
             Something went wrong
           </h1>
           <p className="mt-2 text-sm text-[#525252] dark:text-[#A3A3A3]">
-            Reload the application to restore your Cloud Store session.
+            Reload the application to restore your HEAVEN Cloud Store session.
           </p>
           <button
             type="button"
@@ -62,7 +62,7 @@ class StoreErrorBoundary extends React.Component<
               } catch {
                 // Ignore storage errors
               }
-              window.location.assign('/');
+              window.location.assign(DEFAULT_HOME_PATH);
             }}
             className="mt-5 min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
@@ -97,7 +97,7 @@ const AdminRouteGuard: React.FC<{ pathname: string }> = ({ pathname }) => {
     }
     if (currentUser.role !== 'admin' || !adminSessionVerified) {
       showToast('Administrator verification required.');
-      navigate('/', { replace: true });
+      navigate(DEFAULT_HOME_PATH, { replace: true });
       return;
     }
     if (pathname === '/admin') {
@@ -130,12 +130,112 @@ const AdminRouteGuard: React.FC<{ pathname: string }> = ({ pathname }) => {
   return <AdminRouter pathname={pathname} />;
 };
 
+const LegacyRedirect: React.FC<{ to: string }> = ({ to }) => {
+  const { navigate } = useStore();
+  React.useEffect(() => {
+    navigate(to, { replace: true });
+  }, [navigate, to]);
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#090909]">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#090909]/20 border-t-[#090909] dark:border-white/20 dark:border-t-white" />
+    </div>
+  );
+};
+
+const MaintenanceScreen: React.FC = () => {
+  const { storeConfig, navigate } = useStore();
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 py-16 text-center">
+      <div className="w-full rounded-[28px] border border-[#E5E5E5] bg-[#F5F5F5] p-8 dark:border-[#242424] dark:bg-[#141414]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#525252] dark:text-[#A3A3A3]">
+          {storeConfig.storeName}
+        </p>
+        <h1 className="mt-3 font-display text-[24px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
+          Temporarily Under Maintenance
+        </h1>
+        <p className="mt-3 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+          We are currently performing scheduled updates. Please check back shortly.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/support')}
+            className="min-h-[42px] rounded-full bg-[#090909] px-5 py-2 text-[12px] font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          >
+            Support
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/auth')}
+            className="min-h-[42px] rounded-full border border-[#E5E5E5] bg-white px-5 py-2 text-[12px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
+          >
+            Admin Sign In
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+};
+
 const RouterView: React.FC = () => {
-  const { pathname, toastMessage, navigate } = useStore();
+  const {
+    pathname,
+    toastMessage,
+    navigate,
+    authLoading,
+    currentUser,
+    adminSessionVerified,
+    storeConfig,
+  } = useStore();
+
+  const legacyTarget = resolveLegacyRedirect(pathname);
+
+  // Ensure newly registered non-admin users finish Getting Started before browsing protected states
+  React.useEffect(() => {
+    if (authLoading || legacyTarget) return;
+    if (
+      currentUser &&
+      currentUser.role !== 'admin' &&
+      currentUser.profileCompleted === false &&
+      pathname !== '/auth/getting-started' &&
+      pathname !== '/terms-service' &&
+      pathname !== '/privacy-policy' &&
+      pathname !== '/support' &&
+      pathname !== '/faq'
+    ) {
+      navigate('/auth/getting-started', { replace: true });
+    }
+  }, [authLoading, currentUser, legacyTarget, navigate, pathname]);
+
+  if (legacyTarget) {
+    return <LegacyRedirect to={legacyTarget} />;
+  }
+
+  const isPublicPolicyOrSupport =
+    pathname === '/terms-service' ||
+    pathname === '/privacy-policy' ||
+    pathname === '/support' ||
+    pathname === '/faq';
+  const isAuthOrAdmin =
+    pathname === '/auth' ||
+    pathname.startsWith('/auth/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/');
+  const isVerifiedAdmin = Boolean(currentUser?.role === 'admin' && adminSessionVerified);
+
+  if (storeConfig.maintenanceMode && !isVerifiedAdmin && !isAuthOrAdmin && !isPublicPolicyOrSupport) {
+    return (
+      <div className="min-h-screen bg-white text-[#090909] dark:bg-[#090909] dark:text-white">
+        <RouteSeoManager />
+        <MaintenanceScreen />
+      </div>
+    );
+  }
+
   const showHeader = shouldShowGlobalHeader(pathname);
 
   const renderPage = () => {
-    if (pathname === '/') return <HomePage />;
+    if (pathname === '/') return <LegacyRedirect to={DEFAULT_HOME_PATH} />;
     if (pathname === '/apps') return <AppsPage />;
     if (pathname === '/games') return <GamesPage />;
     if (pathname === '/books') return <BooksPage />;
@@ -152,14 +252,12 @@ const RouterView: React.FC = () => {
     if (pathname === '/purchases') return <PurchasesPage />;
     if (pathname === '/wishlist') return <WishlistPage />;
     if (pathname === '/privacy-policy') return <PrivacyPolicyPage />;
-    if (pathname === '/terms-of-service') return <TermsOfServicePage />;
-    if (pathname === '/contact') return <ContactSupportPage />;
+    if (pathname === '/terms-service') return <TermsOfServicePage />;
+    if (pathname === '/support') return <SupportPage />;
+    if (pathname === '/faq') return <FaqPage />;
     if (pathname === '/auth') return <AuthEntryPage />;
-    if (pathname === '/auth/login') return <LoginPage />;
-    if (pathname === '/auth/signup') return <SignupPage />;
     if (pathname === '/auth/verify') return <VerifyOtpPage />;
-    if (pathname === '/auth/forgot-password') return <ForgotPasswordPage />;
-    if (pathname === '/auth/reset-password') return <ResetPasswordPage />;
+    if (pathname === '/auth/getting-started') return <GettingStartedPage />;
     if (pathname === '/auth/security') return <SecurityPage />;
     if (pathname === '/admin' || pathname.startsWith('/admin/')) {
       return <AdminRouteGuard pathname={pathname} />;
@@ -172,14 +270,14 @@ const RouterView: React.FC = () => {
             Page Not Found
           </h1>
           <p className="mt-2 text-sm text-[#525252] dark:text-[#A3A3A3]">
-            This Cloud Store page could not be located.
+            This {storeConfig.storeName} page could not be located.
           </p>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(DEFAULT_HOME_PATH)}
             className="mt-5 min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
-            Go to Store Home
+            Go to Apps
           </button>
         </div>
       </main>

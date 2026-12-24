@@ -64,7 +64,7 @@ export const DownloadsPage: React.FC = () => {
           </p>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/apps')}
             className="mt-5 min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-xs font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             Discover Products
@@ -211,7 +211,7 @@ export const WishlistPage: React.FC = () => {
           </p>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/apps')}
             className="mt-5 min-h-[44px] rounded-full bg-[#090909] px-6 py-2 text-xs font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
           >
             Browse Store

@@ -5,6 +5,9 @@ import type {
   AdminSecurityOverview,
   AdminUserDirectoryItem,
   DriveAuditSnapshot,
+  FaqCategory,
+  FaqItem,
+  LegalDocument,
   ProductCategory,
   ProductMediaItem,
   ProductReportItem,
@@ -12,8 +15,35 @@ import type {
   ProductVersionRecord,
   StoreCollection,
   StoreSystemConfig,
+  SupportRequestItem,
+  SupportRequestStatus,
   SystemHealthStatus,
 } from '../types/store';
+
+interface RawFaqRow {
+  id: string;
+  category: FaqCategory;
+  question: string;
+  answer: string;
+  display_order?: number;
+  sort_order?: number;
+  is_published: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+function mapFaqRow(row: RawFaqRow): FaqItem {
+  return {
+    id: row.id,
+    category: row.category,
+    question: row.question,
+    answer: row.answer,
+    sortOrder: Number(row.display_order ?? row.sort_order ?? 0),
+    isPublished: row.is_published !== false,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 export interface AdminApiResult<T = Record<string, unknown>> {
   ok: boolean;
@@ -274,5 +304,69 @@ export const adminApi = {
   saveStoreSettings: (storeSettings: StoreSystemConfig) =>
     invokeDriveAdmin<{ storeSettings: StoreSystemConfig }>('save_store_settings', {
       storeSettings,
+    }),
+
+  // Legal Documents
+  getLegalDocuments: () =>
+    invokeDriveAdmin<{
+      documents: {
+        legal_terms?: LegalDocument;
+        legal_privacy?: LegalDocument;
+      };
+    }>('get_legal_documents'),
+  saveLegalDocument: (key: 'legal_terms' | 'legal_privacy', document: LegalDocument) =>
+    invokeDriveAdmin<{ key: 'legal_terms' | 'legal_privacy'; document: LegalDocument }>(
+      'save_legal_document',
+      { key, document }
+    ),
+
+  // FAQ Items
+  listFaqItems: async (): Promise<AdminApiResult<{ items: FaqItem[] }>> => {
+    const res = await invokeDriveAdmin<{ items: RawFaqRow[] }>('list_faq_items');
+    if (!res.ok || !res.data) {
+      return { ok: false, error: res.error };
+    }
+    return {
+      ok: true,
+      data: { items: (res.data.items ?? []).map(mapFaqRow) },
+    };
+  },
+  saveFaqItem: async (
+    item: Partial<FaqItem> & { category: FaqCategory; question: string; answer: string }
+  ): Promise<AdminApiResult<{ item: FaqItem }>> => {
+    const res = await invokeDriveAdmin<{ item: RawFaqRow }>('save_faq_item', {
+      item: {
+        id: item.id,
+        category: item.category,
+        question: item.question,
+        answer: item.answer,
+        sortOrder: item.sortOrder ?? 100,
+        isPublished: item.isPublished !== false,
+      },
+    });
+    if (!res.ok || !res.data) {
+      return { ok: false, error: res.error };
+    }
+    return { ok: true, data: { item: mapFaqRow(res.data.item) } };
+  },
+  deleteFaqItem: (id: string) =>
+    invokeDriveAdmin<{ id: string }>('delete_faq_item', { id }),
+  reorderFaqItems: (orderedIds: string[]) =>
+    invokeDriveAdmin('reorder_faq_items', { orderedIds }),
+
+  // Support Requests Inbox
+  listSupportRequests: (status?: SupportRequestStatus) =>
+    invokeDriveAdmin<{ requests: SupportRequestItem[] }>('list_support_requests', {
+      ...(status ? { status } : {}),
+    }),
+  updateSupportRequest: (
+    id: string,
+    status: SupportRequestStatus,
+    resolutionNote: string
+  ) =>
+    invokeDriveAdmin<{ request: SupportRequestItem }>('update_support_request', {
+      id,
+      status,
+      resolutionNote,
     }),
 };

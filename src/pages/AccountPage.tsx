@@ -62,9 +62,6 @@ export const AccountPage: React.FC = () => {
                   <p className="truncate text-[12px] text-[#737373] dark:text-[#B3B3B3]">
                     {currentUser.email}
                   </p>
-                  <span className="mt-1.5 inline-flex items-center rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
-                    {currentUser.role === 'admin' ? 'Administrator' : 'Member'}
-                  </span>
                 </div>
               </div>
               <button
@@ -84,10 +81,10 @@ export const AccountPage: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="font-display text-[18px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-                    Guest Browsing
+                    Not signed in
                   </h2>
                   <p className="text-[12px] text-[#737373] dark:text-[#B3B3B3]">
-                    Sign in to sync your wishlist, purchases, and account download history.
+                    Sign in to save downloads and wishlist.
                   </p>
                 </div>
               </div>
@@ -97,14 +94,7 @@ export const AccountPage: React.FC = () => {
                   onClick={() => navigate('/auth')}
                   className="min-h-[44px] rounded-full bg-[#090909] px-6 py-2.5 text-[12px] font-bold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                 >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/auth/signup')}
-                  className="min-h-[44px] rounded-full border border-[#E5E5E5] bg-white px-6 py-2.5 text-[12px] font-bold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]"
-                >
-                  Create Account
+                  Continue with Email
                 </button>
               </div>
             </div>
@@ -134,7 +124,7 @@ export const AccountPage: React.FC = () => {
               },
               {
                 label: 'Settings',
-                meta: 'Appearance & Security',
+                meta: '',
                 path: '/settings',
                 icon: Settings,
               },
@@ -157,9 +147,11 @@ export const AccountPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[12px] text-[#737373] dark:text-[#B3B3B3]">
-                  <span className="font-mono-tabular rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white">
-                    {row.meta}
-                  </span>
+                  {row.meta ? (
+                    <span className="font-mono-tabular rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white">
+                      {row.meta}
+                    </span>
+                  ) : null}
                   <ChevronRight className="h-4 w-4" />
                 </div>
               </button>
@@ -176,14 +168,9 @@ export const AccountPage: React.FC = () => {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#090909] text-white dark:bg-white dark:text-[#090909]">
                   <Shield className="h-4 w-4" strokeWidth={2} />
                 </span>
-                <div>
-                  <span className="block font-display text-[14px] font-bold text-[#090909] dark:text-white">
-                    Admin Publishing Dashboard
-                  </span>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#B3B3B3]">
-                    2FA-verified administrator access
-                  </span>
-                </div>
+                <span className="font-display text-[14px] font-bold text-[#090909] dark:text-white">
+                  Admin Dashboard
+                </span>
               </div>
               <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#B3B3B3]" />
             </button>

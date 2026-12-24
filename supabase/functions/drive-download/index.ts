@@ -59,15 +59,27 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: product, error: prodErr } = await supabaseAdmin
-    .from('products')
-    .select('id, name, status, price_cents, download_available, version')
-    .eq('id', productId)
-    .maybeSingle();
+  const [{ data: product, error: prodErr }, { data: settingsRow }] = await Promise.all([
+    supabaseAdmin
+      .from('products')
+      .select('id, name, status, price_cents, download_available, version')
+      .eq('id', productId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('store_config')
+      .select('value')
+      .eq('key', 'store_settings')
+      .maybeSingle(),
+  ]);
 
   if (prodErr || !product) {
     return jsonError(req, 404, 'Product not found.');
   }
+
+  const storeSettings = (settingsRow?.value ?? {}) as Record<string, unknown>;
+  const maintenanceMode = Boolean(storeSettings.maintenanceMode);
+  const allowGuestDownloads = storeSettings.allowGuestDownloads !== false;
+  const requireSignedInPaidDownloads = storeSettings.requireSignedInPaidDownloads !== false;
 
   const authHeader = req.headers.get('authorization') ?? '';
   const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -84,11 +96,22 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (maintenanceMode && !isVerifiedAdmin) {
+    return jsonError(
+      req,
+      503,
+      'HEAVEN Cloud Store is temporarily undergoing maintenance. Downloads are paused.'
+    );
+  }
+
   if (product.status !== 'published' && !isVerifiedAdmin) {
     return jsonError(req, 404, 'Product is not currently published.');
   }
 
   if (product.price_cents > 0 && !isVerifiedAdmin) {
+    if (requireSignedInPaidDownloads && !authenticatedUserId) {
+      return jsonError(req, 401, 'Sign in and complete purchase verification to download this product.');
+    }
     if (!authenticatedUserId) {
       return jsonError(req, 401, 'Sign in and complete purchase verification to download this product.');
     }
@@ -102,6 +125,8 @@ Deno.serve(async (req: Request) => {
     if (!purchaseRow) {
       return jsonError(req, 403, 'Purchase verification required before downloading paid products.');
     }
+  } else if (!allowGuestDownloads && !authenticatedUserId && !isVerifiedAdmin) {
+    return jsonError(req, 401, 'Please sign in to download this product.');
   }
 
   // Resolve target version package (never expose drive_file_id to frontend)

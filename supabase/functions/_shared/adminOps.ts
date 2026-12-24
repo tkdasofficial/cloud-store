@@ -959,10 +959,43 @@ export async function handleAdminExtendedAction(
 
   if (action === 'save_store_settings') {
     const raw = (body.storeSettings ?? {}) as Record<string, unknown>;
+    const rawSupportEmail = String(raw.supportEmail ?? '').trim();
+    if (rawSupportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawSupportEmail)) {
+      return {
+        handled: true,
+        status: 400,
+        payload: { ok: false, error: 'Please enter a valid support email address or leave it empty.' },
+      };
+    }
+
+    const rawLogoUrl = String(raw.logoUrl ?? '').trim();
+    const isSafeLogoUrl =
+      !rawLogoUrl ||
+      rawLogoUrl.startsWith('/') ||
+      /^https:\/\//i.test(rawLogoUrl) ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(rawLogoUrl);
+    if (!isSafeLogoUrl) {
+      return {
+        handled: true,
+        status: 400,
+        payload: { ok: false, error: 'Logo URL must be a relative path or an HTTPS URL.' },
+      };
+    }
+
+    const parsedAge = Number(raw.minimumAgeYears ?? 13);
+    const minimumAgeYears = Number.isFinite(parsedAge)
+      ? Math.min(21, Math.max(13, Math.round(parsedAge)))
+      : 13;
+
     const sanitized = {
       storeName: String(raw.storeName ?? 'HEAVEN Cloud Store').trim() || 'HEAVEN Cloud Store',
-      storeTagline: String(raw.storeTagline ?? '').trim(),
-      supportEmail: String(raw.supportEmail ?? 'support@heaven.cloud').trim() || 'support@heaven.cloud',
+      storeTagline: String(raw.storeTagline ?? '').trim().slice(0, 200),
+      logoUrl: rawLogoUrl,
+      supportEmail: rawSupportEmail,
+      supportAvailability: String(raw.supportAvailability ?? '').trim().slice(0, 200),
+      supportInstructions: String(raw.supportInstructions ?? '').trim().slice(0, 1200),
+      supportFormEnabled: raw.supportFormEnabled !== false,
+      minimumAgeYears,
       allowGuestDownloads: raw.allowGuestDownloads !== false,
       maintenanceMode: Boolean(raw.maintenanceMode),
       defaultLicenseType:
@@ -995,6 +1028,282 @@ export async function handleAdminExtendedAction(
     });
 
     return { handled: true, status: 200, payload: { ok: true, storeSettings: sanitized } };
+  }
+
+  // ==================== 13. LEGAL DOCUMENTS MANAGEMENT ====================
+  if (action === 'get_legal_documents') {
+    const { data, error } = await supabaseAdmin
+      .from('store_config')
+      .select('key, value, updated_at')
+      .in('key', ['legal_terms', 'legal_privacy']);
+
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+
+    const docs: Record<string, unknown> = {};
+    for (const row of data ?? []) {
+      docs[row.key] = row.value;
+    }
+
+    return { handled: true, status: 200, payload: { ok: true, documents: docs } };
+  }
+
+  if (action === 'save_legal_document') {
+    const docKey = String(body.key ?? '').trim();
+    if (docKey !== 'legal_terms' && docKey !== 'legal_privacy') {
+      return { handled: true, status: 400, payload: { ok: false, error: 'Invalid legal document key.' } };
+    }
+
+    const raw = (body.document ?? {}) as Record<string, unknown>;
+    const title = String(raw.title ?? '').trim().slice(0, 160);
+    const subtitle = String(raw.subtitle ?? '').trim().slice(0, 400);
+    const version = String(raw.version ?? '1.0').trim().slice(0, 40) || '1.0';
+    const lastUpdated = String(raw.lastUpdated ?? nowIso.slice(0, 10)).trim().slice(0, 40);
+    const status = raw.status === 'draft' ? 'draft' : 'published';
+    const rawSections = Array.isArray(raw.sections) ? raw.sections : [];
+
+    if (!title) {
+      return { handled: true, status: 400, payload: { ok: false, error: 'Document title is required.' } };
+    }
+
+    const sections = rawSections
+      .slice(0, 40)
+      .map((item, idx) => {
+        const s = (item ?? {}) as Record<string, unknown>;
+        const sectionTitle = String(s.title ?? '').trim().slice(0, 200);
+        const rawBody =
+          typeof s.body === 'string' && s.body.trim().length > 0
+            ? s.body.trim()
+            : Array.isArray(s.paragraphs)
+            ? s.paragraphs
+                .map((p) => (typeof p === 'string' ? p.trim() : ''))
+                .filter(Boolean)
+                .join('\n\n')
+            : '';
+        const sectionBody = rawBody.slice(0, 12000);
+        const paragraphs = sectionBody
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        const rawId = String(s.id ?? '').trim() || slugifyText(sectionTitle) || `section-${idx + 1}`;
+        return {
+          id: rawId.replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 80),
+          number: String(idx + 1),
+          title: sectionTitle,
+          body: sectionBody,
+          paragraphs,
+        };
+      })
+      .filter((s) => s.title && s.body);
+
+    if (sections.length === 0) {
+      return {
+        handled: true,
+        status: 400,
+        payload: { ok: false, error: 'At least one section with title and content is required.' },
+      };
+    }
+
+    const document = {
+      key: docKey,
+      title,
+      subtitle,
+      version,
+      lastUpdated,
+      status,
+      sections,
+    };
+
+    const { error } = await supabaseAdmin.from('store_config').upsert(
+      {
+        key: docKey,
+        value: document,
+        updated_at: nowIso,
+      },
+      { onConflict: 'key' }
+    );
+
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${Date.now()}-legal`,
+      actor_email: adminEmail,
+      action: `Updated ${docKey === 'legal_terms' ? 'Terms of Service' : 'Privacy Policy'} (${status})`,
+      target_name: `v${version}`,
+      timestamp: nowIso,
+    });
+
+    return { handled: true, status: 200, payload: { ok: true, key: docKey, document } };
+  }
+
+  // ==================== 14. FAQ MANAGEMENT ====================
+  if (action === 'list_faq_items') {
+    const { data, error } = await supabaseAdmin
+      .from('faq_items')
+      .select('id, category, question, answer, display_order, is_published, created_at, updated_at')
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+
+    return { handled: true, status: 200, payload: { ok: true, items: data ?? [] } };
+  }
+
+  if (action === 'save_faq_item') {
+    const raw = (body.item ?? {}) as Record<string, unknown>;
+    const existingId = String(raw.id ?? '').trim();
+    const category = String(raw.category ?? 'General Questions').trim().slice(0, 100);
+    const question = String(raw.question ?? '').trim().slice(0, 300);
+    const answer = String(raw.answer ?? '').trim().slice(0, 4000);
+    const isPublished = raw.is_published !== false && raw.isPublished !== false;
+    const rawOrder = Number(raw.display_order ?? raw.sort_order ?? raw.sortOrder ?? 100);
+    const displayOrder = Number.isFinite(rawOrder) ? Math.max(0, Math.round(rawOrder)) : 100;
+
+    if (!category) {
+      return { handled: true, status: 400, payload: { ok: false, error: 'FAQ category is required.' } };
+    }
+    if (!question || !answer) {
+      return {
+        handled: true,
+        status: 400,
+        payload: { ok: false, error: 'Question and answer are required.' },
+      };
+    }
+
+    const baseRow = {
+      category,
+      question,
+      answer,
+      display_order: displayOrder,
+      is_published: isPublished,
+      updated_at: nowIso,
+    };
+
+    const query = existingId
+      ? supabaseAdmin
+          .from('faq_items')
+          .upsert({ id: existingId, ...baseRow }, { onConflict: 'id' })
+      : supabaseAdmin.from('faq_items').insert(baseRow);
+
+    const { data, error } = await query
+      .select('id, category, question, answer, display_order, is_published, created_at, updated_at')
+      .single();
+
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${Date.now()}-faq`,
+      actor_email: adminEmail,
+      action: existingId ? 'Updated FAQ item' : 'Created FAQ item',
+      target_name: question.slice(0, 60),
+      timestamp: nowIso,
+    });
+
+    return { handled: true, status: 200, payload: { ok: true, item: data } };
+  }
+
+  if (action === 'delete_faq_item') {
+    const id = String(body.id ?? '').trim();
+    if (!id) {
+      return { handled: true, status: 400, payload: { ok: false, error: 'FAQ item ID is required.' } };
+    }
+    const { error } = await supabaseAdmin.from('faq_items').delete().eq('id', id);
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${Date.now()}-faqdel`,
+      actor_email: adminEmail,
+      action: 'Deleted FAQ item',
+      target_name: id.slice(0, 40),
+      timestamp: nowIso,
+    });
+    return { handled: true, status: 200, payload: { ok: true, id } };
+  }
+
+  if (action === 'reorder_faq_items') {
+    const orderedIds = Array.isArray(body.orderedIds)
+      ? body.orderedIds.map((x) => String(x ?? '').trim()).filter(Boolean)
+      : [];
+    if (orderedIds.length === 0) {
+      return { handled: true, status: 400, payload: { ok: false, error: 'orderedIds array required.' } };
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      await supabaseAdmin
+        .from('faq_items')
+        .update({ display_order: (i + 1) * 10, updated_at: nowIso })
+        .eq('id', orderedIds[i]);
+    }
+    return { handled: true, status: 200, payload: { ok: true } };
+  }
+
+  // ==================== 15. SUPPORT REQUESTS INBOX ====================
+  if (action === 'list_support_requests') {
+    const statusFilter = String(body.status ?? '').trim();
+    let query = supabaseAdmin
+      .from('support_requests')
+      .select(
+        'id, user_id, email, category, subject, message, status, admin_note, resolved_by, resolved_at, created_at, updated_at'
+      )
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (['open', 'in_progress', 'resolved', 'closed'].includes(statusFilter)) {
+      query = query.eq('status', statusFilter);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+    return { handled: true, status: 200, payload: { ok: true, requests: data ?? [] } };
+  }
+
+  if (action === 'update_support_request') {
+    const id = String(body.id ?? '').trim();
+    const status = String(body.status ?? '').trim();
+    const resolutionNote = String(body.resolutionNote ?? '').trim().slice(0, 2000);
+
+    if (!id || !['open', 'in_progress', 'resolved', 'closed'].includes(status)) {
+      return { handled: true, status: 400, payload: { ok: false, error: 'Invalid support request update.' } };
+    }
+
+    const isResolved = status === 'resolved' || status === 'closed';
+    const { data, error } = await supabaseAdmin
+      .from('support_requests')
+      .update({
+        status,
+        admin_note: resolutionNote || null,
+        resolved_by: isResolved ? adminEmail : null,
+        resolved_at: isResolved ? nowIso : null,
+        updated_at: nowIso,
+      })
+      .eq('id', id)
+      .select(
+        'id, user_id, email, category, subject, message, status, admin_note, resolved_by, resolved_at, created_at, updated_at'
+      )
+      .single();
+
+    if (error) {
+      return { handled: true, status: 500, payload: { ok: false, error: error.message } };
+    }
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${Date.now()}-sup`,
+      actor_email: adminEmail,
+      action: `Support request marked ${status}`,
+      target_name: data?.subject?.slice(0, 60) || id.slice(0, 20),
+      timestamp: nowIso,
+    });
+
+    return { handled: true, status: 200, payload: { ok: true, request: data } };
   }
 
   return { handled: false };

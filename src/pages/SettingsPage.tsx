@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Monitor, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Monitor, Moon, Sun } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import type { ThemePreference } from '../types/store';
 
@@ -12,28 +12,11 @@ export const SettingsPage: React.FC = () => {
     updateSettings,
     currentUser,
     signOut,
-    changePassword,
     deleteCurrentAccount,
+    storeConfig,
   } = useStore();
 
-  const [pwdOpen, setPwdOpen] = useState(false);
-  const [curPwd, setCurPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [pwdErr, setPwdErr] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-
-  const handlePasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await changePassword(curPwd, newPwd);
-    if (!res.ok) {
-      setPwdErr(res.error ?? 'Could not change password.');
-      return;
-    }
-    setPwdErr(null);
-    setCurPwd('');
-    setNewPwd('');
-    setPwdOpen(false);
-  };
 
   return (
     <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
@@ -106,53 +89,13 @@ export const SettingsPage: React.FC = () => {
                     {currentUser.email}
                   </span>
                 </div>
-                <div className="px-5 py-4">
-                  <button
-                    type="button"
-                    onClick={() => setPwdOpen((v) => !v)}
-                    className="inline-flex min-h-[38px] items-center rounded-full border border-[#E5E5E5] bg-white px-4 text-xs font-bold text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
-                  >
-                    Change Password
-                  </button>
-                  {pwdOpen && (
-                    <form onSubmit={handlePasswordChange} className="mt-3 space-y-3">
-                      <label htmlFor="cur-pwd" className="sr-only">
-                        Current Password
-                      </label>
-                      <input
-                        id="cur-pwd"
-                        type="password"
-                        required
-                        value={curPwd}
-                        onChange={(e) => setCurPwd(e.target.value)}
-                        placeholder="Current password"
-                        className="h-11 w-full rounded-2xl bg-white px-4 text-sm text-[#090909] focus:outline-2 focus:outline-[#090909] dark:bg-[#262626] dark:text-white dark:focus:outline-white"
-                      />
-                      <label htmlFor="nxt-pwd" className="sr-only">
-                        New Password
-                      </label>
-                      <input
-                        id="nxt-pwd"
-                        type="password"
-                        required
-                        value={newPwd}
-                        onChange={(e) => setNewPwd(e.target.value)}
-                        placeholder="New password (8+ chars, letter + number)"
-                        className="h-11 w-full rounded-2xl bg-white px-4 text-sm text-[#090909] focus:outline-2 focus:outline-[#090909] dark:bg-[#262626] dark:text-white dark:focus:outline-white"
-                      />
-                      {pwdErr && (
-                        <p className="rounded-full bg-[#090909] px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]">
-                          {pwdErr}
-                        </p>
-                      )}
-                      <button
-                        type="submit"
-                        className="min-h-[40px] rounded-full bg-[#090909] px-5 py-2 text-xs font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-                      >
-                        Update Password
-                      </button>
-                    </form>
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
+                  <p className="font-display text-sm font-bold text-[#090909] dark:text-white">
+                    Sign-in method
+                  </p>
+                  <span className="text-xs font-medium text-[#737373] dark:text-[#A3A3A3]">
+                    Email OTP
+                  </span>
                 </div>
                 <div className="px-5 py-3.5">
                   <button
@@ -185,14 +128,9 @@ export const SettingsPage: React.FC = () => {
           </h2>
           <div className="mt-2.5 divide-y divide-[#E5E5E5] overflow-hidden rounded-[26px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
             <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-4">
-              <div>
-                <p className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                  Warn on metered connections
-                </p>
-                <p className="text-xs text-[#737373] dark:text-[#B3B3B3]">
-                  Show a reminder before downloading large packages over cellular data
-                </p>
-              </div>
+              <span className="font-display text-sm font-bold text-[#090909] dark:text-white">
+                Warn on metered connections
+              </span>
               <input
                 type="checkbox"
                 checked={settings.wifiOnlyHint}
@@ -201,14 +139,9 @@ export const SettingsPage: React.FC = () => {
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-4">
-              <div>
-                <p className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                  Check for package updates
-                </p>
-                <p className="text-xs text-[#737373] dark:text-[#B3B3B3]">
-                  Highlight UPDATE state when publishers release newer versions
-                </p>
-              </div>
+              <span className="font-display text-sm font-bold text-[#090909] dark:text-white">
+                Check for updates
+              </span>
               <input
                 type="checkbox"
                 checked={settings.autoCheckUpdates}
@@ -219,12 +152,10 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/downloads')}
-              className="flex min-h-[56px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
             >
-              <span>View Download History</span>
-              <span className="rounded-full bg-[#090909] px-3.5 py-1 text-xs font-bold text-white dark:bg-white dark:text-[#090909]">
-                Open
-              </span>
+              <span>Download History</span>
+              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
             </button>
           </div>
         </section>
@@ -237,12 +168,10 @@ export const SettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/privacy-policy')}
-              className="flex min-h-[56px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
             >
               <span>Privacy Policy</span>
-              <span className="rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-[#090909] dark:bg-[#262626] dark:text-white">
-                Read
-              </span>
+              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
             </button>
             {currentUser && (
               <div className="px-5 py-4">
@@ -291,29 +220,33 @@ export const SettingsPage: React.FC = () => {
               <span className="font-display text-[14px] font-bold text-[#090909] dark:text-white">
                 Cloud Store
               </span>
-              <span className="font-mono-tabular rounded-full bg-[#EBEBEB] px-3 py-0.5 text-[12px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
+              <span className="font-mono-tabular text-[12px] font-medium text-[#737373] dark:text-[#A3A3A3]">
                 v1.0.0
               </span>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/terms-of-service')}
-              className="flex min-h-[56px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              onClick={() => navigate('/terms-service')}
+              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
             >
               <span>Terms of Service</span>
-              <span className="rounded-full bg-white px-3.5 py-1 text-[12px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white">
-                Read
-              </span>
+              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
             </button>
             <button
               type="button"
-              onClick={() => navigate('/contact')}
-              className="flex min-h-[56px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              onClick={() => navigate('/support')}
+              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
             >
-              <span>Contact &amp; Support</span>
-              <span className="rounded-full bg-white px-3.5 py-1 text-[12px] font-semibold text-[#090909] dark:bg-[#262626] dark:text-white">
-                View
-              </span>
+              <span>Support</span>
+              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/faq')}
+              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+            >
+              <span>FAQ</span>
+              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
             </button>
           </div>
         </section>
