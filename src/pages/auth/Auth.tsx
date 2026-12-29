@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Mail } from 'lucide-react';
+import { ExternalLink, Loader2, Mail } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { validateEmailFormat } from '../../utils/auth';
+import { DEFAULT_HOME_PATH, sanitizeInternalPath } from '../../utils/navigation';
 import { AuthShell } from './AuthShell';
 
 const GoogleMark: React.FC = () => (
@@ -30,11 +31,46 @@ const GoogleMark: React.FC = () => (
 );
 
 export const AuthEntryPage: React.FC = () => {
-  const { pendingAuthEmail, sendUserEmailOtp, signInWithGoogle, navigate } = useStore();
+  const {
+    authLoading,
+    currentUser,
+    adminSessionVerified,
+    pendingAdminSecurity,
+    pendingIntendedAction,
+    pendingAuthEmail,
+    sendUserEmailOtp,
+    signInWithGoogle,
+    clearPendingIntendedAction,
+    navigate,
+  } = useStore();
   const [email, setEmail] = useState(pendingAuthEmail);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [oauthFallbackUrl, setOauthFallbackUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [returningFromOAuth, setReturningFromOAuth] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    if (searchParams.get('error') || hashParams.get('error')) return false;
+    const hasUrlToken =
+      searchParams.has('code') ||
+      hashParams.has('access_token') ||
+      hashParams.has('refresh_token');
+    let hasPending = false;
+    try {
+      const raw = localStorage.getItem('heaven_store_oauth_pending_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { startedAt?: number };
+        hasPending =
+          typeof parsed.startedAt === 'number' &&
+          Date.now() - parsed.startedAt <= 15 * 60 * 1000;
+      }
+    } catch {
+      hasPending = false;
+    }
+    return hasUrlToken || hasPending;
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -45,6 +81,12 @@ export const AuthEntryPage: React.FC = () => {
       searchParams.get('error_description') || hashParams.get('error_description');
 
     if (oauthErr) {
+      setReturningFromOAuth(false);
+      try {
+        localStorage.removeItem('heaven_store_oauth_pending_v1');
+      } catch {
+        // Ignore storage errors cleanly
+      }
       if (oauthErr === 'access_denied') {
         setError('Google sign-in was canceled.');
       } else {
@@ -54,7 +96,44 @@ export const AuthEntryPage: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    if (!authLoading && !currentUser && !pendingAdminSecurity && returningFromOAuth) {
+      setReturningFromOAuth(false);
+    }
+  }, [authLoading, currentUser, pendingAdminSecurity, returningFromOAuth]);
+
   const isBusy = submitting || googleLoading;
+
+  useEffect(() => {
+    if (authLoading || isBusy) return;
+    if (pendingAdminSecurity) {
+      navigate('/auth/security', { replace: true });
+      return;
+    }
+    if (!currentUser) return;
+    if (currentUser.role === 'admin') {
+      navigate(adminSessionVerified ? '/admin/dashboard' : '/auth/security', { replace: true });
+      return;
+    }
+    if (!currentUser.profileCompleted) {
+      navigate('/auth/getting-started', { replace: true });
+      return;
+    }
+    const nextRoute = sanitizeInternalPath(pendingIntendedAction?.returnPath, DEFAULT_HOME_PATH);
+    if (pendingIntendedAction?.returnPath) {
+      clearPendingIntendedAction();
+    }
+    navigate(nextRoute, { replace: true });
+  }, [
+    adminSessionVerified,
+    authLoading,
+    clearPendingIntendedAction,
+    currentUser,
+    isBusy,
+    navigate,
+    pendingAdminSecurity,
+    pendingIntendedAction?.returnPath,
+  ]);
 
   const handleEmailChange = (val: string) => {
     setEmail(val);
@@ -70,6 +149,7 @@ export const AuthEntryPage: React.FC = () => {
     }
 
     setError(null);
+    setOauthFallbackUrl(null);
     setSubmitting(true);
     // Entering email and continuing automatically accepts Terms of Service & Privacy Policy
     const res = await sendUserEmailOtp(cleanEmail, true);
@@ -86,13 +166,34 @@ export const AuthEntryPage: React.FC = () => {
   const handleGoogleContinue = async () => {
     if (isBusy) return;
     setError(null);
+    setOauthFallbackUrl(null);
     setGoogleLoading(true);
     const res = await signInWithGoogle();
     if (!res.ok) {
       setGoogleLoading(false);
+      if (res.oauthUrl) {
+        setOauthFallbackUrl(res.oauthUrl);
+        return;
+      }
       setError(res.error ?? 'Could not start Google sign-in.');
     }
   };
+
+  if (returningFromOAuth || (!isBusy && (currentUser || pendingAdminSecurity))) {
+    return (
+      <AuthShell
+        title="Signing you in"
+        subtitle="Taking you back to Cloud Store..."
+      >
+        <div className="flex items-center justify-center py-6">
+          <Loader2
+            className="h-6 w-6 animate-spin text-[#090909] dark:text-white"
+            aria-label="Completing sign-in"
+          />
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -100,24 +201,42 @@ export const AuthEntryPage: React.FC = () => {
       subtitle="Continue with Google or enter your email to sign in."
     >
       <div className="space-y-4">
-        <button
-          type="button"
-          onClick={handleGoogleContinue}
-          disabled={isBusy}
-          className="inline-flex h-[54px] w-full items-center justify-center gap-3 rounded-full border border-[#D4D4D4] bg-white px-7 text-[15px] font-semibold tracking-[-0.01em] text-[#090909] transition-all duration-150 hover:bg-[#F5F5F5] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] disabled:opacity-60 dark:border-[#2C2C2C] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E] dark:focus-visible:outline-white"
-        >
-          {googleLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Connecting to Google...</span>
-            </>
-          ) : (
-            <>
+        {oauthFallbackUrl ? (
+          <div className="space-y-2">
+            <a
+              href={oauthFallbackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[54px] w-full items-center justify-center gap-3 rounded-full border border-[#090909] bg-white px-7 text-[15px] font-semibold tracking-[-0.01em] text-[#090909] transition-all duration-150 hover:bg-[#F5F5F5] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:border-white dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E] dark:focus-visible:outline-white"
+            >
               <GoogleMark />
-              <span>Continue with Google</span>
-            </>
-          )}
-        </button>
+              <span>Open Google Sign-In</span>
+              <ExternalLink className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+            </a>
+            <p className="px-2 text-center text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              Google requires a separate browser tab outside this preview frame.
+            </p>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleGoogleContinue}
+            disabled={isBusy}
+            className="inline-flex h-[54px] w-full items-center justify-center gap-3 rounded-full border border-[#D4D4D4] bg-white px-7 text-[15px] font-semibold tracking-[-0.01em] text-[#090909] transition-all duration-150 hover:bg-[#F5F5F5] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] disabled:opacity-60 dark:border-[#2C2C2C] dark:bg-[#141414] dark:text-white dark:hover:bg-[#1E1E1E] dark:focus-visible:outline-white"
+          >
+            {googleLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Connecting to Google...</span>
+              </>
+            ) : (
+              <>
+                <GoogleMark />
+                <span>Continue with Google</span>
+              </>
+            )}
+          </button>
+        )}
 
         <div className="flex items-center gap-3 py-1" aria-hidden="true">
           <span className="h-px flex-1 bg-[#E5E5E5] dark:bg-[#242424]" />

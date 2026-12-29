@@ -128,7 +128,7 @@ export const AccountPage: React.FC = () => {
                 onClick={() => navigate('/auth')}
                 className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-full bg-[#0071E3] px-6 text-[14px] font-semibold text-white shadow-[0_6px_16px_-4px_rgba(0,113,227,0.4)] transition-all hover:bg-[#0077ED] active:scale-[0.97] dark:bg-[#0A84FF] dark:hover:bg-[#2D95FF]"
               >
-                Continue with Email
+                Get Started
               </button>
             </div>
           )}

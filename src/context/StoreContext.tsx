@@ -70,6 +70,7 @@ const LOCAL_STORAGE_KEYS = {
   recentSearches: 'heaven_store_recent_searches_v1',
   settings: 'heaven_store_settings_v1',
   lastActivePage: LAST_ACTIVE_PAGE_STORAGE_KEY,
+  oauthPending: 'heaven_store_oauth_pending_v1',
 };
 
 const SESSION_STORAGE_KEYS = {
@@ -77,8 +78,16 @@ const SESSION_STORAGE_KEYS = {
   lastStorefrontPath: 'heaven_store_last_storefront_path_v1',
   pendingAuthEmail: 'heaven_store_pending_auth_email_v1',
   pendingOtpChallenge: 'heaven_store_pending_otp_challenge_v1',
-  oauthPending: 'heaven_store_oauth_pending_v1',
 };
+
+const OAUTH_PENDING_MAX_AGE_MS = 15 * 60 * 1000;
+
+// Capture raw OAuth callback indicators before supabase-js (detectSessionInUrl) strips them.
+const INITIAL_URL_HAS_OAUTH_PARAMS =
+  typeof window !== 'undefined' &&
+  (window.location.search.includes('code=') ||
+    window.location.hash.includes('access_token=') ||
+    window.location.hash.includes('refresh_token='));
 
 export const DEFAULT_STORE_SYSTEM_CONFIG: StoreSystemConfig = {
   storeName: 'Cloud Store',
@@ -231,7 +240,7 @@ interface StoreContextValue {
     error?: string;
     nextRoute?: string;
   }>;
-  signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  signInWithGoogle: () => Promise<{ ok: boolean; error?: string; oauthUrl?: string }>;
   issueAdminOtp: () => Promise<{ ok: boolean; error?: string }>;
   verifyAdminOtp: (code: string) => Promise<{ ok: boolean; error?: string }>;
   cancelAdminSecurity: () => Promise<void>;
@@ -280,9 +289,13 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson<T>(key: string, value: T): void {
+function writeJson<T>(key: string, value: T | null): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if (value === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -886,7 +899,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const syncUserSessionData = useCallback(
     async (
-      authUser: SupabaseAuthUser | null
+      authUser: SupabaseAuthUser | null,
+      accessTokenOverride?: string
     ): Promise<{ isAdmin: boolean; verified: boolean; profileCompleted: boolean }> => {
       if (!authUser) {
         setCurrentUser(null);
@@ -925,8 +939,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
 
         if (userAccount.role === 'admin') {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const accessToken = sessionData.session?.access_token;
+          const accessToken =
+            accessTokenOverride ?? (await supabase.auth.getSession()).data.session?.access_token;
           const statusRes = accessToken
             ? await callAdminOtpEndpoint(accessToken, { action: 'status' })
             : { ok: false, status: 401, isAdmin: false, verified: false };
@@ -1028,25 +1042,72 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const finalizingOAuthRef = useRef(false);
+  const consumedInitialOAuthRef = useRef(false);
+  const handledOAuthUserIdRef = useRef<string | null>(null);
+
+  const startAdminSecurityChallenge = useCallback(
+    async (session: { access_token: string; user: SupabaseAuthUser }) => {
+      const otpRes = await callAdminOtpEndpoint(session.access_token, { action: 'issue' });
+      setPendingAdminSecurity({
+        email: session.user.email ?? '',
+        expiresAt: toFiniteNumber(otpRes.expiresAt, Date.now() + 5 * 60 * 1000),
+        resendAvailableAt: toFiniteNumber(otpRes.resendAvailableAt, Date.now() + 30 * 1000),
+        attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(otpRes.attemptsRemaining, 5))),
+        initialError: otpRes.ok ? null : otpRes.error || null,
+      });
+      historyRef.current = replaceHistoryEntry(historyRef.current, '/auth/security');
+      window.history.replaceState({ heavenIdx: historyRef.current.index }, '', '/auth/security');
+      setPathname('/auth/security');
+      if (otpRes.ok) {
+        showToast('8-digit Admin security code sent to your email.');
+      }
+    },
+    [showToast]
+  );
 
   const finalizeOAuthReturn = useCallback(
     async (session: { access_token: string; user: SupabaseAuthUser } | null) => {
-      if (!session || finalizingOAuthRef.current) return false;
-      const pending = readSessionJson<{ startedAt?: number; termsAccepted?: boolean } | null>(
-        SESSION_STORAGE_KEYS.oauthPending,
+      if (!session) return false;
+      if (finalizingOAuthRef.current) return true;
+      const rawPending = readJson<{ startedAt?: number; termsAccepted?: boolean } | null>(
+        LOCAL_STORAGE_KEYS.oauthPending,
         null
       );
-      const urlHasOAuthParams =
+      const pendingIsFresh =
+        Boolean(rawPending) &&
+        typeof rawPending?.startedAt === 'number' &&
+        Date.now() - rawPending.startedAt <= OAUTH_PENDING_MAX_AGE_MS;
+      const pending = pendingIsFresh ? rawPending : null;
+      if (rawPending && !pendingIsFresh) {
+        writeJson(LOCAL_STORAGE_KEYS.oauthPending, null);
+      }
+
+      const hasInitialUrlOAuth = INITIAL_URL_HAS_OAUTH_PARAMS && !consumedInitialOAuthRef.current;
+      const liveUrlHasOAuthParams =
         typeof window !== 'undefined' &&
         (window.location.search.includes('code=') ||
-          window.location.hash.includes('access_token='));
+          window.location.hash.includes('access_token=') ||
+          window.location.hash.includes('refresh_token='));
+      const onAuthEntry =
+        typeof window !== 'undefined' &&
+        normalizePathname(window.location.pathname || '/') === '/auth';
+      const hasGoogleProvider =
+        session.user.app_metadata?.provider === 'google' ||
+        (Array.isArray(session.user.app_metadata?.providers) &&
+          session.user.app_metadata.providers.includes('google')) ||
+        (Array.isArray(session.user.identities) &&
+          session.user.identities.some((identity) => identity.provider === 'google'));
+      const isReturningOnAuthEntry =
+        onAuthEntry && hasGoogleProvider && handledOAuthUserIdRef.current !== session.user.id;
 
-      if (!pending && !urlHasOAuthParams) {
+      if (!pending && !hasInitialUrlOAuth && !liveUrlHasOAuthParams && !isReturningOnAuthEntry) {
         return false;
       }
 
       finalizingOAuthRef.current = true;
-      writeSessionJson(SESSION_STORAGE_KEYS.oauthPending, null);
+      consumedInitialOAuthRef.current = true;
+      handledOAuthUserIdRef.current = session.user.id;
+      writeJson(LOCAL_STORAGE_KEYS.oauthPending, null);
 
       try {
         const ensureRes = await callUserOtpEndpoint<{
@@ -1069,6 +1130,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
 
         if (!ensureRes.ok) {
+          handledOAuthUserIdRef.current = null;
           await supabase.auth.signOut();
           setCurrentUser(null);
           setAdminSessionVerified(false);
@@ -1077,24 +1139,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return true;
         }
 
-        const syncRes = await syncUserSessionData(session.user);
+        const savedAction = readSessionJson<PendingIntendedAction | null>(
+          SESSION_STORAGE_KEYS.intendedAction,
+          null
+        );
+        const nextRoute = sanitizeInternalPath(savedAction?.returnPath, DEFAULT_HOME_PATH);
+
+        const syncRes = await syncUserSessionData(session.user, session.access_token);
 
         // Authorized admins who sign in via Google must still pass Admin 2FA email OTP
         if (syncRes.isAdmin && !syncRes.verified) {
-          const otpRes = await callAdminOtpEndpoint(session.access_token, { action: 'issue' });
-          setPendingAdminSecurity({
-            email: session.user.email ?? '',
-            expiresAt: toFiniteNumber(otpRes.expiresAt, Date.now() + 5 * 60 * 1000),
-            resendAvailableAt: toFiniteNumber(otpRes.resendAvailableAt, Date.now() + 30 * 1000),
-            attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(otpRes.attemptsRemaining, 5))),
-            initialError: otpRes.ok ? null : otpRes.error || null,
-          });
-          historyRef.current = replaceHistoryEntry(historyRef.current, '/auth/security');
-          window.history.replaceState({ heavenIdx: historyRef.current.index }, '', '/auth/security');
-          setPathname('/auth/security');
-          if (otpRes.ok) {
-            showToast('8-digit Admin security code sent to your email.');
-          }
+          await startAdminSecurityChallenge(session);
           return true;
         }
 
@@ -1109,11 +1164,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return true;
         }
 
-        const savedAction = readSessionJson<PendingIntendedAction | null>(
-          SESSION_STORAGE_KEYS.intendedAction,
-          null
-        );
-        const nextRoute = sanitizeInternalPath(savedAction?.returnPath, DEFAULT_HOME_PATH);
         if (savedAction) {
           clearPendingIntendedAction();
         }
@@ -1126,11 +1176,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         finalizingOAuthRef.current = false;
       }
     },
-    [clearPendingIntendedAction, showToast, syncUserSessionData]
+    [clearPendingIntendedAction, showToast, startAdminSecurityChallenge, syncUserSessionData]
   );
 
   useEffect(() => {
     let active = true;
+    const deferredTimers: number[] = [];
+    const schedule = (fn: () => void) => {
+      const id = window.setTimeout(() => {
+        if (active) fn();
+      }, 0);
+      deferredTimers.push(id);
+    };
+
     loadCatalogFromSupabase();
     reloadPublicConfig();
 
@@ -1138,9 +1196,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .getSession()
       .then(async ({ data }) => {
         if (!active) return;
-        const handledOAuth = await finalizeOAuthReturn(data.session ?? null);
+        const session = data.session ?? null;
+        const handledOAuth = await finalizeOAuthReturn(session);
         if (!handledOAuth) {
-          await syncUserSessionData(data.session?.user ?? null);
+          const syncRes = await syncUserSessionData(
+            session?.user ?? null,
+            session?.access_token
+          );
+          if (
+            active &&
+            session &&
+            syncRes.isAdmin &&
+            !syncRes.verified &&
+            normalizePathname(window.location.pathname || '/') === '/auth'
+          ) {
+            await startAdminSecurityChallenge(session);
+          }
         }
       })
       .finally(() => {
@@ -1156,28 +1227,53 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       if (event === 'SIGNED_OUT') {
-        syncUserSessionData(null);
+        handledOAuthUserIdRef.current = null;
+        schedule(() => {
+          void syncUserSessionData(null);
+        });
         return;
       }
       if (activatingAdminRef.current) {
         return;
       }
-      if (event === 'SIGNED_IN' && session) {
-        void finalizeOAuthReturn(session).then((handled) => {
-          if (!handled && active) {
-            syncUserSessionData(session.user);
-          }
+      // Defer async Supabase work outside the auth callback to prevent GoTrueClient lock deadlocks.
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
+        schedule(() => {
+          void finalizeOAuthReturn(session).then(async (handled) => {
+            if (!handled && active) {
+              const syncRes = await syncUserSessionData(session.user, session.access_token);
+              if (
+                active &&
+                syncRes.isAdmin &&
+                !syncRes.verified &&
+                normalizePathname(window.location.pathname || '/') === '/auth'
+              ) {
+                await startAdminSecurityChallenge(session);
+              }
+            }
+          });
         });
         return;
       }
-      syncUserSessionData(session?.user ?? null);
+      schedule(() => {
+        void syncUserSessionData(session?.user ?? null, session?.access_token);
+      });
     });
 
     return () => {
       active = false;
+      for (const id of deferredTimers) {
+        window.clearTimeout(id);
+      }
       authListener.subscription.unsubscribe();
     };
-  }, [finalizeOAuthReturn, loadCatalogFromSupabase, reloadPublicConfig, syncUserSessionData]);
+  }, [
+    finalizeOAuthReturn,
+    loadCatalogFromSupabase,
+    reloadPublicConfig,
+    startAdminSecurityChallenge,
+    syncUserSessionData,
+  ]);
 
   useEffect(() => {
     const initialPath = startupPathRef.current ?? DEFAULT_HOME_PATH;
@@ -1977,25 +2073,48 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (typeof window === 'undefined') {
       return { ok: false, error: 'Google sign-in is only available in the browser.' };
     }
-    writeSessionJson(SESSION_STORAGE_KEYS.oauthPending, {
+    let inIframe = false;
+    try {
+      inIframe = window.self !== window.top;
+    } catch {
+      inIframe = true;
+    }
+    writeJson(LOCAL_STORAGE_KEYS.oauthPending, {
       startedAt: Date.now(),
       termsAccepted: true,
     });
     const redirectTo = `${window.location.origin}/auth`;
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo,
+        skipBrowserRedirect: inIframe,
         queryParams: {
           prompt: 'select_account',
         },
       },
     });
     if (error) {
-      writeSessionJson(SESSION_STORAGE_KEYS.oauthPending, null);
+      writeJson(LOCAL_STORAGE_KEYS.oauthPending, null);
       return {
         ok: false,
         error: error.message || 'Could not start Google sign-in. Please try again.',
+      };
+    }
+    if (inIframe) {
+      const safeUrl =
+        typeof data?.url === 'string' && data.url.startsWith('https://') ? data.url : undefined;
+      if (!safeUrl) {
+        writeJson(LOCAL_STORAGE_KEYS.oauthPending, null);
+        return {
+          ok: false,
+          error: 'Could not generate Google sign-in link. Please open this site directly.',
+        };
+      }
+      return {
+        ok: false,
+        oauthUrl: safeUrl,
+        error: 'Google sign-in must open in a new browser tab outside this preview frame.',
       };
     }
     return { ok: true };
