@@ -2,24 +2,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { downloadDriveFileStream } from '../_shared/gdrive.ts';
 import { verifyVerifiedAdminRequest } from '../_shared/productSync.ts';
 import { sanitizeStorageFileName } from '../_shared/validation.ts';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 
 function getCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') ?? '';
-  const isAllowedOrigin =
-    origin === 'http://localhost:3000' ||
-    origin === 'http://127.0.0.1:3000' ||
-    /^https:\/\/[a-z0-9.-]+\.(run\.app|aistudio\.google\.com|scf\.usercontent\.goog|googleusercontent\.com|web\.app|firebaseapp\.com)$/i.test(
-      origin
-    );
-
-  return {
-    'Access-Control-Allow-Origin': isAllowedOrigin ? origin : 'http://localhost:3000',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, range',
-    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-    'Access-Control-Expose-Headers':
+  return buildCorsHeaders(req, {
+    methods: 'GET, HEAD, OPTIONS',
+    headers: 'authorization, x-client-info, apikey, content-type, range',
+    exposeHeaders:
       'Content-Length, Content-Range, Content-Disposition, Accept-Ranges, X-Heaven-Filename, X-Heaven-Version',
-    Vary: 'Origin',
-  };
+  });
 }
 
 function jsonError(req: Request, status: number, error: string): Response {

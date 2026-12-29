@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { buildUserOtpEmailContent } from '../_shared/emailTemplates.ts';
 import { sendHeavenEmail } from '../_shared/mail.ts';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 
 const OTP_EXPIRY_MS = 5 * 60 * 1000;
 const OTP_COOLDOWN_MS = 60 * 1000;
@@ -16,20 +17,7 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') ?? '';
-  const isAllowedOrigin =
-    origin === 'http://localhost:3000' ||
-    origin === 'http://127.0.0.1:3000' ||
-    /^https:\/\/[a-z0-9.-]+\.(run\.app|aistudio\.google\.com|scf\.usercontent\.goog|googleusercontent\.com|web\.app|firebaseapp\.com)$/i.test(
-      origin
-    );
-
-  return {
-    'Access-Control-Allow-Origin': isAllowedOrigin ? origin : 'http://localhost:3000',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    Vary: 'Origin',
-  };
+  return buildCorsHeaders(req, { methods: 'POST, OPTIONS' });
 }
 
 function jsonResponse(
