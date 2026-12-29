@@ -62,7 +62,6 @@ import { unzipSync, zipSync } from 'fflate';
 import {
   EMAIL_DESIGN_TOKENS,
   HEAVEN_EMAIL_TEMPLATES,
-  HEAVEN_OFFICIAL_LOGO_URL,
   renderEmailTemplateForPreview,
 } from './emailTemplates';
 import {
@@ -548,26 +547,29 @@ test('product format rules support Android, Windows, macOS, 2D, 3D, and Ebook fo
   assert.equal(getProductActionState(unavailableProduct, [], [], false), 'UNAVAILABLE');
 });
 
-test('unified email templates enforce official logo, strict monochrome palette, and 8-digit OTP display', () => {
+test('unified email templates enforce automatic light/dark monochrome theme, exact square 8-box OTP display, HEAVEN masthead, and legal/support links', () => {
   const allowedHexes = new Set(
     Object.values(EMAIL_DESIGN_TOKENS).map((hex) => hex.toUpperCase())
   );
-  assert.equal(
-    HEAVEN_OFFICIAL_LOGO_URL,
-    'https://dmefngokavfhliyzxqjm.supabase.co/functions/v1/drive-media?brand=heaven-logo'
-  );
-  assert.equal(HEAVEN_EMAIL_TEMPLATES.length >= 14, true);
+  assert.equal(HEAVEN_EMAIL_TEMPLATES.length, 16);
 
   const dynamicEightDigitCode = generateEightDigitOtp();
   assert.match(dynamicEightDigitCode, /^\d{8}$/);
 
   for (const tpl of HEAVEN_EMAIL_TEMPLATES) {
     const raw = tpl.buildRawHtml();
-    assert.equal(raw.includes(HEAVEN_OFFICIAL_LOGO_URL), true, `${tpl.id} must include official logo`);
-    assert.equal(raw.includes('width="48" height="48"'), true, `${tpl.id} must preserve logo 1:1 dimensions`);
+    assert.equal(/<img\b/i.test(raw), false, `${tpl.id} must not contain any <img> tags`);
     assert.equal(raw.includes('gradient'), false, `${tpl.id} must not include gradients`);
+    assert.equal(raw.includes('heaven-wordmark'), true, `${tpl.id} must render large HEAVEN wordmark`);
+    assert.equal(raw.includes('prefers-color-scheme: dark'), true, `${tpl.id} must support automatic dark mode`);
+    assert.equal(raw.includes('color-scheme" content="light dark"'), true, `${tpl.id} must declare light/dark color-scheme meta`);
+    assert.equal(raw.includes('/terms-service'), true, `${tpl.id} must link to Terms of Service`);
+    assert.equal(raw.includes('/privacy-policy'), true, `${tpl.id} must link to Privacy Policy`);
+    assert.equal(raw.includes('heaven-legal-link'), true, `${tpl.id} must render plain text legal links`);
+    assert.equal(raw.includes('heaven-legal-btn'), false, `${tpl.id} must not render capsule legal buttons`);
+    assert.equal(raw.includes('/support'), true, `${tpl.id} must link to Support`);
 
-    // Verify all hex colors in generated HTML strictly match #FFFFFF, #000000, #666666, or #E5E5E5
+    // Verify all hex colors strictly belong to the approved light/dark monochrome palette
     const hexMatches = raw.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
     for (const hex of hexMatches) {
       assert.equal(
@@ -579,7 +581,11 @@ test('unified email templates enforce official logo, strict monochrome palette, 
 
     if (tpl.supportsOtp) {
       assert.equal(raw.includes('{{ .Token }}'), true, `${tpl.id} must use dynamic {{ .Token }}`);
-      const preview = renderEmailTemplateForPreview(tpl.id, {
+      assert.equal(raw.includes('{{ slice .Token 0 1 }}'), true, `${tpl.id} must split OTP digits into boxes`);
+      assert.equal(raw.includes('width="56" height="56"'), true, `${tpl.id} must render larger equal square OTP boxes`);
+      assert.equal(raw.includes('expires in 5 minutes'), true, `${tpl.id} must match real 5-minute backend expiry`);
+
+      const lightPreview = renderEmailTemplateForPreview(tpl.id, {
         otp: dynamicEightDigitCode,
         confirmationUrl: 'https://heaven.cloud/auth/confirm?token=test',
         email: 'user@heaven.cloud',
@@ -589,12 +595,30 @@ test('unified email templates enforce official logo, strict monochrome palette, 
         oldPhone: '+15550102290',
         factorType: 'TOTP',
         provider: 'Email',
+        previewTheme: 'light',
       });
-      assert.equal(
-        preview.html.includes(dynamicEightDigitCode),
-        true,
-        `${tpl.id} preview must render full 8-digit OTP without truncation`
+      const boxDigits = [...lightPreview.html.matchAll(/class="heaven-digit-box"[^>]*>(\d)<\/td>/g)].map(
+        (m) => m[1]
       );
+      assert.equal(
+        boxDigits.join(''),
+        dynamicEightDigitCode,
+        `${tpl.id} preview must render all 8 OTP digits in individual square boxes`
+      );
+
+      const darkPreview = renderEmailTemplateForPreview(tpl.id, {
+        otp: dynamicEightDigitCode,
+        confirmationUrl: 'https://heaven.cloud/auth/confirm?token=test',
+        email: 'user@heaven.cloud',
+        newEmail: 'next@heaven.cloud',
+        oldEmail: 'user@heaven.cloud',
+        phone: '+15550148820',
+        oldPhone: '+15550102290',
+        factorType: 'TOTP',
+        provider: 'Email',
+        previewTheme: 'dark',
+      });
+      assert.equal(darkPreview.html.includes('#141414'), true, `${tpl.id} dark preview must apply dark container color`);
     }
   }
 });

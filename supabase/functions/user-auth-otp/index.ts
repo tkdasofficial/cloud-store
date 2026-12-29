@@ -3,12 +3,17 @@ import { buildUserOtpEmailContent } from '../_shared/emailTemplates.ts';
 import { sendHeavenEmail } from '../_shared/mail.ts';
 
 const OTP_EXPIRY_MS = 5 * 60 * 1000;
-const OTP_COOLDOWN_MS = 30 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_RATE_WINDOW_MS = 15 * 60 * 1000;
 const OTP_RATE_LIMIT_MAX = 6;
 const OTP_MAX_ATTEMPTS = 5;
+const AUTHORIZED_ADMIN_EMAIL = 'tusharkantidasofficial@gmail.com';
+const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ADMIN_PROOF_TTL_MS = 2 * 60 * 1000;
+const ADMIN_PROOF_PREFIX = 'admin_proof::';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? '';
@@ -69,6 +74,39 @@ async function computeOtpHmac(
   const message = `heaven-user-otp::${email}::${challengeId}::${otp}`;
   const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
   return new Uint8Array(sig);
+}
+
+async function computeAdminProofHmac(
+  secret: string,
+  userId: string,
+  proofId: string
+): Promise<Uint8Array> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const message = `heaven-admin-proof::${userId}::${proofId}`;
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
+  return new Uint8Array(sig);
+}
+
+function extractSessionIdFromJwt(jwt: string): string | null {
+  try {
+    const parts = jwt.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as Record<string, unknown>;
+    return typeof payload.session_id === 'string' && payload.session_id.trim()
+      ? payload.session_id.trim()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function bytesToHex(bytes: Uint8Array): string {
@@ -173,7 +211,8 @@ Deno.serve(async (req: Request) => {
   // ==================== 1. SEND OTP (Universal entry point) ====================
   if (action === 'send_otp') {
     const email = String(body.email ?? '').trim().toLowerCase();
-    const termsAccepted = body.termsAccepted === true;
+    // Continuing with email automatically accepts Privacy Policy & Terms of Service unless explicitly declined
+    const termsAccepted = body.termsAccepted !== false;
 
     if (!EMAIL_REGEX.test(email) || email.length > 254) {
       return jsonResponse(req, 400, { ok: false, error: 'Enter a valid email address.' });
@@ -196,10 +235,9 @@ Deno.serve(async (req: Request) => {
 
     const isExisting = Boolean(existingProfile);
     if (!isExisting && !termsAccepted) {
-      return jsonResponse(req, 200, {
-        ok: true,
-        requiresConsent: true,
-        flow: 'signup',
+      return jsonResponse(req, 400, {
+        ok: false,
+        error: 'Terms of Service and Privacy Policy acceptance is required to continue.',
       });
     }
 
@@ -210,6 +248,7 @@ Deno.serve(async (req: Request) => {
       .from('auth_email_otps')
       .select('id, created_at, resend_available_at')
       .ilike('email', email)
+      .not('code_hash', 'like', `${ADMIN_PROOF_PREFIX}%`)
       .gte('created_at', windowStartIso)
       .order('created_at', { ascending: false });
 
@@ -242,12 +281,13 @@ Deno.serve(async (req: Request) => {
     const expiresAtMs = nowMs + OTP_EXPIRY_MS;
     const resendAvailableAtMs = nowMs + OTP_COOLDOWN_MS;
 
-    // Invalidate any prior unused codes for this email
+    // Invalidate any prior unused codes for this email (leave active admin proofs untouched)
     await supabaseAdmin
       .from('auth_email_otps')
       .update({ used: true })
       .ilike('email', email)
-      .eq('used', false);
+      .eq('used', false)
+      .not('code_hash', 'like', `${ADMIN_PROOF_PREFIX}%`);
 
     const { error: insertErr } = await supabaseAdmin.from('auth_email_otps').insert({
       id: challengeId,
@@ -259,29 +299,90 @@ Deno.serve(async (req: Request) => {
       attempts: 0,
       max_attempts: OTP_MAX_ATTEMPTS,
       used: false,
-      terms_consent_version: flow === 'signup' ? cfg.termsVersion : null,
-      terms_consent_at: flow === 'signup' ? new Date(nowMs).toISOString() : null,
+      terms_consent_version: termsAccepted ? cfg.termsVersion : null,
+      terms_consent_at: termsAccepted ? new Date(nowMs).toISOString() : null,
     });
 
     if (insertErr) {
       return jsonResponse(req, 500, { ok: false, error: 'Unable to create verification challenge.' });
     }
 
+    // Use Supabase Auth's native OTP mailer first (GoTrue SMTP port 587 with HEAVEN 8-digit template)
+    // because direct raw SMTP from Edge Functions is frequently blocked/timed out in serverless runtimes.
+    let delivered = false;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? serviceRoleKey;
     try {
-      const content = buildUserOtpEmailContent(otp, flow, cfg.storeName);
-      await sendHeavenEmail({
-        to: email,
-        subject: content.subject,
-        text: content.text,
-        html: content.html,
-        senderName: cfg.storeName,
+      const otpRes = await fetch(`${supabaseUrl}/auth/v1/otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+        },
+        body: JSON.stringify({
+          email,
+          create_user: true,
+        }),
       });
-    } catch {
-      await supabaseAdmin.from('auth_email_otps').delete().eq('id', challengeId);
-      return jsonResponse(req, 502, {
-        ok: false,
-        error: 'Unable to send verification email right now. Please try again shortly.',
-      });
+      if (otpRes.ok) {
+        delivered = true;
+        await supabaseAdmin
+          .from('auth_email_otps')
+          .update({ code_hash: 'supabase_auth_otp' })
+          .eq('id', challengeId);
+      } else {
+        const errBody = (await otpRes.json().catch(() => ({}))) as {
+          msg?: string;
+          message?: string;
+          error_description?: string;
+        };
+        const reason =
+          errBody.msg || errBody.message || errBody.error_description || `HTTP ${otpRes.status}`;
+        console.error('[user-auth-otp] Supabase Auth OTP failed:', reason);
+        if (otpRes.status === 429) {
+          await supabaseAdmin.from('auth_email_otps').delete().eq('id', challengeId);
+          return jsonResponse(req, 429, {
+            ok: false,
+            error: 'Please wait a minute before requesting a new verification code.',
+            resendAvailableAt: nowMs + OTP_COOLDOWN_MS,
+          });
+        }
+      }
+    } catch (nativeErr) {
+      console.error(
+        '[user-auth-otp] Supabase Auth OTP exception:',
+        nativeErr instanceof Error ? nativeErr.message : 'unknown'
+      );
+    }
+
+    if (!delivered) {
+      try {
+        const reqOrigin = req.headers.get('origin') ?? '';
+        const safeBaseUrl =
+          /^https:\/\/[a-z0-9.-]+\.(run\.app|aistudio\.google\.com|web\.app|firebaseapp\.com)$/i.test(
+            reqOrigin
+          )
+            ? reqOrigin
+            : undefined;
+        const content = buildUserOtpEmailContent(otp, flow, cfg.storeName, safeBaseUrl);
+        await sendHeavenEmail({
+          to: email,
+          subject: content.subject,
+          text: content.text,
+          html: content.html,
+          senderName: cfg.storeName,
+        });
+        delivered = true;
+      } catch (mailErr) {
+        console.error(
+          '[user-auth-otp] fallback direct mail failed:',
+          mailErr instanceof Error ? mailErr.message : 'unknown'
+        );
+        await supabaseAdmin.from('auth_email_otps').delete().eq('id', challengeId);
+        return jsonResponse(req, 502, {
+          ok: false,
+          error: 'Unable to send verification email right now. Please try again shortly.',
+        });
+      }
     }
 
     return jsonResponse(req, 200, {
@@ -310,6 +411,7 @@ Deno.serve(async (req: Request) => {
       .from('auth_email_otps')
       .select('*')
       .ilike('email', email)
+      .not('code_hash', 'like', `${ADMIN_PROOF_PREFIX}%`)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -350,8 +452,32 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const expectedSig = await computeOtpHmac(serviceRoleKey, email, challenge.id, candidate);
-    const isMatch = constantTimeEqualHex(challenge.code_hash, expectedSig);
+    const isSupabaseNativeOtp = challenge.code_hash === 'supabase_auth_otp';
+    let isMatch = false;
+
+    if (isSupabaseNativeOtp) {
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? serviceRoleKey;
+      try {
+        const verifyRes = await fetch(`${supabaseUrl}/auth/v1/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+          },
+          body: JSON.stringify({
+            email,
+            token: candidate,
+            type: 'email',
+          }),
+        });
+        isMatch = verifyRes.ok;
+      } catch {
+        isMatch = false;
+      }
+    } else {
+      const expectedSig = await computeOtpHmac(serviceRoleKey, email, challenge.id, candidate);
+      isMatch = constantTimeEqualHex(challenge.code_hash, expectedSig);
+    }
 
     if (!isMatch) {
       const nextAttempts = challenge.attempts + 1;
@@ -394,7 +520,7 @@ Deno.serve(async (req: Request) => {
     // Check existing account in public.profiles
     let { data: profileRow } = await supabaseAdmin
       .from('profiles')
-      .select('id, email, role, status, status_reason, profile_completed')
+      .select('id, email, role, status, status_reason, profile_completed, admin_2fa_required, terms_accepted_at, privacy_accepted_at')
       .ilike('email', email)
       .maybeSingle();
 
@@ -439,7 +565,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: reloadedProfile } = await supabaseAdmin
         .from('profiles')
-        .select('id, email, role, status, status_reason, profile_completed')
+        .select('id, email, role, status, status_reason, profile_completed, admin_2fa_required, terms_accepted_at, privacy_accepted_at')
         .ilike('email', email)
         .maybeSingle();
       profileRow = reloadedProfile ?? null;
@@ -451,9 +577,20 @@ Deno.serve(async (req: Request) => {
           : 'This account has been suspended.',
       });
     } else {
+      const consentIso = challenge.terms_consent_at ?? new Date(nowMs).toISOString();
+      const consentVer = challenge.terms_consent_version ?? cfg.termsVersion;
+      const profileUpdate: Record<string, unknown> = { verified: true };
+      if (!profileRow.terms_accepted_at) {
+        profileUpdate.terms_accepted_at = consentIso;
+        profileUpdate.terms_version = consentVer;
+      }
+      if (!profileRow.privacy_accepted_at) {
+        profileUpdate.privacy_accepted_at = consentIso;
+        profileUpdate.privacy_version = cfg.privacyVersion;
+      }
       await supabaseAdmin
         .from('profiles')
-        .update({ verified: true })
+        .update(profileUpdate)
         .eq('id', profileRow.id);
     }
 
@@ -472,7 +609,41 @@ Deno.serve(async (req: Request) => {
     }
 
     const isAdmin = profileRow?.role === 'admin';
+    const isAuthorizedAdmin = Boolean(
+      isAdmin &&
+        profileRow?.email?.toLowerCase() === AUTHORIZED_ADMIN_EMAIL &&
+        profileRow?.admin_2fa_required === true
+    );
     const profileCompleted = isAdmin ? true : Boolean(profileRow?.profile_completed);
+
+    // Issue a single-use, 2-minute proof so the authorized admin can activate the new
+    // Supabase session directly from this verified OTP without a redundant second email OTP.
+    let adminProofId: string | undefined;
+    if (isAuthorizedAdmin && profileRow) {
+      const proofId = crypto.randomUUID();
+      const proofHex = bytesToHex(
+        await computeAdminProofHmac(serviceRoleKey, profileRow.id, proofId)
+      );
+      const proofNowMs = Date.now();
+      const { error: proofErr } = await supabaseAdmin.from('auth_email_otps').insert({
+        id: proofId,
+        email,
+        code_hash: `${ADMIN_PROOF_PREFIX}${proofHex}`,
+        flow: 'signin',
+        expires_at: new Date(proofNowMs + ADMIN_PROOF_TTL_MS).toISOString(),
+        resend_available_at: new Date(proofNowMs).toISOString(),
+        attempts: 0,
+        max_attempts: 1,
+        used: false,
+      });
+      if (proofErr) {
+        return jsonResponse(req, 500, {
+          ok: false,
+          error: 'Verified email, but could not prepare administrator session. Please try again.',
+        });
+      }
+      adminProofId = proofId;
+    }
 
     return jsonResponse(req, 200, {
       ok: true,
@@ -480,7 +651,137 @@ Deno.serve(async (req: Request) => {
       verificationType: 'magiclink',
       isNewUser,
       profileCompleted,
-      isAdmin,
+      isAdmin: isAuthorizedAdmin,
+      ...(adminProofId ? { adminProofId } : {}),
+    });
+  }
+
+  // ==================== 2B. ACTIVATE VERIFIED ADMIN SESSION ====================
+  if (action === 'activate_admin_session') {
+    const authHeader = req.headers.get('authorization') ?? '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!jwt) {
+      return jsonResponse(req, 401, { ok: false, error: 'Authentication required.' });
+    }
+
+    const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(jwt);
+    if (userErr || !userData.user) {
+      return jsonResponse(req, 401, { ok: false, error: 'Invalid or expired session.' });
+    }
+
+    const sessionId = extractSessionIdFromJwt(jwt);
+    if (!sessionId) {
+      return jsonResponse(req, 401, { ok: false, error: 'Session identifier missing.' });
+    }
+
+    const adminProofId = String(body.adminProofId ?? '').trim();
+    if (!UUID_REGEX.test(adminProofId)) {
+      return jsonResponse(req, 400, { ok: false, error: 'Invalid verification proof.' });
+    }
+
+    const user = userData.user;
+    const userEmail = (user.email ?? '').trim().toLowerCase();
+    if (userEmail !== AUTHORIZED_ADMIN_EMAIL) {
+      return jsonResponse(req, 403, { ok: false, error: 'Administrator access denied.' });
+    }
+
+    const { data: profileRow } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email, role, admin_2fa_required')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (
+      !profileRow ||
+      profileRow.role !== 'admin' ||
+      profileRow.email?.toLowerCase() !== AUTHORIZED_ADMIN_EMAIL ||
+      profileRow.admin_2fa_required !== true
+    ) {
+      return jsonResponse(req, 403, { ok: false, error: 'Administrator access denied.' });
+    }
+
+    const { data: proofRow } = await supabaseAdmin
+      .from('auth_email_otps')
+      .select('id, code_hash, expires_at, used')
+      .eq('id', adminProofId)
+      .ilike('email', userEmail)
+      .eq('used', false)
+      .like('code_hash', `${ADMIN_PROOF_PREFIX}%`)
+      .maybeSingle();
+
+    if (!proofRow) {
+      return jsonResponse(req, 400, {
+        ok: false,
+        error: 'Verification proof not found or already used. Please sign in again.',
+      });
+    }
+
+    const nowMs = Date.now();
+    if (nowMs > new Date(proofRow.expires_at).getTime()) {
+      await supabaseAdmin.from('auth_email_otps').update({ used: true }).eq('id', proofRow.id);
+      return jsonResponse(req, 400, {
+        ok: false,
+        error: 'Verification proof expired. Please sign in again.',
+      });
+    }
+
+    const storedHex = proofRow.code_hash.slice(ADMIN_PROOF_PREFIX.length);
+    const expectedSig = await computeAdminProofHmac(serviceRoleKey, profileRow.id, adminProofId);
+    if (!constantTimeEqualHex(storedHex, expectedSig)) {
+      return jsonResponse(req, 403, { ok: false, error: 'Invalid verification proof.' });
+    }
+
+    // Consume proof atomically (single-use)
+    const { data: consumedProof } = await supabaseAdmin
+      .from('auth_email_otps')
+      .update({ used: true })
+      .eq('id', proofRow.id)
+      .eq('used', false)
+      .select('id')
+      .maybeSingle();
+
+    if (!consumedProof) {
+      return jsonResponse(req, 400, {
+        ok: false,
+        error: 'Verification proof has already been used.',
+      });
+    }
+
+    const verifiedUntilMs = nowMs + ADMIN_SESSION_TTL_MS;
+    const { error: sessionErr } = await supabaseAdmin
+      .from('admin_verified_sessions')
+      .upsert(
+        {
+          session_id: sessionId,
+          user_id: user.id,
+          verified_at: new Date(nowMs).toISOString(),
+          expires_at: new Date(verifiedUntilMs).toISOString(),
+          revoked_at: null,
+        },
+        { onConflict: 'session_id' }
+      );
+
+    if (sessionErr) {
+      return jsonResponse(req, 500, {
+        ok: false,
+        error: 'Failed to establish verified administrator session.',
+      });
+    }
+
+    await supabaseAdmin.from('profiles').update({ verified: true }).eq('id', user.id);
+
+    await supabaseAdmin.from('admin_logs').insert({
+      id: `log-${nowMs}-otp`,
+      actor_email: AUTHORIZED_ADMIN_EMAIL,
+      action: 'Verified Admin OTP session',
+      target_name: sessionId.slice(0, 8),
+      timestamp: new Date(nowMs).toISOString(),
+    });
+
+    return jsonResponse(req, 200, {
+      ok: true,
+      verified: true,
+      expiresAt: verifiedUntilMs,
     });
   }
 

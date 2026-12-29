@@ -1,28 +1,61 @@
-// Unified HEAVEN Cloud Store Email Design System & Template Definitions
-// Design System: Pure Monochrome — Background #FFFFFF | Primary #000000 | Secondary #666666 | Borders #E5E5E5
-// Used both to synchronize Supabase Auth email templates and render live in-app previews.
+// Unified HEAVEN Cloud Store Authentication Email Design System & Templates
+// Automatic Light & Dark Theme · True Square 8-Digit OTP Boxes · Pure Monochrome Minimalism
+// Email-client compatible tables + inline CSS + prefers-color-scheme: dark + Outlook [data-ogsc]/[data-ogsb]
 
-export const HEAVEN_OFFICIAL_LOGO_URL =
-  'https://dmefngokavfhliyzxqjm.supabase.co/functions/v1/drive-media?brand=heaven-logo';
-
-export const OFFICIAL_LOGO_DRIVE_URL =
-  'https://drive.google.com/file/d/1ZWjy1_qZ0lWol3_oEA9GsMugnmVRutHb/view?usp=drivesdk';
-
-export const EMAIL_DESIGN_TOKENS = {
-  background: '#FFFFFF',
-  primaryText: '#000000',
-  secondaryText: '#666666',
-  border: '#E5E5E5',
+export const EMAIL_THEME_TOKENS = {
+  light: {
+    outerBg: '#F4F4F5',
+    cardBg: '#FFFFFF',
+    primaryText: '#0A0A0A',
+    secondaryText: '#666666',
+    otpBoxBg: '#F4F4F5',
+    border: '#E5E5E5',
+    ctaBg: '#0A0A0A',
+    ctaText: '#FFFFFF',
+  },
+  dark: {
+    outerBg: '#0A0A0A',
+    cardBg: '#141414',
+    primaryText: '#FFFFFF',
+    secondaryText: '#A1A1AA',
+    otpBoxBg: '#222222',
+    border: '#2E2E2E',
+    ctaBg: '#FFFFFF',
+    ctaText: '#0A0A0A',
+  },
 } as const;
+
+// Backwards-compatible flat color token map for existing imports/tests
+export const EMAIL_DESIGN_TOKENS = {
+  ...EMAIL_THEME_TOKENS.light,
+  darkOuterBg: EMAIL_THEME_TOKENS.dark.outerBg,
+  darkCardBg: EMAIL_THEME_TOKENS.dark.cardBg,
+  darkPrimaryText: EMAIL_THEME_TOKENS.dark.primaryText,
+  darkSecondaryText: EMAIL_THEME_TOKENS.dark.secondaryText,
+  darkOtpBoxBg: EMAIL_THEME_TOKENS.dark.otpBoxBg,
+  darkBorder: EMAIL_THEME_TOKENS.dark.border,
+} as const;
+
+export const EMAIL_PUBLIC_BASE_URL =
+  'https://ais-pre-rxfjluuup2t57c4nx5tyxg-944801376647.asia-southeast1.run.app';
+
+export const EMAIL_LEGAL_URLS = {
+  termsOfService: `${EMAIL_PUBLIC_BASE_URL}/terms-service`,
+  privacyPolicy: `${EMAIL_PUBLIC_BASE_URL}/privacy-policy`,
+  support: `${EMAIL_PUBLIC_BASE_URL}/support`,
+} as const;
+
+// Actual backend OTP expiry duration (Supabase Auth mailer_otp_exp=300 & Edge Function OTP_EXPIRY_MS=5min)
+export const EMAIL_OTP_EXPIRY_TEXT = 'This verification code expires in 5 minutes.';
 
 export type EmailTemplateId =
   | 'user_signin_otp'
   | 'user_signup_otp'
   | 'admin_2fa'
   | 'confirmation'
+  | 'magic_link'
   | 'reauthentication'
   | 'recovery'
-  | 'magic_link'
   | 'email_change'
   | 'invite'
   | 'password_changed_notification'
@@ -32,6 +65,8 @@ export type EmailTemplateId =
   | 'mfa_factor_unenrolled_notification'
   | 'identity_linked_notification'
   | 'identity_unlinked_notification';
+
+export type EmailPreviewTheme = 'light' | 'dark';
 
 export interface EmailTemplateDescriptor {
   id: EmailTemplateId;
@@ -54,22 +89,26 @@ export interface EmailPreviewVariables {
   oldPhone: string;
   factorType: string;
   provider: string;
+  termsUrl?: string;
+  privacyUrl?: string;
+  supportUrl?: string;
+  previewTheme?: EmailPreviewTheme;
 }
 
 interface ShellOptions {
   preheader: string;
-  eyebrow?: string;
   title: string;
   intro: string;
   otpValue?: string;
-  otpLabel?: string;
-  otpExpiryBadge?: string;
+  otpExpiry?: string;
   ctaLabel?: string;
   ctaUrl?: string;
   details?: Array<{ label: string; value: string }>;
-  expirationNotice?: string;
-  securityWarning: string;
+  note: string;
   fallbackUrl?: string;
+  termsUrl?: string;
+  privacyUrl?: string;
+  supportUrl?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -80,68 +119,151 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function sanitizeHttpUrl(candidate: string | undefined, fallback: string): string {
+  const clean = (candidate ?? '').trim();
+  if (clean.startsWith('https://') || clean.startsWith('http://')) {
+    return escapeHtml(clean);
+  }
+  return escapeHtml(fallback);
+}
+
+function buildSquareOtpBoxesTable(
+  digits: string[],
+  monoFamily: string,
+  tokenLabel: string
+): string {
+  const L = EMAIL_THEME_TOKENS.light;
+  const cells: string[] = [];
+
+  for (let i = 0; i < digits.length; i++) {
+    if (i > 0) {
+      cells.push(
+        `<td class="heaven-digit-gap" width="10" style="width: 10px; min-width: 10px; font-size: 1px; line-height: 1px;">&nbsp;</td>`
+      );
+    }
+    cells.push(
+      `<td class="heaven-digit-box" width="56" height="56" align="center" valign="middle" bgcolor="${L.otpBoxBg}" style="width: 56px; height: 56px; min-width: 56px; border: 1px solid ${L.border}; border-radius: 12px; background-color: ${L.otpBoxBg}; font-family: ${monoFamily}; font-size: 26px; line-height: 56px; font-weight: 700; color: ${L.primaryText}; font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle; padding: 0; mso-line-height-rule: exactly;">${digits[i]}</td>`
+    );
+  }
+
+  return `
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" aria-label="${escapeHtml(tokenLabel)}" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
+                    <tr>
+                      ${cells.join('\n                      ')}
+                    </tr>
+                  </table>`;
+}
+
+function buildOtpSection(
+  otpValue: string,
+  otpExpiry: string | undefined,
+  fontFamily: string,
+  monoFamily: string
+): string {
+  const L = EMAIL_THEME_TOKENS.light;
+  const trimmed = otpValue.trim();
+  const isGoTemplateToken = trimmed === '{{ .Token }}';
+
+  let boxesHtml: string;
+  if (isGoTemplateToken) {
+    const goDigits = Array.from({ length: 8 }, (_, idx) => `{{ slice .Token ${idx} ${idx + 1} }}`);
+    boxesHtml = `{{ if ge (len .Token) 8 }}${buildSquareOtpBoxesTable(
+      goDigits,
+      monoFamily,
+      '8-digit verification code'
+    )}{{ else }}
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
+                    <tr>
+                      <td class="heaven-digit-box heaven-code-fallback" align="center" valign="middle" bgcolor="${L.otpBoxBg}" style="padding: 14px 20px 14px 28px; border: 1px solid ${L.border}; border-radius: 10px; background-color: ${L.otpBoxBg}; font-family: ${monoFamily}; font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: 8px; color: ${L.primaryText}; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                        {{ .Token }}
+                      </td>
+                    </tr>
+                  </table>{{ end }}`;
+  } else {
+    const cleanDigits = trimmed.replace(/\D/g, '').slice(0, 8).split('');
+    if (cleanDigits.length === 8) {
+      boxesHtml = buildSquareOtpBoxesTable(cleanDigits, monoFamily, '8-digit verification code');
+    } else {
+      boxesHtml = `
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
+                    <tr>
+                      <td class="heaven-digit-box heaven-code-fallback" align="center" valign="middle" bgcolor="${L.otpBoxBg}" style="padding: 14px 20px 14px 28px; border: 1px solid ${L.border}; border-radius: 10px; background-color: ${L.otpBoxBg}; font-family: ${monoFamily}; font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: 8px; color: ${L.primaryText}; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                        ${escapeHtml(trimmed)}
+                      </td>
+                    </tr>
+                  </table>`;
+    }
+  }
+
+  return `
+              <tr>
+                <td align="center" style="padding: 0 0 ${otpExpiry ? '16px' : '28px'} 0;">
+                  ${boxesHtml}
+                </td>
+              </tr>${
+                otpExpiry
+                  ? `
+              <tr>
+                <td class="heaven-secondary" align="center" style="padding: 0 0 28px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; color: ${L.secondaryText};">
+                  ${escapeHtml(otpExpiry)}
+                </td>
+              </tr>`
+                  : ''
+              }`;
+}
+
 export function renderHeavenEmailHtml(params: ShellOptions): string {
+  const L = EMAIL_THEME_TOKENS.light;
+  const D = EMAIL_THEME_TOKENS.dark;
   const fontFamily =
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
   const monoFamily =
     "'SF Mono', 'Roboto Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
+  const termsUrl = sanitizeHttpUrl(params.termsUrl, EMAIL_LEGAL_URLS.termsOfService);
+  const privacyUrl = sanitizeHttpUrl(params.privacyUrl, EMAIL_LEGAL_URLS.privacyPolicy);
+  const supportUrl = sanitizeHttpUrl(params.supportUrl, EMAIL_LEGAL_URLS.support);
+
   const otpSection = params.otpValue
-    ? `
+    ? buildOtpSection(params.otpValue, params.otpExpiry, fontFamily, monoFamily)
+    : '';
+
+  const ctaSection =
+    params.ctaLabel && params.ctaUrl
+      ? `
               <tr>
-                <td style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate; border: 1px solid ${EMAIL_DESIGN_TOKENS.primaryText}; border-radius: 10px; overflow: hidden; background-color: ${EMAIL_DESIGN_TOKENS.background};">
+                <td align="center" style="padding: 0 0 28px 0;">
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
                     <tr>
-                      <td style="padding: 11px 16px; border-bottom: 1px solid ${EMAIL_DESIGN_TOKENS.border}; background-color: ${EMAIL_DESIGN_TOKENS.background};">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
-                          <tr>
-                            <td align="left" style="font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.primaryText};">
-                              ${escapeHtml(params.otpLabel ?? '8-Digit Verification Code')}
-                            </td>
-                            ${
-                              params.otpExpiryBadge
-                                ? `<td align="right" style="font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.secondaryText}; white-space: nowrap; padding-left: 12px;">
-                              ${escapeHtml(params.otpExpiryBadge)}
-                            </td>`
-                                : ''
-                            }
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="heaven-otp-cell" align="center" bgcolor="${EMAIL_DESIGN_TOKENS.primaryText}" style="background-color: ${EMAIL_DESIGN_TOKENS.primaryText}; padding: 26px 12px 26px 18px; font-family: ${monoFamily}; font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: 6px; text-indent: 6px; color: ${EMAIL_DESIGN_TOKENS.background}; white-space: nowrap; user-select: all; -webkit-user-select: all;">
-                        ${params.otpValue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td align="center" style="padding: 9px 16px; border-top: 1px solid ${EMAIL_DESIGN_TOKENS.border}; background-color: ${EMAIL_DESIGN_TOKENS.background}; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
-                        Enter all 8 digits &middot; Tap or double-click the code to copy
+                      <td class="heaven-cta-cell" align="center" bgcolor="${L.ctaBg}" style="background-color: ${L.ctaBg}; border-radius: 999px;">
+                        <a class="heaven-cta-link" href="${params.ctaUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 32px; font-family: ${fontFamily}; font-size: 14px; font-weight: 600; line-height: 18px; letter-spacing: -0.01em; color: ${L.ctaText}; text-decoration: none; border-radius: 999px;">
+                          ${escapeHtml(params.ctaLabel)}
+                        </a>
                       </td>
                     </tr>
                   </table>
                 </td>
               </tr>`
-    : '';
+      : '';
 
   const detailsSection =
     params.details && params.details.length > 0
       ? `
               <tr>
-                <td style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; border-top: 1px solid ${EMAIL_DESIGN_TOKENS.border}; border-bottom: 1px solid ${EMAIL_DESIGN_TOKENS.border};">
+                <td style="padding: 0 0 28px 0;">
+                  <table class="heaven-divider-table" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; border-top: 1px solid ${L.border}; border-bottom: 1px solid ${L.border};">
                     ${params.details
                       .map(
                         (item, idx) => `
                     <tr>
-                      <td align="left" style="padding: 12px 0;${
-                        idx > 0 ? ` border-top: 1px solid ${EMAIL_DESIGN_TOKENS.border};` : ''
-                      } font-family: ${fontFamily}; font-size: 11px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.secondaryText}; vertical-align: top; width: 42%;">
+                      <td class="heaven-secondary${idx > 0 ? ' heaven-divider-top' : ''}" align="left" style="padding: 13px 0;${
+                        idx > 0 ? ` border-top: 1px solid ${L.border};` : ''
+                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; color: ${L.secondaryText}; vertical-align: top; width: 38%;">
                         ${escapeHtml(item.label)}
                       </td>
-                      <td align="right" style="padding: 12px 0 12px 12px;${
-                        idx > 0 ? ` border-top: 1px solid ${EMAIL_DESIGN_TOKENS.border};` : ''
-                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; font-weight: 600; color: ${EMAIL_DESIGN_TOKENS.primaryText}; vertical-align: top; word-break: break-word;">
+                      <td class="heaven-primary${idx > 0 ? ' heaven-divider-top' : ''}" align="right" style="padding: 13px 0 13px 12px;${
+                        idx > 0 ? ` border-top: 1px solid ${L.border};` : ''
+                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; font-weight: 600; color: ${L.primaryText}; vertical-align: top; word-break: break-word;">
                         ${item.value}
                       </td>
                     </tr>`
@@ -152,38 +274,12 @@ export function renderHeavenEmailHtml(params: ShellOptions): string {
               </tr>`
       : '';
 
-  const ctaSection =
-    params.ctaLabel && params.ctaUrl
-      ? `
-              <tr>
-                <td align="center" style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
-                    <tr>
-                      <td align="center" bgcolor="${EMAIL_DESIGN_TOKENS.primaryText}" style="background-color: ${EMAIL_DESIGN_TOKENS.primaryText}; border-radius: 8px;">
-                        <a href="${params.ctaUrl}" target="_blank" style="display: block; padding: 14px 24px; font-family: ${fontFamily}; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; line-height: 20px; color: ${EMAIL_DESIGN_TOKENS.background}; text-decoration: none; border-radius: 8px;">
-                          ${escapeHtml(params.ctaLabel)}
-                        </a>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>`
-      : '';
-
-  const expirationHtml = params.expirationNotice
-    ? `<p style="margin: 0 0 4px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 700; color: ${EMAIL_DESIGN_TOKENS.primaryText};">${escapeHtml(
-        params.expirationNotice
-      )}</p>`
-    : '';
-
   const fallbackHtml = params.fallbackUrl
     ? `
               <tr>
-                <td style="padding: 20px 0 0 0;">
-                  <p style="margin: 0; font-family: ${fontFamily}; font-size: 11px; line-height: 18px; color: ${EMAIL_DESIGN_TOKENS.secondaryText}; word-break: break-all;">
-                    Button not working? Copy and paste this URL into your browser:<br />
-                    <a href="${params.fallbackUrl}" target="_blank" style="color: ${EMAIL_DESIGN_TOKENS.primaryText}; text-decoration: underline;">${params.fallbackUrl}</a>
-                  </p>
+                <td class="heaven-secondary" align="center" style="padding: 16px 0 0 0; font-family: ${fontFamily}; font-size: 11px; line-height: 18px; color: ${L.secondaryText}; word-break: break-all;">
+                  If the button doesn&rsquo;t open, copy and paste this link:<br />
+                  <a class="heaven-inline-link" href="${params.fallbackUrl}" target="_blank" rel="noopener noreferrer" style="color: ${L.primaryText}; text-decoration: underline;">${params.fallbackUrl}</a>
                 </td>
               </tr>`
     : '';
@@ -194,66 +290,85 @@ export function renderHeavenEmailHtml(params: ShellOptions): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="color-scheme" content="light" />
-  <meta name="supported-color-schemes" content="light" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
   <title>${escapeHtml(params.title)}</title>
   <style type="text/css">
-    @media only screen and (max-width: 480px) {
-      .heaven-outer-pad { padding: 20px 12px !important; }
-      .heaven-header-pad { padding: 28px 20px 22px 20px !important; }
-      .heaven-body-pad { padding: 26px 20px 24px 20px !important; }
-      .heaven-footer-pad { padding: 18px 20px 24px 20px !important; }
-      .heaven-otp-cell { font-size: 26px !important; line-height: 32px !important; letter-spacing: 5px !important; text-indent: 5px !important; padding: 22px 8px 22px 13px !important; }
+    :root {
+      color-scheme: light dark;
+      supported-color-schemes: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .heaven-body,
+      .heaven-outer-bg { background-color: ${D.outerBg} !important; color: ${D.primaryText} !important; }
+      .heaven-preheader { color: ${D.outerBg} !important; }
+      .heaven-card { background-color: ${D.cardBg} !important; border-color: ${D.border} !important; }
+      .heaven-primary,
+      .heaven-wordmark,
+      .heaven-title,
+      .heaven-inline-link { color: ${D.primaryText} !important; }
+      .heaven-secondary { color: ${D.secondaryText} !important; }
+      .heaven-divider-top { border-top-color: ${D.border} !important; }
+      .heaven-divider-bottom { border-bottom-color: ${D.border} !important; }
+      .heaven-divider-table { border-top-color: ${D.border} !important; border-bottom-color: ${D.border} !important; }
+      .heaven-digit-box { background-color: ${D.otpBoxBg} !important; border-color: ${D.border} !important; color: ${D.primaryText} !important; }
+      .heaven-cta-cell { background-color: ${D.ctaBg} !important; }
+      .heaven-cta-link { color: ${D.ctaText} !important; }
+      .heaven-legal-link { color: ${D.secondaryText} !important; }
+    }
+
+    /* Outlook.com / Webmail dark-mode attribute hooks */
+    [data-ogsb] .heaven-body,
+    [data-ogsb] .heaven-outer-bg { background-color: ${D.outerBg} !important; }
+    [data-ogsb] .heaven-card { background-color: ${D.cardBg} !important; border-color: ${D.border} !important; }
+    [data-ogsc] .heaven-primary,
+    [data-ogsc] .heaven-wordmark,
+    [data-ogsc] .heaven-title,
+    [data-ogsc] .heaven-inline-link { color: ${D.primaryText} !important; }
+    [data-ogsc] .heaven-secondary { color: ${D.secondaryText} !important; }
+    [data-ogsb] .heaven-digit-box { background-color: ${D.otpBoxBg} !important; border-color: ${D.border} !important; }
+    [data-ogsc] .heaven-digit-box { color: ${D.primaryText} !important; }
+    [data-ogsb] .heaven-cta-cell { background-color: ${D.ctaBg} !important; }
+    [data-ogsc] .heaven-cta-link { color: ${D.ctaText} !important; }
+    [data-ogsc] .heaven-legal-link { color: ${D.secondaryText} !important; }
+
+    @media only screen and (max-width: 520px) {
+      .heaven-outer { padding: 24px 10px !important; }
+      .heaven-card { border-radius: 14px !important; }
+      .heaven-card-inner { padding: 32px 12px 28px 12px !important; }
+      .heaven-wordmark { font-size: 26px !important; line-height: 30px !important; letter-spacing: 0.24em !important; padding-left: 0.24em !important; }
+      .heaven-title { font-size: 20px !important; line-height: 26px !important; }
+      .heaven-intro { padding-left: 4px !important; padding-right: 4px !important; }
+      .heaven-digit-gap { width: 5px !important; min-width: 5px !important; }
+      .heaven-digit-box { width: 36px !important; height: 36px !important; min-width: 36px !important; font-size: 18px !important; line-height: 36px !important; border-radius: 8px !important; }
+      .heaven-code-fallback { font-size: 22px !important; line-height: 26px !important; letter-spacing: 5px !important; }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: ${EMAIL_DESIGN_TOKENS.background}; color: ${EMAIL_DESIGN_TOKENS.primaryText}; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
-  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; color: ${EMAIL_DESIGN_TOKENS.background};">
+<body class="heaven-body" bgcolor="${L.outerBg}" style="margin: 0; padding: 0; background-color: ${L.outerBg}; color: ${L.primaryText}; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <div class="heaven-preheader" style="display: none; max-height: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; color: ${L.outerBg};">
     ${escapeHtml(params.preheader)}
   </div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EMAIL_DESIGN_TOKENS.background}" style="width: 100%; background-color: ${EMAIL_DESIGN_TOKENS.background}; border-collapse: collapse;">
+  <table class="heaven-outer-bg" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${L.outerBg}" style="width: 100%; background-color: ${L.outerBg}; border-collapse: collapse;">
     <tr>
-      <td class="heaven-outer-pad" align="center" style="padding: 36px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 560px; background-color: ${EMAIL_DESIGN_TOKENS.background}; border: 1px solid ${EMAIL_DESIGN_TOKENS.border}; border-radius: 12px; overflow: hidden; border-collapse: separate;">
+      <td class="heaven-outer" align="center" style="padding: 48px 20px;">
+        <table class="heaven-card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${L.cardBg}" style="width: 100%; max-width: 600px; background-color: ${L.cardBg}; border: 1px solid ${L.border}; border-radius: 16px; border-collapse: separate; border-spacing: 0;">
           <tr>
-            <td bgcolor="${EMAIL_DESIGN_TOKENS.primaryText}" style="background-color: ${EMAIL_DESIGN_TOKENS.primaryText}; height: 4px; font-size: 1px; line-height: 1px;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td class="heaven-header-pad" align="center" style="padding: 32px 32px 24px 32px; border-bottom: 1px solid ${EMAIL_DESIGN_TOKENS.border};">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
+            <td style="padding: 44px 36px 36px 36px;" class="heaven-card-inner">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
                 <tr>
-                  <td align="center" valign="middle" style="padding: 0;">
-                    <img src="${HEAVEN_OFFICIAL_LOGO_URL}" alt="HEAVEN" width="48" height="48" style="display: block; width: 48px; height: 48px; border: 0; outline: none; text-decoration: none;" />
+                  <td class="heaven-divider-bottom" align="center" style="padding: 0 0 28px 0; border-bottom: 1px solid ${L.border};">
+                    <span class="heaven-wordmark" style="display: inline-block; font-family: ${fontFamily}; font-size: 34px; line-height: 38px; font-weight: 800; letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: ${L.primaryText};">HEAVEN</span>
                   </td>
                 </tr>
-              </table>
-              <p style="margin: 12px 0 0 0; font-family: ${fontFamily}; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.primaryText};">
-                HEAVEN
-              </p>
-              <p style="margin: 3px 0 0 0; font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
-                Cloud Store
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td class="heaven-body-pad" style="padding: 32px 32px 28px 32px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
-                ${
-                  params.eyebrow
-                    ? `<tr>
-                  <td style="padding: 0 0 8px 0; font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
-                    ${escapeHtml(params.eyebrow)}
-                  </td>
-                </tr>`
-                    : ''
-                }
                 <tr>
-                  <td style="padding: 0 0 12px 0; font-family: ${fontFamily}; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.4px; color: ${EMAIL_DESIGN_TOKENS.primaryText};">
+                  <td class="heaven-title" align="center" style="padding: 32px 0 10px 0; font-family: ${fontFamily}; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.025em; color: ${L.primaryText};">
                     ${escapeHtml(params.title)}
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding: 0 0 24px 0; font-family: ${fontFamily}; font-size: 14px; line-height: 22px; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
+                  <td class="heaven-intro heaven-secondary" align="center" style="padding: 0 16px 28px 16px; font-family: ${fontFamily}; font-size: 14px; line-height: 22px; color: ${L.secondaryText};">
                     ${params.intro}
                   </td>
                 </tr>
@@ -261,31 +376,30 @@ export function renderHeavenEmailHtml(params: ShellOptions): string {
                 ${ctaSection}
                 ${detailsSection}
                 <tr>
-                  <td style="padding: 2px 0 2px 14px; border-left: 2px solid ${EMAIL_DESIGN_TOKENS.primaryText};">
-                    ${expirationHtml}
-                    <p style="margin: 0; font-family: ${fontFamily}; font-size: 12px; line-height: 19px; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
-                      ${escapeHtml(params.securityWarning)}
-                    </p>
+                  <td class="heaven-secondary" align="center" style="padding: 0 12px; font-family: ${fontFamily}; font-size: 12px; line-height: 19px; color: ${L.secondaryText};">
+                    ${escapeHtml(params.note)}
                   </td>
                 </tr>
                 ${fallbackHtml}
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="heaven-footer-pad" style="padding: 20px 32px 26px 32px; border-top: 1px solid ${EMAIL_DESIGN_TOKENS.border};">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
                 <tr>
-                  <td align="left" style="font-family: ${fontFamily}; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: ${EMAIL_DESIGN_TOKENS.primaryText};">
-                    HEAVEN Cloud Store
-                  </td>
-                  <td align="right" style="font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${EMAIL_DESIGN_TOKENS.secondaryText}; white-space: nowrap;">
-                    Security Notice
-                  </td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding: 8px 0 0 0; font-family: ${fontFamily}; font-size: 11px; line-height: 17px; color: ${EMAIL_DESIGN_TOKENS.secondaryText};">
-                    This is an automated message regarding your account security. Please do not reply directly to this email.
+                  <td style="padding: 32px 0 0 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <td class="heaven-divider-top heaven-secondary" align="center" style="padding: 24px 0 16px 0; border-top: 1px solid ${L.border}; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: ${L.secondaryText};">
+                          HEAVEN Cloud Store
+                        </td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="padding: 0 0 10px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; color: ${L.secondaryText};">
+                          <a class="heaven-legal-link" href="${termsUrl}" target="_blank" rel="noopener noreferrer" style="font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 500; color: ${L.secondaryText}; text-decoration: underline; white-space: nowrap;">Terms of Service</a><span class="heaven-secondary" aria-hidden="true" style="padding: 0 10px; color: ${L.secondaryText};">&middot;</span><a class="heaven-legal-link" href="${privacyUrl}" target="_blank" rel="noopener noreferrer" style="font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 500; color: ${L.secondaryText}; text-decoration: underline; white-space: nowrap;">Privacy Policy</a>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="heaven-secondary" align="center" style="padding: 0; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${L.secondaryText};">
+                          Need help? <a class="heaven-inline-link" href="${supportUrl}" target="_blank" rel="noopener noreferrer" style="color: ${L.primaryText}; text-decoration: underline; font-weight: 500;">Contact Support</a>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
@@ -302,171 +416,138 @@ export function renderHeavenEmailHtml(params: ShellOptions): string {
 export const HEAVEN_EMAIL_TEMPLATES: EmailTemplateDescriptor[] = [
   {
     id: 'user_signin_otp',
-    name: 'User Sign-In Verification (OTP)',
+    name: 'Email OTP / Login',
     category: 'OTP & Verification',
-    description: 'Live 8-digit one-time verification code sent when existing users sign in.',
-    subject: 'HEAVEN Cloud Store — Your 8-Digit Verification Code',
+    description: '8-digit verification code sent when signing in.',
+    subject: 'Your HEAVEN Verification Code',
     deliverySource: 'Edge Function: user-auth-otp (signin)',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Your 8-digit verification code for HEAVEN Cloud Store.',
-        eyebrow: 'Sign-In Verification',
-        title: 'Sign In to Your Account',
-        intro:
-          'Enter the 8-digit verification code below to sign in to HEAVEN Cloud Store.',
+        preheader: 'Use your 8-digit code to sign in to HEAVEN Cloud Store.',
+        title: 'Your HEAVEN Verification Code',
+        intro: 'Use this verification code to securely sign in to your HEAVEN account.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Verification Code',
-        otpExpiryBadge: '5 min · Single-use',
-        expirationNotice: 'Expires in 5 minutes · Single-use only.',
-        securityWarning:
-          'If you did not request this code, you can safely ignore this email. Never share verification codes with anyone.',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        note: 'For your security, never share this code. If you didn’t request to sign in, you can safely ignore this email.',
       }),
   },
   {
     id: 'user_signup_otp',
-    name: 'User Sign-Up Verification (OTP)',
+    name: 'Account Creation OTP',
     category: 'OTP & Verification',
-    description: 'Live 8-digit one-time verification code sent to confirm new user accounts.',
-    subject: 'HEAVEN Cloud Store — Your 8-Digit Verification Code',
+    description: '8-digit verification code sent when creating a new account.',
+    subject: 'Verify Your Email — HEAVEN',
     deliverySource: 'Edge Function: user-auth-otp (signup)',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Your 8-digit verification code for HEAVEN Cloud Store.',
-        eyebrow: 'Account Verification',
-        title: 'Verify Your Email Address',
+        preheader: 'Verify your email address to create your HEAVEN account.',
+        title: 'Verify Your Email',
         intro:
-          'Enter the 8-digit verification code below to confirm your email and finish setting up your HEAVEN Cloud Store account.',
+          'You’re one step away from creating your HEAVEN account. Enter this verification code to verify your email address and continue.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Verification Code',
-        otpExpiryBadge: '5 min · Single-use',
-        expirationNotice: 'Expires in 5 minutes · Single-use only.',
-        securityWarning:
-          'If you did not request this code, you can safely ignore this email. Never share verification codes with anyone.',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        note: 'For your security, never share this code. If you didn’t request this email, you can safely ignore it.',
       }),
   },
   {
     id: 'admin_2fa',
-    name: 'Administrator 2FA Verification',
+    name: 'Admin Verification Code',
     category: 'OTP & Verification',
-    description: 'Mandatory 8-digit two-factor authentication OTP sent during Admin sign-in.',
-    subject: 'HEAVEN Cloud Store — Admin Verification Code',
+    description: '8-digit verification code for administrator security verification.',
+    subject: 'Complete Your Admin Verification — HEAVEN',
     deliverySource: 'Edge Function: admin-auth-otp',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Your 8-digit HEAVEN Administrator security verification code.',
-        eyebrow: 'Administrator Security',
-        title: 'Verify Administrator Sign-In',
+        preheader: 'Authorize your HEAVEN administrator session.',
+        title: 'Complete Your Security Verification',
         intro:
-          'Enter the 8-digit verification code below on the HEAVEN security screen to authorize your Administrator session.',
+          'Enter the 8-digit verification code below to authorize your administrator session.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Security Code',
-        otpExpiryBadge: '5 min · Single-use',
-        expirationNotice: 'Expires in 5 minutes · Single-use only.',
-        securityWarning:
-          'Do not share this code with anyone. If you did not initiate this Administrator sign-in, change your password immediately and review account activity.',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        note: 'Never share this code with anyone. If you didn’t initiate this request, review your account security immediately.',
       }),
   },
   {
     id: 'confirmation',
-    name: 'Email Verification (Sign Up)',
+    name: 'Confirm Signup',
     category: 'OTP & Verification',
-    description: 'Sent to verify new account email addresses using an 8-digit OTP or link.',
-    subject: 'Confirm your email address — HEAVEN Cloud Store',
+    description: 'New account verification with 8-digit code and confirmation URL.',
+    subject: 'Confirm Your Account — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_confirmation_content',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Confirm your email address to activate your HEAVEN Cloud Store account.',
-        eyebrow: 'Account Verification',
-        title: 'Confirm Your Email Address',
+        preheader: 'Confirm your email address for HEAVEN Cloud Store.',
+        title: 'Confirm Your Account',
         intro:
-          'Welcome to HEAVEN Cloud Store. Enter the 8-digit verification code below or select Confirm Email Address to activate your account.',
+          'You’re one step away from creating your HEAVEN account. Enter this verification code below or select the button to confirm your email address.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Verification Code',
-        otpExpiryBadge: '10 min · Single-use',
-        ctaLabel: 'Confirm Email Address',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        ctaLabel: 'Confirm Account',
         ctaUrl: '{{ .ConfirmationURL }}',
-        expirationNotice: 'Verification code & link expire in 10 minutes.',
-        securityWarning:
-          'Never share this verification code with anyone. If you did not create a HEAVEN Cloud Store account, you can safely ignore this message.',
-        fallbackUrl: '{{ .ConfirmationURL }}',
-      }),
-  },
-  {
-    id: 'reauthentication',
-    name: 'Identity Reauthentication (OTP)',
-    category: 'OTP & Verification',
-    description: '8-digit single-use OTP confirming sensitive account security changes.',
-    subject: '{{ .Token }} is your HEAVEN Cloud Store verification code',
-    deliverySource: 'Supabase Auth: mailer_templates_reauthentication_content',
-    supportsOtp: true,
-    buildRawHtml: () =>
-      renderHeavenEmailHtml({
-        preheader: 'Enter your 8-digit HEAVEN Cloud Store identity verification code.',
-        eyebrow: 'Identity Verification',
-        title: 'Confirm Your Identity',
-        intro:
-          'Use the 8-digit verification code below to confirm your identity before completing your security request.',
-        otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Verification Code',
-        otpExpiryBadge: '10 min · Single-use',
-        expirationNotice: 'Expires in 10 minutes · Single-use only.',
-        securityWarning:
-          'Do not share this verification code with anyone. If you did not request identity verification, secure your password immediately.',
-      }),
-  },
-  {
-    id: 'recovery',
-    name: 'Password Reset & Recovery',
-    category: 'Account Actions',
-    description: 'Provides both the 8-digit recovery code and one-click reset password link.',
-    subject: 'Reset your password — HEAVEN Cloud Store',
-    deliverySource: 'Supabase Auth: mailer_templates_recovery_content',
-    supportsOtp: true,
-    buildRawHtml: () =>
-      renderHeavenEmailHtml({
-        preheader: 'Reset your HEAVEN Cloud Store password using the code or link inside.',
-        eyebrow: 'Password Recovery',
-        title: 'Reset Your Password',
-        intro:
-          'We received a request to reset your HEAVEN Cloud Store password. Enter the 8-digit recovery code on the reset screen or select Reset Password below.',
-        otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Recovery Code',
-        otpExpiryBadge: '10 min · Single-use',
-        ctaLabel: 'Reset Password',
-        ctaUrl: '{{ .ConfirmationURL }}',
-        expirationNotice: 'Recovery code & link expire in 10 minutes.',
-        securityWarning:
-          'Do not forward this email or share the recovery code. If you did not request a password reset, no action is needed and your password remains unchanged.',
+        note: 'For your security, never share this code. If you didn’t create a HEAVEN account, you can safely ignore this email.',
         fallbackUrl: '{{ .ConfirmationURL }}',
       }),
   },
   {
     id: 'magic_link',
-    name: 'Login Verification Link',
-    category: 'Account Actions',
-    description: 'One-time sign-in link and 8-digit code for passwordless login verification.',
-    subject: 'Your sign-in link — HEAVEN Cloud Store',
+    name: 'Magic Link / Sign-In OTP',
+    category: 'OTP & Verification',
+    description: 'Primary passwordless sign-in email sent by Supabase Auth.',
+    subject: 'Your HEAVEN Sign-In Code',
     deliverySource: 'Supabase Auth: mailer_templates_magic_link_content',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Use this one-time link or 8-digit code to sign in to HEAVEN Cloud Store.',
-        eyebrow: 'Sign-In Verification',
-        title: 'Sign In to HEAVEN Cloud Store',
-        intro:
-          'Enter the 8-digit verification code or select Sign In below to continue into your HEAVEN Cloud Store account.',
+        preheader: 'Use your 8-digit verification code to sign in to HEAVEN.',
+        title: 'Your HEAVEN Verification Code',
+        intro: 'Use this code to securely sign in to your HEAVEN account.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Sign-In Code',
-        otpExpiryBadge: '10 min · Single-use',
-        ctaLabel: 'Sign In',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        note: 'For your security, never share this code. If you didn’t request this sign-in, you can safely ignore this email.',
+      }),
+  },
+  {
+    id: 'reauthentication',
+    name: 'Reauthentication Code',
+    category: 'OTP & Verification',
+    description: '8-digit identity confirmation code for sensitive account actions.',
+    subject: 'Complete Your Security Verification — HEAVEN',
+    deliverySource: 'Supabase Auth: mailer_templates_reauthentication_content',
+    supportsOtp: true,
+    buildRawHtml: () =>
+      renderHeavenEmailHtml({
+        preheader: 'Confirm your identity to continue with your HEAVEN account.',
+        title: 'Complete Your Security Verification',
+        intro:
+          'Use the verification code below to confirm your identity and continue with your request.',
+        otpValue: '{{ .Token }}',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        note: 'For your security, never share this code. If you didn’t initiate this action, review your account security immediately.',
+      }),
+  },
+  {
+    id: 'recovery',
+    name: 'Password Recovery',
+    category: 'Account Actions',
+    description: '8-digit recovery code and secure password reset link.',
+    subject: 'Reset Your Password — HEAVEN',
+    deliverySource: 'Supabase Auth: mailer_templates_recovery_content',
+    supportsOtp: true,
+    buildRawHtml: () =>
+      renderHeavenEmailHtml({
+        preheader: 'Reset your HEAVEN Cloud Store password securely.',
+        title: 'Reset Your Password',
+        intro:
+          'Enter the 8-digit recovery code below or select the button to set a new password for your HEAVEN account.',
+        otpValue: '{{ .Token }}',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        ctaLabel: 'Reset Password',
         ctaUrl: '{{ .ConfirmationURL }}',
-        expirationNotice: 'Expires in 10 minutes · Single-use only.',
-        securityWarning:
-          'Never share this sign-in code or link with anyone. If you did not request to sign in, you can safely disregard this email.',
+        note: 'For your security, never share this code. If you didn’t request a password reset, your account remains unchanged.',
         fallbackUrl: '{{ .ConfirmationURL }}',
       }),
   },
@@ -475,25 +556,21 @@ export const HEAVEN_EMAIL_TEMPLATES: EmailTemplateDescriptor[] = [
     name: 'Email Change Confirmation',
     category: 'Account Actions',
     description: 'Confirms updating an account email address to {{ .NewEmail }}.',
-    subject: 'Confirm your new email address — HEAVEN Cloud Store',
+    subject: 'Confirm Your Email Address — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_email_change_content',
     supportsOtp: true,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Confirm updating your HEAVEN Cloud Store account email address.',
-        eyebrow: 'Email Update',
-        title: 'Confirm Your New Email Address',
+        preheader: 'Confirm your new email address for HEAVEN Cloud Store.',
+        title: 'Confirm Your Email Address',
         intro:
-          'Use the 8-digit confirmation code or select the button below to confirm <strong style="color: #000000;">{{ .NewEmail }}</strong> as your updated HEAVEN Cloud Store email address.',
+          'Enter the 8-digit code below or confirm using the button to update the email address on your HEAVEN account.',
         otpValue: '{{ .Token }}',
-        otpLabel: '8-Digit Confirmation Code',
-        otpExpiryBadge: '10 min · Single-use',
-        ctaLabel: 'Confirm New Email Address',
+        otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+        ctaLabel: 'Confirm Email Change',
         ctaUrl: '{{ .ConfirmationURL }}',
-        details: [{ label: 'New Email', value: '{{ .NewEmail }}' }],
-        expirationNotice: 'Confirmation code & link expire in 10 minutes.',
-        securityWarning:
-          'If you did not request this email change, ignore this message and review your account security settings immediately.',
+        details: [{ label: 'New email', value: '{{ .NewEmail }}' }],
+        note: 'For your security, never share this code. If you didn’t request this change, ignore this email and secure your account.',
         fallbackUrl: '{{ .ConfirmationURL }}',
       }),
   },
@@ -501,178 +578,174 @@ export const HEAVEN_EMAIL_TEMPLATES: EmailTemplateDescriptor[] = [
     id: 'invite',
     name: 'Account Invitation',
     category: 'Account Actions',
-    description: 'Sent when an administrator or authorized workflow invites a new account.',
-    subject: 'You have been invited — HEAVEN Cloud Store',
+    description: 'Sent when inviting a new member to HEAVEN Cloud Store.',
+    subject: 'You’re Invited to HEAVEN Cloud Store',
     deliverySource: 'Supabase Auth: mailer_templates_invite_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
         preheader: 'Accept your invitation to join HEAVEN Cloud Store.',
-        eyebrow: 'Account Invitation',
-        title: 'Accept Your Invitation',
+        title: 'You’re Invited to HEAVEN',
         intro:
-          'You have been invited to create an account on HEAVEN Cloud Store. Select Accept Invitation below to complete setup.',
+          'You have been invited to join HEAVEN Cloud Store. Select the button below to accept and finish setting up your account.',
         ctaLabel: 'Accept Invitation',
         ctaUrl: '{{ .ConfirmationURL }}',
-        expirationNotice: 'Invitation links are valid for one-time activation.',
-        securityWarning:
-          'Only accept this invitation if you expected access to HEAVEN Cloud Store. If unexpected, you may safely ignore this message.',
+        note: 'If you weren’t expecting this invitation, you can safely ignore this email.',
         fallbackUrl: '{{ .ConfirmationURL }}',
       }),
   },
   {
     id: 'password_changed_notification',
-    name: 'Security Notice: Password Changed',
+    name: 'Password Changed',
     category: 'Security Notifications',
-    description: 'Sent when an account password is updated.',
-    subject: 'Your password was changed — HEAVEN Cloud Store',
+    description: 'Sent after an account password is updated.',
+    subject: 'Your Password Was Changed — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_password_changed_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: your HEAVEN Cloud Store password was updated.',
-        eyebrow: 'Security Notification',
-        title: 'Your Password Was Changed',
-        intro:
-          'This notice confirms that the password for your HEAVEN Cloud Store account (<strong style="color: #000000;">{{ .Email }}</strong>) was recently updated.',
+        preheader: 'Your HEAVEN Cloud Store password has been updated.',
+        title: 'Password Changed',
+        intro: 'The password for your HEAVEN account was recently updated.',
         details: [{ label: 'Account', value: '{{ .Email }}' }],
-        securityWarning:
-          'If you made this change, no further action is required. If you did not authorize it, reset your password immediately.',
+        note: 'If you didn’t make this change, contact support immediately to secure your account.',
       }),
   },
   {
     id: 'email_changed_notification',
-    name: 'Security Notice: Email Changed',
+    name: 'Email Address Changed',
     category: 'Security Notifications',
-    description: 'Notifies the account holder when their registered email address changes.',
-    subject: 'Your email address was changed — HEAVEN Cloud Store',
+    description: 'Sent when a registered email address is updated.',
+    subject: 'Your Email Address Was Changed — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_email_changed_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: your HEAVEN Cloud Store email address was changed.',
-        eyebrow: 'Security Notification',
-        title: 'Your Email Address Was Changed',
-        intro:
-          'The registered email address for your HEAVEN Cloud Store account has been updated.',
+        preheader: 'The email address on your HEAVEN account was updated.',
+        title: 'Email Address Changed',
+        intro: 'The email address associated with your HEAVEN account has been updated.',
         details: [
-          { label: 'Previous Email', value: '{{ .OldEmail }}' },
-          { label: 'Updated Email', value: '{{ .Email }}' },
+          { label: 'Previous', value: '{{ .OldEmail }}' },
+          { label: 'Updated', value: '{{ .Email }}' },
         ],
-        securityWarning:
-          'If you did not authorize this email address change, secure your account and contact support immediately.',
+        note: 'If you didn’t authorize this change, contact support immediately.',
       }),
   },
   {
     id: 'phone_changed_notification',
-    name: 'Security Notice: Phone Changed',
+    name: 'Phone Number Changed',
     category: 'Security Notifications',
-    description: 'Notifies the user when their account phone number changes.',
-    subject: 'Your phone number was changed — HEAVEN Cloud Store',
+    description: 'Sent when an account phone number is updated.',
+    subject: 'Your Phone Number Was Changed — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_phone_changed_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: your HEAVEN Cloud Store phone number was changed.',
-        eyebrow: 'Security Notification',
-        title: 'Your Phone Number Was Changed',
-        intro:
-          'The phone number associated with your HEAVEN Cloud Store account has been updated.',
+        preheader: 'The phone number on your HEAVEN account was updated.',
+        title: 'Phone Number Changed',
+        intro: 'The phone number linked to your HEAVEN account has been updated.',
         details: [
-          { label: 'Previous Phone', value: '{{ .OldPhone }}' },
-          { label: 'Updated Phone', value: '{{ .Phone }}' },
+          { label: 'Previous', value: '{{ .OldPhone }}' },
+          { label: 'Updated', value: '{{ .Phone }}' },
         ],
-        securityWarning:
-          'If you did not make this update, secure your account credentials and contact support immediately.',
+        note: 'If you didn’t make this update, secure your account immediately.',
       }),
   },
   {
     id: 'mfa_factor_enrolled_notification',
-    name: 'Security Notice: Verification Method Added',
+    name: 'Verification Method Added',
     category: 'Security Notifications',
-    description: 'Sent when a new multi-factor verification method is enrolled.',
-    subject: 'A new verification method was added — HEAVEN Cloud Store',
+    description: 'Sent when a new multi-factor verification method is added.',
+    subject: 'Verification Method Added — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_mfa_factor_enrolled_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: a new verification method was added to your account.',
-        eyebrow: 'Security Notification',
+        preheader: 'A new verification method was added to your HEAVEN account.',
         title: 'Verification Method Added',
-        intro:
-          'A new multi-factor verification method was added to protect your HEAVEN Cloud Store account.',
+        intro: 'A new verification method has been enrolled on your HEAVEN account.',
         details: [{ label: 'Method', value: '{{ .FactorType }}' }],
-        securityWarning:
-          'If you did not add this verification factor, revoke active sessions and update your password immediately.',
+        note: 'If you didn’t add this method, review your account security immediately.',
       }),
   },
   {
     id: 'mfa_factor_unenrolled_notification',
-    name: 'Security Notice: Verification Method Removed',
+    name: 'Verification Method Removed',
     category: 'Security Notifications',
     description: 'Sent when a multi-factor verification method is removed.',
-    subject: 'A verification method was removed — HEAVEN Cloud Store',
+    subject: 'Verification Method Removed — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_mfa_factor_unenrolled_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: a verification method was removed from your account.',
-        eyebrow: 'Security Notification',
+        preheader: 'A verification method was removed from your HEAVEN account.',
         title: 'Verification Method Removed',
-        intro:
-          'A multi-factor verification method was removed from your HEAVEN Cloud Store account.',
-        details: [{ label: 'Removed Method', value: '{{ .FactorType }}' }],
-        securityWarning:
-          'If you did not remove this verification factor, change your password and re-enable verification immediately.',
+        intro: 'A verification method has been removed from your HEAVEN account.',
+        details: [{ label: 'Method', value: '{{ .FactorType }}' }],
+        note: 'If you didn’t remove this method, secure your account immediately.',
       }),
   },
   {
     id: 'identity_linked_notification',
-    name: 'Security Notice: Sign-In Method Linked',
+    name: 'Sign-In Method Linked',
     category: 'Security Notifications',
     description: 'Sent when an external sign-in provider is linked.',
-    subject: 'A new sign-in method was linked — HEAVEN Cloud Store',
+    subject: 'Sign-In Method Linked — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_identity_linked_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: a sign-in method was linked to your account.',
-        eyebrow: 'Security Notification',
+        preheader: 'A sign-in provider was linked to your HEAVEN account.',
         title: 'Sign-In Method Linked',
-        intro:
-          'A new sign-in identity provider was linked to your HEAVEN Cloud Store account.',
+        intro: 'A new sign-in provider was linked to your HEAVEN account.',
         details: [
           { label: 'Provider', value: '{{ .Provider }}' },
           { label: 'Account', value: '{{ .Email }}' },
         ],
-        securityWarning:
-          'If you did not authorize linking this sign-in method, remove it immediately and reset your password.',
+        note: 'If you didn’t authorize this, remove the provider and secure your account.',
       }),
   },
   {
     id: 'identity_unlinked_notification',
-    name: 'Security Notice: Sign-In Method Removed',
+    name: 'Sign-In Method Removed',
     category: 'Security Notifications',
     description: 'Sent when a linked sign-in provider is removed.',
-    subject: 'A sign-in method was removed — HEAVEN Cloud Store',
+    subject: 'Sign-In Method Removed — HEAVEN',
     deliverySource: 'Supabase Auth: mailer_templates_identity_unlinked_notification_content',
     supportsOtp: false,
     buildRawHtml: () =>
       renderHeavenEmailHtml({
-        preheader: 'Security alert: a sign-in method was removed from your account.',
-        eyebrow: 'Security Notification',
+        preheader: 'A sign-in provider was removed from your HEAVEN account.',
         title: 'Sign-In Method Removed',
-        intro:
-          'A linked sign-in identity provider was removed from your HEAVEN Cloud Store account.',
+        intro: 'A linked sign-in provider was removed from your HEAVEN account.',
         details: [
           { label: 'Provider', value: '{{ .Provider }}' },
           { label: 'Account', value: '{{ .Email }}' },
         ],
-        securityWarning:
-          'If you did not authorize removing this sign-in method, review your account security immediately.',
+        note: 'If you didn’t authorize this, review your account security immediately.',
       }),
   },
 ];
+
+function buildPreviewThemeOverrideCss(theme: EmailPreviewTheme): string {
+  const T = EMAIL_THEME_TOKENS[theme];
+  return `
+  <style type="text/css">
+    :root { color-scheme: ${theme} !important; supported-color-schemes: ${theme} !important; }
+    html, body, .heaven-body, .heaven-outer-bg { background-color: ${T.outerBg} !important; color: ${T.primaryText} !important; }
+    .heaven-preheader { color: ${T.outerBg} !important; }
+    .heaven-card { background-color: ${T.cardBg} !important; border-color: ${T.border} !important; }
+    .heaven-primary, .heaven-wordmark, .heaven-title, .heaven-inline-link { color: ${T.primaryText} !important; }
+    .heaven-secondary { color: ${T.secondaryText} !important; }
+    .heaven-divider-top { border-top-color: ${T.border} !important; }
+    .heaven-divider-bottom { border-bottom-color: ${T.border} !important; }
+    .heaven-divider-table { border-top-color: ${T.border} !important; border-bottom-color: ${T.border} !important; }
+    .heaven-digit-box { background-color: ${T.otpBoxBg} !important; border-color: ${T.border} !important; color: ${T.primaryText} !important; }
+    .heaven-cta-cell { background-color: ${T.ctaBg} !important; }
+    .heaven-cta-link { color: ${T.ctaText} !important; }
+    .heaven-legal-link { color: ${T.secondaryText} !important; }
+  </style>`;
+}
 
 export function renderEmailTemplateForPreview(
   templateId: EmailTemplateId,
@@ -682,8 +755,21 @@ export function renderEmailTemplateForPreview(
     HEAVEN_EMAIL_TEMPLATES.find((item) => item.id === templateId) ?? HEAVEN_EMAIL_TEMPLATES[0];
 
   const cleanOtp = vars.otp.replace(/\D/g, '').padStart(8, '0').slice(0, 8);
+  const termsUrl = sanitizeHttpUrl(vars.termsUrl, EMAIL_LEGAL_URLS.termsOfService);
+  const privacyUrl = sanitizeHttpUrl(vars.privacyUrl, EMAIL_LEGAL_URLS.privacyPolicy);
+  const supportUrl = sanitizeHttpUrl(vars.supportUrl, EMAIL_LEGAL_URLS.support);
+
   const replacePlaceholders = (input: string) =>
     input
+      .replace(
+        /\{\{\s*if ge \(len \.Token\) 8\s*\}\}([\s\S]*?)\{\{\s*else\s*\}\}([\s\S]*?)\{\{\s*end\s*\}\}/g,
+        (_match, digitBoxesBranch: string, fallbackBranch: string) =>
+          cleanOtp.length >= 8 ? digitBoxesBranch : fallbackBranch
+      )
+      .replace(
+        /\{\{\s*slice \.Token (\d+) (\d+)\s*\}\}/g,
+        (_match, start: string, end: string) => cleanOtp.slice(Number(start), Number(end))
+      )
       .replace(/\{\{\s*\.Token\s*\}\}/g, cleanOtp)
       .replace(/\{\{\s*\.ConfirmationURL\s*\}\}/g, escapeHtml(vars.confirmationUrl))
       .replace(/\{\{\s*\.Email\s*\}\}/g, escapeHtml(vars.email))
@@ -692,11 +778,19 @@ export function renderEmailTemplateForPreview(
       .replace(/\{\{\s*\.Phone\s*\}\}/g, escapeHtml(vars.phone))
       .replace(/\{\{\s*\.OldPhone\s*\}\}/g, escapeHtml(vars.oldPhone))
       .replace(/\{\{\s*\.FactorType\s*\}\}/g, escapeHtml(vars.factorType))
-      .replace(/\{\{\s*\.Provider\s*\}\}/g, escapeHtml(vars.provider));
+      .replace(/\{\{\s*\.Provider\s*\}\}/g, escapeHtml(vars.provider))
+      .replaceAll(escapeHtml(EMAIL_LEGAL_URLS.termsOfService), termsUrl)
+      .replaceAll(escapeHtml(EMAIL_LEGAL_URLS.privacyPolicy), privacyUrl)
+      .replaceAll(escapeHtml(EMAIL_LEGAL_URLS.support), supportUrl);
+
+  let html = replacePlaceholders(template.buildRawHtml());
+  if (vars.previewTheme) {
+    html = html.replace('</head>', `${buildPreviewThemeOverrideCss(vars.previewTheme)}\n</head>`);
+  }
 
   return {
     template,
     subject: replacePlaceholders(template.subject),
-    html: replacePlaceholders(template.buildRawHtml()),
+    html,
   };
 }

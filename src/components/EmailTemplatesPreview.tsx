@@ -4,18 +4,18 @@ import {
   Check,
   Code2,
   Copy,
-  ExternalLink,
   Eye,
   Mail,
   Monitor,
+  Moon,
   RefreshCw,
   Smartphone,
+  Sun,
 } from 'lucide-react';
 import {
   HEAVEN_EMAIL_TEMPLATES,
-  HEAVEN_OFFICIAL_LOGO_URL,
-  OFFICIAL_LOGO_DRIVE_URL,
   renderEmailTemplateForPreview,
+  type EmailPreviewTheme,
   type EmailTemplateId,
 } from '../utils/emailTemplates';
 
@@ -28,15 +28,21 @@ function generatePreviewEightDigitCode(): string {
 export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminEmail }) => {
   const [selectedId, setSelectedId] = useState<EmailTemplateId>('user_signin_otp');
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewTheme, setPreviewTheme] = useState<EmailPreviewTheme>('light');
   const [viewMode, setViewMode] = useState<'preview' | 'html'>('preview');
   const [previewOtp, setPreviewOtp] = useState<string>(() => generatePreviewEightDigitCode());
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const activeOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin.replace(/\/+$/, '')
+      : '';
 
   const rendered = useMemo(
     () =>
       renderEmailTemplateForPreview(selectedId, {
         otp: previewOtp,
-        confirmationUrl: 'https://heaven.cloud/auth/confirm?token=verified-session',
+        confirmationUrl: `${activeOrigin || 'https://ais-pre-rxfjluuup2t57c4nx5tyxg-944801376647.asia-southeast1.run.app'}/auth`,
         email: adminEmail || 'member@heaven.cloud',
         newEmail: 'updated@heaven.cloud',
         oldEmail: adminEmail || 'member@heaven.cloud',
@@ -44,8 +50,12 @@ export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminE
         oldPhone: '+1 (555) 010-2290',
         factorType: 'Authenticator App (TOTP)',
         provider: 'Email Verification',
+        termsUrl: activeOrigin ? `${activeOrigin}/terms-service` : undefined,
+        privacyUrl: activeOrigin ? `${activeOrigin}/privacy-policy` : undefined,
+        supportUrl: activeOrigin ? `${activeOrigin}/support` : undefined,
+        previewTheme,
       }),
-    [selectedId, previewOtp, adminEmail]
+    [selectedId, previewOtp, adminEmail, activeOrigin, previewTheme]
   );
 
   const rawHtml = useMemo(() => rendered.template.buildRawHtml(), [rendered.template]);
@@ -80,68 +90,6 @@ export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminE
 
   return (
     <div className="space-y-5">
-      {/* Brand Logo Live Preview Bar */}
-      <div className="overflow-hidden rounded-[22px] border border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#121212]">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#E5E5E5] bg-white p-2">
-              <img
-                src={HEAVEN_OFFICIAL_LOGO_URL}
-                alt="HEAVEN Brand Logo"
-                className="h-10 w-10 object-contain"
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#737373] dark:text-[#8A8A8A]">
-                Brand Logo &middot; Live Email Asset
-              </p>
-              <h2 className="font-display mt-0.5 text-[15px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-                Monochrome Black &amp; White Suite ({HEAVEN_EMAIL_TEMPLATES.length} Templates)
-              </h2>
-              <p className="mt-0.5 truncate font-mono text-[11px] text-[#525252] dark:text-[#A3A3A3]">
-                {OFFICIAL_LOGO_DRIVE_URL}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleCopy('drive-url', OFFICIAL_LOGO_DRIVE_URL)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-[#F5F5F5] px-3 text-[11px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#2A2A2A] dark:bg-[#1C1C1C] dark:text-white dark:hover:bg-[#262626]"
-            >
-              {copiedKey === 'drive-url' ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{copiedKey === 'drive-url' ? 'Copied' : 'Copy Drive URL'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopy('embed-url', HEAVEN_OFFICIAL_LOGO_URL)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-[#F5F5F5] px-3 text-[11px] font-semibold text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#2A2A2A] dark:bg-[#1C1C1C] dark:text-white dark:hover:bg-[#262626]"
-            >
-              {copiedKey === 'embed-url' ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>{copiedKey === 'embed-url' ? 'Copied' : 'Copy Live URL'}</span>
-            </button>
-            <a
-              href={OFFICIAL_LOGO_DRIVE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#090909] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Preview Logo</span>
-            </a>
-          </div>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Template Selector Sidebar */}
         <aside className="lg:col-span-4">
@@ -281,6 +229,40 @@ export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminE
                 <div className="inline-flex rounded-lg border border-[#E5E5E5] bg-[#F5F5F5] p-0.5 dark:border-[#242424] dark:bg-[#141414]">
                   {(
                     [
+                      { id: 'light', label: 'Light', Icon: Sun, aria: 'Light theme email preview' },
+                      { id: 'dark', label: 'Dark', Icon: Moon, aria: 'Dark theme email preview' },
+                    ] as const
+                  ).map(({ id, label, Icon, aria }) => {
+                    const active = previewTheme === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPreviewTheme(id)}
+                        aria-label={aria}
+                        className={`relative inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'text-white dark:text-[#090909]'
+                            : 'text-[#525252] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:text-white'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="email-theme-tab"
+                            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                            className="absolute inset-0 rounded-md bg-[#090909] dark:bg-white"
+                          />
+                        )}
+                        <Icon className="relative z-10 h-3.5 w-3.5" />
+                        <span className="relative z-10">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="inline-flex rounded-lg border border-[#E5E5E5] bg-[#F5F5F5] p-0.5 dark:border-[#242424] dark:bg-[#141414]">
+                  {(
+                    [
                       { id: 'desktop', label: 'Desktop', Icon: Monitor, aria: 'Desktop email preview' },
                       { id: 'mobile', label: 'Mobile', Icon: Smartphone, aria: 'Mobile email preview' },
                     ] as const
@@ -347,18 +329,26 @@ export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminE
               </div>
             </div>
 
-            <div className="flex justify-center bg-[#F5F5F5] p-3 dark:bg-[#0B0B0B] sm:p-5">
+            <div
+              className={`flex justify-center p-3 transition-colors duration-200 sm:p-5 ${
+                previewTheme === 'dark' ? 'bg-[#050505]' : 'bg-[#F5F5F5] dark:bg-[#0B0B0B]'
+              }`}
+            >
               {viewMode === 'preview' ? (
                 <div
-                  className={`w-full overflow-hidden rounded-[16px] border border-[#E5E5E5] bg-white shadow-sm transition-all duration-200 dark:border-[#242424] ${
-                    viewport === 'mobile' ? 'max-w-[375px]' : 'max-w-[640px]'
-                  }`}
+                  className={`w-full overflow-hidden rounded-[16px] border shadow-sm transition-all duration-200 ${
+                    previewTheme === 'dark'
+                      ? 'border-[#2E2E2E] bg-[#0A0A0A]'
+                      : 'border-[#E5E5E5] bg-[#F4F4F5] dark:border-[#242424]'
+                  } ${viewport === 'mobile' ? 'max-w-[375px]' : 'max-w-[680px]'}`}
                 >
                   <iframe
                     title={`Live Preview: ${rendered.template.name}`}
                     srcDoc={rendered.html}
-                    sandbox=""
-                    className="h-[760px] w-full bg-white"
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    className={`h-[760px] w-full ${
+                      previewTheme === 'dark' ? 'bg-[#0A0A0A]' : 'bg-[#F4F4F5]'
+                    }`}
                   />
                 </div>
               ) : (

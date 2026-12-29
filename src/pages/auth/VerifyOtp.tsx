@@ -43,9 +43,9 @@ export const VerifyOtpPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/auth', { replace: true })}
-          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          className="h-[54px] w-full rounded-full bg-[#090909] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors duration-150 hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
         >
-          Go to Email Sign In
+          Continue with Email
         </button>
       </AuthShell>
     );
@@ -150,6 +150,7 @@ export const VerifyOtpPage: React.FC = () => {
       setError(res.error ?? 'Verification failed.');
       if (res.code === 'locked' || res.code === 'expired' || res.code === 'used') {
         setDigits(Array(OTP_LENGTH).fill(''));
+        inputRefs.current[0]?.focus();
       }
       return;
     }
@@ -162,10 +163,7 @@ export const VerifyOtpPage: React.FC = () => {
     setError(null);
     setInfo(null);
     setResending(true);
-    const res = await sendUserEmailOtp(
-      targetEmail,
-      pendingOtpChallenge?.flow === 'signup' ? true : false
-    );
+    const res = await sendUserEmailOtp(targetEmail, true);
     setResending(false);
 
     if (!res.ok) {
@@ -174,34 +172,23 @@ export const VerifyOtpPage: React.FC = () => {
     }
     setDigits(Array(OTP_LENGTH).fill(''));
     inputRefs.current[0]?.focus();
-    setInfo('A new 8-digit code has been sent to your email.');
+    setInfo('A new 8-digit code has been sent.');
   };
 
   return (
     <AuthShell
-      title="Enter code"
-      subtitle={`Sent to ${targetEmail}.`}
+      title="Check your email"
+      subtitle={
+        <>
+          Enter the 8-digit code sent to{' '}
+          <span className="font-medium text-[#090909] dark:text-white">{targetEmail}</span>.
+        </>
+      }
       backTo="/auth"
     >
-      <div className="mb-5 flex items-center justify-between gap-3 text-[12px] text-[#737373] dark:text-[#A3A3A3]">
-        <span>
-          Expires in{' '}
-          <span className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
-            {isExpired ? '00:00' : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`}
-          </span>
-        </span>
-        <button
-          type="button"
-          onClick={() => navigate('/auth', { replace: true })}
-          className="font-semibold text-[#090909] underline underline-offset-2 dark:text-white"
-        >
-          Change email
-        </button>
-      </div>
-
-      <form onSubmit={handleVerify} className="space-y-5">
+      <form onSubmit={handleVerify} className="space-y-6">
         <div
-          className="grid grid-cols-8 gap-1.5 sm:gap-2"
+          className="grid w-full grid-cols-8 gap-1.5 sm:gap-2"
           role="group"
           aria-label="8-digit verification code"
         >
@@ -221,31 +208,35 @@ export const VerifyOtpPage: React.FC = () => {
               onChange={(e) => handleDigitChange(index, e.target.value)}
               onKeyDown={(e) => handleKeyDown(index, e)}
               onPaste={handlePaste}
-              className="font-mono-tabular h-12 w-full rounded-xl border border-[#E5E5E5] bg-[#F5F5F5] text-center text-[17px] font-bold text-[#090909] transition-colors focus:border-[#090909] focus:bg-white focus:outline-none disabled:opacity-60 dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white dark:focus:border-white dark:focus:bg-[#262626]"
+              className={`font-mono-tabular aspect-square w-full min-w-0 rounded-xl border text-center text-[17px] font-semibold transition-all duration-150 focus:border-[#090909] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#090909]/10 disabled:opacity-60 sm:text-[19px] dark:focus:border-white dark:focus:bg-[#1C1C1C] dark:focus:ring-white/15 ${
+                digit
+                  ? 'border-[#090909]/60 bg-white text-[#090909] dark:border-white/50 dark:bg-[#1A1A1A] dark:text-white'
+                  : 'border-[#D4D4D4] bg-[#F7F7F7] text-[#090909] dark:border-[#2C2C2C] dark:bg-[#141414] dark:text-white'
+              }`}
             />
           ))}
         </div>
 
-        {isExpired && !error && (
+        {(isExpired && !error) && (
           <p
             role="alert"
-            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-[12px] font-medium text-white dark:bg-white dark:text-[#090909]"
+            className="text-center text-[13px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
           >
-            This verification code has expired. Request a new code below.
+            This code has expired. Request a new code below.
           </p>
         )}
 
         {error && (
           <p
             role="alert"
-            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-[12px] font-medium text-white dark:bg-white dark:text-[#090909]"
+            className="text-center text-[13px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
           >
             {error}
           </p>
         )}
 
         {info && (
-          <p className="rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 py-2.5 text-[12px] font-medium text-[#090909] dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:text-white">
+          <p className="text-center text-[13px] font-medium text-[#090909] dark:text-white">
             {info}
           </p>
         )}
@@ -253,7 +244,7 @@ export const VerifyOtpPage: React.FC = () => {
         <button
           type="submit"
           disabled={submitting || fullCode.length !== OTP_LENGTH || isExpired}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#262626] disabled:opacity-50 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          className="inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#090909] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-all duration-150 hover:bg-[#222222] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] disabled:opacity-45 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] dark:focus-visible:outline-white"
         >
           {submitting ? (
             <>
@@ -265,19 +256,37 @@ export const VerifyOtpPage: React.FC = () => {
           )}
         </button>
 
-        <div className="pt-1 text-center">
-          <button
-            type="button"
-            disabled={cooldownSeconds > 0 || resending}
-            onClick={handleResend}
-            className="inline-flex min-h-[40px] items-center rounded-full px-4 text-[12px] font-semibold text-[#090909] hover:bg-[#F5F5F5] disabled:opacity-50 dark:text-white dark:hover:bg-[#262626]"
-          >
-            {resending
-              ? 'Sending new code...'
-              : cooldownSeconds > 0
-              ? `Resend code in ${cooldownSeconds}s`
-              : 'Resend code'}
-          </button>
+        <div className="flex items-center justify-between gap-3 px-1 text-[13px] text-[#737373] dark:text-[#8A8A8A]">
+          <span className="font-mono-tabular whitespace-nowrap">
+            {isExpired
+              ? 'Code expired'
+              : `Expires in ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`}
+          </span>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={cooldownSeconds > 0 || resending}
+              onClick={handleResend}
+              className="whitespace-nowrap font-medium text-[#090909] transition-opacity hover:opacity-70 disabled:opacity-45 dark:text-white"
+            >
+              {resending
+                ? 'Sending...'
+                : cooldownSeconds > 0
+                ? `Resend in ${cooldownSeconds}s`
+                : 'Resend code'}
+            </button>
+            <span aria-hidden="true" className="text-[#D4D4D4] dark:text-[#3A3A3A]">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/auth', { replace: true })}
+              className="whitespace-nowrap text-[#525252] transition-colors hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:text-white"
+            >
+              Change email
+            </button>
+          </div>
         </div>
       </form>
     </AuthShell>

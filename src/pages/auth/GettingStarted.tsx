@@ -115,12 +115,12 @@ export const GettingStartedPage: React.FC = () => {
         <div>
           <label
             htmlFor="getting-started-name"
-            className="block text-[12px] font-semibold text-[#090909] dark:text-white"
+            className="sr-only"
           >
             Full name
           </label>
-          <div className="mt-1.5 flex h-12 items-center gap-2.5 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 focus-within:border-[#090909] focus-within:bg-white dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:focus-within:border-white dark:focus-within:bg-[#262626]">
-            <User className="h-4 w-4 shrink-0 text-[#525252] dark:text-[#B3B3B3]" />
+          <div className="flex h-[54px] items-center gap-3 rounded-full border border-[#D4D4D4] bg-[#F7F7F7] pl-5 pr-4 transition-all duration-150 focus-within:border-[#090909] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#090909]/10 dark:border-[#2C2C2C] dark:bg-[#141414] dark:focus-within:border-white dark:focus-within:bg-[#181818] dark:focus-within:ring-white/15">
+            <User className="h-[18px] w-[18px] shrink-0 text-[#737373] dark:text-[#8A8A8A]" strokeWidth={1.75} aria-hidden="true" />
             <input
               id="getting-started-name"
               type="text"
@@ -134,8 +134,8 @@ export const GettingStartedPage: React.FC = () => {
                 setFullName(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Your full name"
-              className="w-full bg-transparent text-[14px] text-[#090909] placeholder-[#737373] focus:outline-none disabled:opacity-60 dark:text-white dark:placeholder-[#808080]"
+              placeholder="Full name"
+              className="w-full bg-transparent text-[15px] text-[#090909] placeholder-[#737373] focus:outline-none disabled:opacity-60 dark:text-white dark:placeholder-[#737373]"
             />
           </div>
         </div>
@@ -143,12 +143,12 @@ export const GettingStartedPage: React.FC = () => {
         <div>
           <label
             htmlFor="getting-started-dob"
-            className="block text-[12px] font-semibold text-[#090909] dark:text-white"
+            className="sr-only"
           >
             Date of birth
           </label>
-          <div className="mt-1.5 flex h-12 items-center gap-2.5 rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 focus-within:border-[#090909] focus-within:bg-white dark:border-[#2E2E2E] dark:bg-[#1E1E1E] dark:focus-within:border-white dark:focus-within:bg-[#262626]">
-            <Calendar className="h-4 w-4 shrink-0 text-[#525252] dark:text-[#B3B3B3]" />
+          <div className="flex h-[54px] items-center gap-3 rounded-full border border-[#D4D4D4] bg-[#F7F7F7] pl-5 pr-4 transition-all duration-150 focus-within:border-[#090909] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#090909]/10 dark:border-[#2C2C2C] dark:bg-[#141414] dark:focus-within:border-white dark:focus-within:bg-[#181818] dark:focus-within:ring-white/15">
+            <Calendar className="h-[18px] w-[18px] shrink-0 text-[#737373] dark:text-[#8A8A8A]" strokeWidth={1.75} aria-hidden="true" />
             <input
               id="getting-started-dob"
               type="date"
@@ -160,15 +160,15 @@ export const GettingStartedPage: React.FC = () => {
                 setDateOfBirth(e.target.value);
                 if (error) setError(null);
               }}
-              className="w-full bg-transparent text-[14px] text-[#090909] focus:outline-none disabled:opacity-60 dark:text-white"
+              className="w-full bg-transparent text-[15px] text-[#090909] focus:outline-none disabled:opacity-60 dark:text-white"
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-[#737373] dark:text-[#808080]">
+          <p className="mt-2 px-3 text-center text-[12px] text-[#737373] dark:text-[#8A8A8A]">
             Must be {storeConfig.minimumAgeYears}+ years old (
             <button
               type="button"
               onClick={() => navigate('/terms-service')}
-              className="underline underline-offset-2 hover:text-[#090909] dark:hover:text-white"
+              className="text-[#090909] underline decoration-[#A3A3A3] underline-offset-2 dark:text-white dark:decoration-[#525252]"
             >
               Terms
             </button>
@@ -179,7 +179,7 @@ export const GettingStartedPage: React.FC = () => {
         {error && (
           <p
             role="alert"
-            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-[12px] font-medium text-white dark:bg-white dark:text-[#090909]"
+            className="px-2 text-center text-[13px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
           >
             {error}
           </p>
@@ -188,7 +188,7 @@ export const GettingStartedPage: React.FC = () => {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          className="inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#090909] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-all duration-150 hover:bg-[#222222] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] dark:focus-visible:outline-white"
         >
           {submitting ? (
             <>

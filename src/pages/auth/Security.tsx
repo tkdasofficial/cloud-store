@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { toFiniteNumber } from '../../utils/catalog';
 import { AuthShell } from './AuthShell';
+
+const OTP_LENGTH = 8;
 
 export const SecurityPage: React.FC = () => {
   const {
@@ -16,12 +18,13 @@ export const SecurityPage: React.FC = () => {
     navigate,
   } = useStore();
 
-  const [code, setCode] = useState('');
+  const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -45,9 +48,15 @@ export const SecurityPage: React.FC = () => {
     }
   }, [authLoading, currentUser, adminSessionVerified, pendingAdminSecurity, navigate]);
 
+  useEffect(() => {
+    if (!authLoading && pendingAdminSecurity) {
+      inputRefs.current[0]?.focus();
+    }
+  }, [authLoading, pendingAdminSecurity]);
+
   if (authLoading || !pendingAdminSecurity) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#090909]">
+      <div className="flex min-h-dvh items-center justify-center bg-white dark:bg-[#090909]">
         <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#090909]/20 border-t-[#090909] dark:border-white/20 dark:border-t-white" />
       </div>
     );
@@ -63,13 +72,86 @@ export const SecurityPage: React.FC = () => {
   const cooldownSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const mins = Math.floor(expirySeconds / 60);
   const secs = expirySeconds % 60;
+  const fullCode = digits.join('');
+
+  const handleDigitChange = (index: number, raw: string) => {
+    const cleaned = raw.replace(/\D/g, '');
+    if (!cleaned) {
+      setDigits((prev) => {
+        const next = [...prev];
+        next[index] = '';
+        return next;
+      });
+      return;
+    }
+
+    if (cleaned.length > 1) {
+      const next = [...digits];
+      let cursor = index;
+      for (const ch of cleaned) {
+        if (cursor >= OTP_LENGTH) break;
+        next[cursor] = ch;
+        cursor += 1;
+      }
+      setDigits(next);
+      inputRefs.current[Math.min(OTP_LENGTH - 1, cursor)]?.focus();
+      setError(null);
+      return;
+    }
+
+    setDigits((prev) => {
+      const next = [...prev];
+      next[index] = cleaned;
+      return next;
+    });
+    setError(null);
+    if (index < OTP_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace') {
+      if (digits[index]) {
+        setDigits((prev) => {
+          const next = [...prev];
+          next[index] = '';
+          return next;
+        });
+      } else if (index > 0) {
+        setDigits((prev) => {
+          const next = [...prev];
+          next[index - 1] = '';
+          return next;
+        });
+        inputRefs.current[index - 1]?.focus();
+      }
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < OTP_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    if (!pasted) return;
+    const next = Array(OTP_LENGTH).fill('');
+    for (let i = 0; i < pasted.length; i++) {
+      next[i] = pasted[i];
+    }
+    setDigits(next);
+    setError(null);
+    inputRefs.current[Math.min(OTP_LENGTH - 1, pasted.length - 1)]?.focus();
+  };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setInfo(null);
     setBusy(true);
-    const res = await verifyAdminOtp(code);
+    const res = await verifyAdminOtp(fullCode);
     setBusy(false);
     if (!res.ok) {
       setError(res.error ?? 'Verification failed.');
@@ -88,7 +170,8 @@ export const SecurityPage: React.FC = () => {
       setError(res.error ?? 'Unable to send verification code.');
       return;
     }
-    setCode('');
+    setDigits(Array(OTP_LENGTH).fill(''));
+    inputRefs.current[0]?.focus();
     setInfo('A new 8-digit verification code has been sent.');
   };
 
@@ -99,94 +182,105 @@ export const SecurityPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Security Verification"
-      subtitle={`Enter the 8-digit verification code sent to ${pendingAdminSecurity.email}.`}
+      title="Security verification"
+      subtitle={
+        <>
+          Enter the 8-digit admin code sent to{' '}
+          <span className="font-medium text-[#090909] dark:text-white">
+            {pendingAdminSecurity.email}
+          </span>
+          .
+        </>
+      }
       onBackClick={handleCancel}
     >
-      <div className="mb-5 rounded-[22px] border border-[#E5E5E5] bg-[#F5F5F5] p-4 dark:border-[#242424] dark:bg-[#1E1E1E]">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#090909] dark:text-white">
-          <ShieldCheck className="h-4 w-4" />
-          <span>Mandatory Two-Factor Authentication</span>
+      <form onSubmit={handleVerify} className="space-y-6">
+        <div
+          className="grid w-full grid-cols-8 gap-1.5 sm:gap-2"
+          role="group"
+          aria-label="8-digit admin security code"
+        >
+          {digits.map((digit, index) => (
+            <input
+              key={index}
+              ref={(el) => {
+                inputRefs.current[index] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              autoComplete={index === 0 ? 'one-time-code' : 'off'}
+              maxLength={8}
+              value={digit}
+              disabled={busy}
+              aria-label={`Digit ${index + 1}`}
+              onChange={(e) => handleDigitChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={handlePaste}
+              className={`font-mono-tabular aspect-square w-full min-w-0 rounded-xl border text-center text-[17px] font-semibold transition-all duration-150 focus:border-[#090909] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#090909]/10 disabled:opacity-60 sm:text-[19px] dark:focus:border-white dark:focus:bg-[#1C1C1C] dark:focus:ring-white/15 ${
+                digit
+                  ? 'border-[#090909]/60 bg-white text-[#090909] dark:border-white/50 dark:bg-[#1A1A1A] dark:text-white'
+                  : 'border-[#D4D4D4] bg-[#F7F7F7] text-[#090909] dark:border-[#2C2C2C] dark:bg-[#141414] dark:text-white'
+              }`}
+            />
+          ))}
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-[#737373] dark:text-[#B3B3B3]">
-          Administrator access requires an 8-digit single-use verification code before any
-          dashboard controls are unlocked. Codes expire after 5 minutes.
-        </p>
-      </div>
 
-      <form onSubmit={handleVerify} className="space-y-4">
-        <div>
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="admin-security-otp"
-              className="block text-xs font-bold text-[#090909] dark:text-white"
-            >
-              8-Digit Security Code
-            </label>
-            <span className="font-mono-tabular rounded-full bg-[#EBEBEB] px-2.5 py-0.5 text-[11px] font-bold text-[#090909] dark:bg-[#262626] dark:text-white">
-              {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
-            </span>
-          </div>
-          <input
-            id="admin-security-otp"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={8}
-            required
-            autoFocus
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-            placeholder="00000000"
-            className="font-mono-tabular mt-1.5 h-12 w-full rounded-2xl bg-[#F5F5F5] px-4 text-center text-lg font-bold tracking-[0.24em] text-[#090909] placeholder-[#737373] focus:outline-2 focus:outline-[#090909] dark:bg-[#141414] dark:sm:bg-[#262626] dark:text-white dark:placeholder-[#808080] dark:focus:outline-white"
-          />
-          <p className="mt-1.5 text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-            {attemptsRemaining} verification{' '}
-            {attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining
-          </p>
-        </div>
+        <p className="font-mono-tabular text-center text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+          {attemptsRemaining} {attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining · Expires in{' '}
+          {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+        </p>
 
         {error && (
           <p
             role="alert"
-            className="rounded-2xl bg-[#090909] px-4 py-2.5 text-xs font-semibold text-white dark:bg-white dark:text-[#090909]"
+            className="text-center text-[13px] font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
           >
             {error}
           </p>
         )}
         {info && (
-          <p className="rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] px-4 py-2 text-xs font-semibold text-[#090909] dark:border-[#333333] dark:bg-[#262626] dark:text-white">
+          <p className="text-center text-[13px] font-medium text-[#090909] dark:text-white">
             {info}
           </p>
         )}
 
         <button
           type="submit"
-          disabled={busy || code.length !== 8}
-          className="min-h-[48px] w-full rounded-full bg-[#090909] px-6 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#262626] disabled:opacity-60 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+          disabled={busy || fullCode.length !== OTP_LENGTH}
+          className="inline-flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#090909] px-7 text-[15px] font-semibold tracking-[-0.01em] text-white transition-all duration-150 hover:bg-[#222222] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] disabled:opacity-45 dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5] dark:focus-visible:outline-white"
         >
-          {busy ? 'Verifying Code...' : 'Verify & Open Dashboard'}
+          {busy ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Verifying...</span>
+            </>
+          ) : (
+            <span>Verify &amp; Open Dashboard</span>
+          )}
         </button>
 
-        <div className="flex flex-col items-center gap-1.5 pt-2">
+        <div className="flex items-center justify-center gap-4 text-[13px]">
           <button
             type="button"
             disabled={resending || cooldownSeconds > 0}
             onClick={handleResend}
-            className="inline-flex min-h-[38px] items-center rounded-full px-4 text-xs font-semibold text-[#090909] hover:bg-[#EBEBEB] disabled:opacity-50 dark:text-white dark:hover:bg-[#262626]"
+            className="whitespace-nowrap font-medium text-[#090909] transition-opacity hover:opacity-70 disabled:opacity-45 dark:text-white"
           >
             {resending
-              ? 'Sending verification code...'
+              ? 'Sending...'
               : cooldownSeconds > 0
-              ? `Resend code available in ${cooldownSeconds}s`
-              : 'Resend 8-digit code'}
+              ? `Resend in ${cooldownSeconds}s`
+              : 'Resend code'}
           </button>
+          <span aria-hidden="true" className="text-[#D4D4D4] dark:text-[#3A3A3A]">
+            ·
+          </span>
           <button
             type="button"
             onClick={handleCancel}
-            className="inline-flex min-h-[36px] items-center rounded-full px-4 text-xs font-semibold text-[#525252] hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#B3B3B3] dark:hover:bg-[#262626] dark:hover:text-white"
+            className="whitespace-nowrap text-[#525252] transition-colors hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:text-white"
           >
-            Cancel &amp; Sign Out
+            Sign out
           </button>
         </div>
       </form>

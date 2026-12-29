@@ -221,6 +221,7 @@ interface StoreContextValue {
     requiresAdminSecurity?: boolean;
     requiresGettingStarted?: boolean;
     isNewUser?: boolean;
+    isAdmin?: boolean;
   }>;
   completeUserProfile: (
     fullName: string,
@@ -553,6 +554,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }
   const [pathname, setPathname] = useState<string>(startupPathRef.current);
   const historyRef = useRef<InAppHistoryState>(createInitialHistory(startupPathRef.current));
+  const activatingAdminRef = useRef(false);
   const [isExpandedSearch, setExpandedSearch] = useState(false);
   const [isFullscreenViewer, setFullscreenViewer] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -936,28 +938,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             setPurchases([]);
             setWishlistIds([]);
             setAdminLogs([]);
-            setPendingAuthEmail(userAccount.email);
-            setPendingAdminSecurity((prev) => ({
-              email: userAccount.email,
-              expiresAt: toFiniteNumber(
-                statusRes.challenge?.expiresAt,
-                toFiniteNumber(prev?.expiresAt, Date.now() + 5 * 60 * 1000)
-              ),
-              resendAvailableAt: toFiniteNumber(
-                statusRes.challenge?.resendAvailableAt,
-                toFiniteNumber(prev?.resendAvailableAt, 0)
-              ),
-              attemptsRemaining: Math.max(
-                0,
-                Math.round(
-                  toFiniteNumber(
-                    statusRes.challenge?.attemptsRemaining,
-                    toFiniteNumber(prev?.attemptsRemaining, 5)
-                  )
-                )
-              ),
-              initialError: prev?.initialError ?? null,
-            }));
+            setPendingAdminSecurity(null);
             return { isAdmin: true, verified: false, profileCompleted: true };
           }
 
@@ -1070,6 +1051,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       if (event === 'SIGNED_OUT') {
         syncUserSessionData(null);
+        return;
+      }
+      if (activatingAdminRef.current) {
         return;
       }
       syncUserSessionData(session?.user ?? null);
@@ -1635,7 +1619,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Universal 8-digit Email OTP Auth (server-generated, hashed, single-use)
   const sendUserEmailOtp = useCallback(
-    async (email: string, termsAccepted = false) => {
+    async (email: string, termsAccepted = true) => {
       const cleanEmail = email.trim().toLowerCase();
       if (!validateEmailFormat(cleanEmail)) {
         return { ok: false, error: 'Enter a valid email address.' };
@@ -1722,6 +1706,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isNewUser?: boolean;
         profileCompleted?: boolean;
         isAdmin?: boolean;
+        adminProofId?: string;
         attemptsRemaining?: number;
       }>({
         action: 'verify_otp',
@@ -1745,63 +1730,102 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       }
 
-      // Establish a real Supabase Auth session via one-time hashed token
-      const { data: otpData, error: otpErr } = await supabase.auth.verifyOtp({
-        token_hash: res.data.hashedToken,
-        type: 'magiclink',
-      });
-
-      if (otpErr || !otpData.user) {
-        return {
-          ok: false,
-          error: otpErr?.message || 'Could not establish a signed-in session. Please try again.',
-        };
+      // Single-OTP login for authorized admins: guard onAuthStateChange while establishing
+      // the Supabase session and activating admin_verified_sessions in one step.
+      const shouldActivateAdmin = Boolean(res.data.isAdmin && res.data.adminProofId);
+      if (shouldActivateAdmin) {
+        activatingAdminRef.current = true;
       }
 
-      setPendingOtpChallenge(null);
-      const syncRes = await syncUserSessionData(otpData.user);
+      try {
+        // Establish a real Supabase Auth session via one-time hashed token
+        const { data: otpData, error: otpErr } = await supabase.auth.verifyOtp({
+          token_hash: res.data.hashedToken,
+          type: 'magiclink',
+        });
 
-      // Admin accounts still enforce mandatory secondary 2FA step
-      if (syncRes.isAdmin && !syncRes.verified) {
-        const accessToken =
-          otpData.session?.access_token ??
-          (await supabase.auth.getSession()).data.session?.access_token;
-        if (accessToken) {
-          const issueRes = await callAdminOtpEndpoint(accessToken, { action: 'issue' });
-          if (issueRes.ok) {
-            setPendingAdminSecurity({
-              email: cleanEmail,
-              expiresAt: toFiniteNumber(issueRes.expiresAt, Date.now() + 5 * 60 * 1000),
-              resendAvailableAt: toFiniteNumber(issueRes.resendAvailableAt, Date.now() + 30 * 1000),
-              attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(issueRes.attemptsRemaining, 5))),
-              initialError: null,
-            });
-          } else {
-            setPendingAdminSecurity((prev) => ({
-              email: cleanEmail,
-              expiresAt: toFiniteNumber(issueRes.expiresAt, prev?.expiresAt ?? Date.now() + 5 * 60 * 1000),
-              resendAvailableAt: toFiniteNumber(issueRes.resendAvailableAt, prev?.resendAvailableAt ?? 0),
-              attemptsRemaining: Math.max(0, Math.round(toFiniteNumber(prev?.attemptsRemaining, 5))),
-              initialError: issueRes.error ?? 'Failed to dispatch Admin security code.',
-            }));
-          }
+        if (otpErr || !otpData.user) {
+          return {
+            ok: false,
+            error: otpErr?.message || 'Could not establish a signed-in session. Please try again.',
+          };
         }
-        return {
-          ok: true,
-          requiresAdminSecurity: true,
-          nextRoute: '/auth/security',
-        };
-      }
 
-      // Only send newly created or genuinely incomplete non-admin profiles to Getting Started
-      if (!syncRes.isAdmin && !res.data.profileCompleted && !syncRes.profileCompleted) {
-        return {
-          ok: true,
-          requiresGettingStarted: true,
-          isNewUser: Boolean(res.data.isNewUser),
-          nextRoute: '/auth/getting-started',
-        };
-      }
+        if (shouldActivateAdmin && res.data.adminProofId) {
+          const accessToken =
+            otpData.session?.access_token ??
+            (await supabase.auth.getSession()).data.session?.access_token;
+
+          if (!accessToken) {
+            await supabase.auth.signOut();
+            return {
+              ok: false,
+              error: 'Could not initialize administrator session. Please try again.',
+            };
+          }
+
+          const activateRes = await callUserOtpEndpoint<{
+            verified?: boolean;
+            expiresAt?: number;
+          }>(
+            {
+              action: 'activate_admin_session',
+              adminProofId: res.data.adminProofId,
+            },
+            accessToken
+          );
+
+          if (!activateRes.ok || !activateRes.data.verified) {
+            await supabase.auth.signOut();
+            setCurrentUser(null);
+            setAdminSessionVerified(false);
+            setPendingAdminSecurity(null);
+            return {
+              ok: false,
+              error:
+                activateRes.data.error ||
+                'Could not verify administrator session. Please try again.',
+            };
+          }
+
+          setPendingOtpChallenge(null);
+          setPendingAdminSecurity(null);
+          setAdminSessionVerified(true);
+          activatingAdminRef.current = false;
+          await syncUserSessionData(otpData.user);
+          clearPendingIntendedAction();
+          showToast('Signed in as Administrator.');
+          return {
+            ok: true,
+            isAdmin: true,
+            nextRoute: '/admin/dashboard',
+          };
+        }
+
+        setPendingOtpChallenge(null);
+        const syncRes = await syncUserSessionData(otpData.user);
+
+        // Fail-closed: if an account has admin role without a verified session, do not enter store as admin
+        if (syncRes.isAdmin && !syncRes.verified) {
+          await supabase.auth.signOut();
+          setCurrentUser(null);
+          setAdminSessionVerified(false);
+          setPendingAdminSecurity(null);
+          return {
+            ok: false,
+            error: 'Administrator session verification failed. Please request a new code.',
+          };
+        }
+
+        // Only send newly created or genuinely incomplete non-admin profiles to Getting Started
+        if (!syncRes.isAdmin && !res.data.profileCompleted && !syncRes.profileCompleted) {
+          return {
+            ok: true,
+            requiresGettingStarted: true,
+            isNewUser: Boolean(res.data.isNewUser),
+            nextRoute: '/auth/getting-started',
+          };
+        }
 
       const intended = pendingIntendedAction?.returnPath;
       const nextRoute = sanitizeInternalPath(intended, DEFAULT_HOME_PATH);
@@ -1814,6 +1838,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isNewUser: Boolean(res.data.isNewUser),
         nextRoute,
       };
+      } finally {
+        activatingAdminRef.current = false;
+      }
     },
     [
       clearPendingIntendedAction,

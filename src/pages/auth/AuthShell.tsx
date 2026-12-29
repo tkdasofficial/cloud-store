@@ -1,12 +1,13 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, HelpCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 
 interface AuthShellProps {
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   backTo?: string;
   onBackClick?: () => void;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -15,47 +16,62 @@ export const AuthShell: React.FC<AuthShellProps> = ({
   subtitle,
   backTo,
   onBackClick,
+  footer,
   children,
 }) => {
-  const { goBack } = useStore();
+  const { goBack, navigate } = useStore();
 
   return (
-    <div className="min-h-screen bg-white px-4 py-6 dark:bg-[#090909] sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-md rounded-[28px] border border-[#E5E5E5] bg-white p-5 sm:p-8 dark:border-[#242424] dark:bg-[#141414]">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              if (onBackClick) {
-                onBackClick();
-              } else if (backTo) {
-                goBack({ preferTarget: backTo });
-              } else {
-                goBack();
-              }
-            }}
-            aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
+    <div className="flex min-h-dvh w-full flex-col bg-white text-[#090909] dark:bg-[#090909] dark:text-white">
+      <header className="flex h-16 w-full shrink-0 items-center justify-between px-4 sm:h-20 sm:px-8">
+        <button
+          type="button"
+          onClick={() => {
+            if (onBackClick) {
+              onBackClick();
+            } else if (backTo) {
+              goBack({ preferTarget: backTo });
+            } else {
+              goBack();
+            }
+          }}
+          aria-label="Back"
+          className="inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors duration-150 hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:text-white dark:hover:bg-[#1A1A1A] dark:focus-visible:outline-white"
+        >
+          <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </button>
 
-          <span className="font-display text-[14px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
-            Cloud Store
-          </span>
+        <button
+          type="button"
+          onClick={() => navigate('/support')}
+          aria-label="Support"
+          title="Support"
+          className="inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors duration-150 hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:text-white dark:hover:bg-[#1A1A1A] dark:focus-visible:outline-white"
+        >
+          <HelpCircle className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </button>
+      </header>
+
+      <main className="page-enter flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-2 sm:px-8 sm:pb-16">
+        <div className="w-full max-w-[420px]">
+          <div className="text-center">
+            <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.03em] text-balance text-[#090909] dark:text-white sm:text-[32px]">
+              {title}
+            </h1>
+            <p className="mt-2.5 text-[15px] leading-relaxed text-balance text-[#525252] dark:text-[#A3A3A3]">
+              {subtitle}
+            </p>
+          </div>
+
+          <div className="mt-9">{children}</div>
         </div>
+      </main>
 
-        <div className="mt-7">
-          <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.025em] text-[#090909] dark:text-white sm:text-[26px]">
-            {title}
-          </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
-            {subtitle}
-          </p>
-        </div>
-
-        <div className="mt-7">{children}</div>
-      </div>
+      {footer && (
+        <footer className="flex w-full shrink-0 items-center justify-center px-4 pb-safe py-5 sm:px-8 sm:py-6">
+          {footer}
+        </footer>
+      )}
     </div>
   );
 };

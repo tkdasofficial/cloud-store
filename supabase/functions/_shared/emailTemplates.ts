@@ -1,33 +1,57 @@
-// Unified HEAVEN Cloud Store HTML Email Template System (Edge Runtime)
-// Design System: Pure Monochrome — Background #FFFFFF | Primary #000000 | Secondary #666666 | Borders #E5E5E5
+// Unified HEAVEN Cloud Store Authentication Email System (Edge Runtime)
+// Automatic Light & Dark Theme · True Square 8-Digit OTP Boxes · Pure Monochrome Minimalism
+// Email-client compatible tables + inline CSS + prefers-color-scheme: dark + Outlook [data-ogsc]/[data-ogsb]
 
-export const HEAVEN_OFFICIAL_LOGO_URL =
-  'https://dmefngokavfhliyzxqjm.supabase.co/functions/v1/drive-media?brand=heaven-logo';
-
-export const OFFICIAL_LOGO_DRIVE_URL =
-  'https://drive.google.com/file/d/1ZWjy1_qZ0lWol3_oEA9GsMugnmVRutHb/view?usp=drivesdk';
-
-export const EMAIL_COLORS = {
-  background: '#FFFFFF',
-  primaryText: '#000000',
-  secondaryText: '#666666',
-  border: '#E5E5E5',
+export const EMAIL_THEME_TOKENS = {
+  light: {
+    outerBg: '#F4F4F5',
+    cardBg: '#FFFFFF',
+    primaryText: '#0A0A0A',
+    secondaryText: '#666666',
+    otpBoxBg: '#F4F4F5',
+    border: '#E5E5E5',
+    ctaBg: '#0A0A0A',
+    ctaText: '#FFFFFF',
+  },
+  dark: {
+    outerBg: '#0A0A0A',
+    cardBg: '#141414',
+    primaryText: '#FFFFFF',
+    secondaryText: '#A1A1AA',
+    otpBoxBg: '#222222',
+    border: '#2E2E2E',
+    ctaBg: '#FFFFFF',
+    ctaText: '#0A0A0A',
+  },
 } as const;
+
+export const EMAIL_COLORS = EMAIL_THEME_TOKENS.light;
+
+export const EMAIL_PUBLIC_BASE_URL =
+  'https://ais-pre-rxfjluuup2t57c4nx5tyxg-944801376647.asia-southeast1.run.app';
+
+export const EMAIL_LEGAL_URLS = {
+  termsOfService: `${EMAIL_PUBLIC_BASE_URL}/terms-service`,
+  privacyPolicy: `${EMAIL_PUBLIC_BASE_URL}/privacy-policy`,
+  support: `${EMAIL_PUBLIC_BASE_URL}/support`,
+} as const;
+
+export const EMAIL_OTP_EXPIRY_TEXT = 'This verification code expires in 5 minutes.';
 
 export interface HeavenEmailShellParams {
   preheader: string;
-  eyebrow?: string;
   title: string;
   intro: string;
   otpValue?: string;
-  otpLabel?: string;
-  otpExpiryBadge?: string;
+  otpExpiry?: string;
   ctaLabel?: string;
   ctaUrl?: string;
   details?: Array<{ label: string; value: string }>;
-  expirationNotice?: string;
-  securityWarning: string;
+  note: string;
   fallbackUrl?: string;
+  termsUrl?: string;
+  privacyUrl?: string;
+  supportUrl?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -38,87 +62,90 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function sanitizeHttpUrl(candidate: string | undefined, fallback: string): string {
+  const clean = (candidate ?? '').trim();
+  if (clean.startsWith('https://') || clean.startsWith('http://')) {
+    return escapeHtml(clean);
+  }
+  return escapeHtml(fallback);
+}
+
+function buildSquareOtpBoxesTable(digits: string[], monoFamily: string): string {
+  const L = EMAIL_THEME_TOKENS.light;
+  const cells: string[] = [];
+
+  for (let i = 0; i < digits.length; i++) {
+    if (i > 0) {
+      cells.push(
+        `<td class="heaven-digit-gap" width="10" style="width: 10px; min-width: 10px; font-size: 1px; line-height: 1px;">&nbsp;</td>`
+      );
+    }
+    cells.push(
+      `<td class="heaven-digit-box" width="56" height="56" align="center" valign="middle" bgcolor="${L.otpBoxBg}" style="width: 56px; height: 56px; min-width: 56px; border: 1px solid ${L.border}; border-radius: 12px; background-color: ${L.otpBoxBg}; font-family: ${monoFamily}; font-size: 26px; line-height: 56px; font-weight: 700; color: ${L.primaryText}; font-variant-numeric: tabular-nums; text-align: center; vertical-align: middle; padding: 0; mso-line-height-rule: exactly;">${escapeHtml(digits[i])}</td>`
+    );
+  }
+
+  return `
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" aria-label="8-digit verification code" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
+                    <tr>
+                      ${cells.join('\n                      ')}
+                    </tr>
+                  </table>`;
+}
+
 export function renderHeavenEmailHtml(params: HeavenEmailShellParams): string {
+  const L = EMAIL_THEME_TOKENS.light;
+  const D = EMAIL_THEME_TOKENS.dark;
   const fontFamily =
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
   const monoFamily =
     "'SF Mono', 'Roboto Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
-  const otpSection = params.otpValue
-    ? `
-              <tr>
-                <td style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate; border: 1px solid ${EMAIL_COLORS.primaryText}; border-radius: 10px; overflow: hidden; background-color: ${EMAIL_COLORS.background};">
-                    <tr>
-                      <td style="padding: 11px 16px; border-bottom: 1px solid ${EMAIL_COLORS.border}; background-color: ${EMAIL_COLORS.background};">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
-                          <tr>
-                            <td align="left" style="font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: ${EMAIL_COLORS.primaryText};">
-                              ${escapeHtml(params.otpLabel ?? '8-Digit Verification Code')}
-                            </td>
-                            ${
-                              params.otpExpiryBadge
-                                ? `<td align="right" style="font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: ${EMAIL_COLORS.secondaryText}; white-space: nowrap; padding-left: 12px;">
-                              ${escapeHtml(params.otpExpiryBadge)}
-                            </td>`
-                                : ''
-                            }
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="heaven-otp-cell" align="center" bgcolor="${EMAIL_COLORS.primaryText}" style="background-color: ${EMAIL_COLORS.primaryText}; padding: 26px 12px 26px 18px; font-family: ${monoFamily}; font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: 6px; text-indent: 6px; color: ${EMAIL_COLORS.background}; white-space: nowrap; user-select: all; -webkit-user-select: all;">
-                        ${params.otpValue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td align="center" style="padding: 9px 16px; border-top: 1px solid ${EMAIL_COLORS.border}; background-color: ${EMAIL_COLORS.background}; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${EMAIL_COLORS.secondaryText};">
-                        Enter all 8 digits &middot; Tap or double-click the code to copy
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-              </tr>`
-    : '';
+  const termsUrl = sanitizeHttpUrl(params.termsUrl, EMAIL_LEGAL_URLS.termsOfService);
+  const privacyUrl = sanitizeHttpUrl(params.privacyUrl, EMAIL_LEGAL_URLS.privacyPolicy);
+  const supportUrl = sanitizeHttpUrl(params.supportUrl, EMAIL_LEGAL_URLS.support);
 
-  const detailsSection =
-    params.details && params.details.length > 0
-      ? `
-              <tr>
-                <td style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; border-top: 1px solid ${EMAIL_COLORS.border}; border-bottom: 1px solid ${EMAIL_COLORS.border};">
-                    ${params.details
-                      .map(
-                        (item, idx) => `
+  let otpSection = '';
+  if (params.otpValue) {
+    const cleanDigits = params.otpValue.replace(/\D/g, '').slice(0, 8).split('');
+    const boxesHtml =
+      cleanDigits.length === 8
+        ? buildSquareOtpBoxesTable(cleanDigits, monoFamily)
+        : `
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
                     <tr>
-                      <td align="left" style="padding: 12px 0;${
-                        idx > 0 ? ` border-top: 1px solid ${EMAIL_COLORS.border};` : ''
-                      } font-family: ${fontFamily}; font-size: 11px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: ${EMAIL_COLORS.secondaryText}; vertical-align: top; width: 42%;">
-                        ${escapeHtml(item.label)}
+                      <td class="heaven-digit-box heaven-code-fallback" align="center" valign="middle" bgcolor="${L.otpBoxBg}" style="padding: 14px 20px 14px 28px; border: 1px solid ${L.border}; border-radius: 10px; background-color: ${L.otpBoxBg}; font-family: ${monoFamily}; font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: 8px; color: ${L.primaryText}; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                        ${escapeHtml(params.otpValue)}
                       </td>
-                      <td align="right" style="padding: 12px 0 12px 12px;${
-                        idx > 0 ? ` border-top: 1px solid ${EMAIL_COLORS.border};` : ''
-                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; font-weight: 600; color: ${EMAIL_COLORS.primaryText}; vertical-align: top; word-break: break-word;">
-                        ${item.value}
-                      </td>
-                    </tr>`
-                      )
-                      .join('')}
-                  </table>
+                    </tr>
+                  </table>`;
+
+    otpSection = `
+              <tr>
+                <td align="center" style="padding: 0 0 ${params.otpExpiry ? '16px' : '28px'} 0;">
+                  ${boxesHtml}
+                </td>
+              </tr>${
+                params.otpExpiry
+                  ? `
+              <tr>
+                <td class="heaven-secondary" align="center" style="padding: 0 0 28px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; color: ${L.secondaryText};">
+                  ${escapeHtml(params.otpExpiry)}
                 </td>
               </tr>`
-      : '';
+                  : ''
+              }`;
+  }
 
   const ctaSection =
     params.ctaLabel && params.ctaUrl
       ? `
               <tr>
-                <td align="center" style="padding: 0 0 24px 0;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: separate;">
+                <td align="center" style="padding: 0 0 28px 0;">
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; border-collapse: separate; border-spacing: 0;">
                     <tr>
-                      <td align="center" bgcolor="${EMAIL_COLORS.primaryText}" style="background-color: ${EMAIL_COLORS.primaryText}; border-radius: 8px;">
-                        <a href="${params.ctaUrl}" target="_blank" style="display: block; padding: 14px 24px; font-family: ${fontFamily}; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; line-height: 20px; color: ${EMAIL_COLORS.background}; text-decoration: none; border-radius: 8px;">
+                      <td class="heaven-cta-cell" align="center" bgcolor="${L.ctaBg}" style="background-color: ${L.ctaBg}; border-radius: 999px;">
+                        <a class="heaven-cta-link" href="${escapeHtml(params.ctaUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 32px; font-family: ${fontFamily}; font-size: 14px; font-weight: 600; line-height: 18px; letter-spacing: -0.01em; color: ${L.ctaText}; text-decoration: none; border-radius: 999px;">
                           ${escapeHtml(params.ctaLabel)}
                         </a>
                       </td>
@@ -128,20 +155,40 @@ export function renderHeavenEmailHtml(params: HeavenEmailShellParams): string {
               </tr>`
       : '';
 
-  const expirationHtml = params.expirationNotice
-    ? `<p style="margin: 0 0 4px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 700; color: ${EMAIL_COLORS.primaryText};">${escapeHtml(
-        params.expirationNotice
-      )}</p>`
-    : '';
+  const detailsSection =
+    params.details && params.details.length > 0
+      ? `
+              <tr>
+                <td style="padding: 0 0 28px 0;">
+                  <table class="heaven-divider-table" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; border-top: 1px solid ${L.border}; border-bottom: 1px solid ${L.border};">
+                    ${params.details
+                      .map(
+                        (item, idx) => `
+                    <tr>
+                      <td class="heaven-secondary${idx > 0 ? ' heaven-divider-top' : ''}" align="left" style="padding: 13px 0;${
+                        idx > 0 ? ` border-top: 1px solid ${L.border};` : ''
+                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; color: ${L.secondaryText}; vertical-align: top; width: 38%;">
+                        ${escapeHtml(item.label)}
+                      </td>
+                      <td class="heaven-primary${idx > 0 ? ' heaven-divider-top' : ''}" align="right" style="padding: 13px 0 13px 12px;${
+                        idx > 0 ? ` border-top: 1px solid ${L.border};` : ''
+                      } font-family: ${fontFamily}; font-size: 13px; line-height: 18px; font-weight: 600; color: ${L.primaryText}; vertical-align: top; word-break: break-word;">
+                        ${escapeHtml(item.value)}
+                      </td>
+                    </tr>`
+                      )
+                      .join('')}
+                  </table>
+                </td>
+              </tr>`
+      : '';
 
   const fallbackHtml = params.fallbackUrl
     ? `
               <tr>
-                <td style="padding: 20px 0 0 0;">
-                  <p style="margin: 0; font-family: ${fontFamily}; font-size: 11px; line-height: 18px; color: ${EMAIL_COLORS.secondaryText}; word-break: break-all;">
-                    Button not working? Copy and paste this URL into your browser:<br />
-                    <a href="${params.fallbackUrl}" target="_blank" style="color: ${EMAIL_COLORS.primaryText}; text-decoration: underline;">${params.fallbackUrl}</a>
-                  </p>
+                <td class="heaven-secondary" align="center" style="padding: 16px 0 0 0; font-family: ${fontFamily}; font-size: 11px; line-height: 18px; color: ${L.secondaryText}; word-break: break-all;">
+                  If the button doesn&rsquo;t open, copy and paste this link:<br />
+                  <a class="heaven-inline-link" href="${escapeHtml(params.fallbackUrl)}" target="_blank" rel="noopener noreferrer" style="color: ${L.primaryText}; text-decoration: underline;">${escapeHtml(params.fallbackUrl)}</a>
                 </td>
               </tr>`
     : '';
@@ -152,98 +199,115 @@ export function renderHeavenEmailHtml(params: HeavenEmailShellParams): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="color-scheme" content="light" />
-  <meta name="supported-color-schemes" content="light" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
   <title>${escapeHtml(params.title)}</title>
   <style type="text/css">
-    @media only screen and (max-width: 480px) {
-      .heaven-outer-pad { padding: 20px 12px !important; }
-      .heaven-header-pad { padding: 28px 20px 22px 20px !important; }
-      .heaven-body-pad { padding: 26px 20px 24px 20px !important; }
-      .heaven-footer-pad { padding: 18px 20px 24px 20px !important; }
-      .heaven-otp-cell { font-size: 26px !important; line-height: 32px !important; letter-spacing: 5px !important; text-indent: 5px !important; padding: 22px 8px 22px 13px !important; }
+    :root {
+      color-scheme: light dark;
+      supported-color-schemes: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .heaven-body,
+      .heaven-outer-bg { background-color: ${D.outerBg} !important; color: ${D.primaryText} !important; }
+      .heaven-preheader { color: ${D.outerBg} !important; }
+      .heaven-card { background-color: ${D.cardBg} !important; border-color: ${D.border} !important; }
+      .heaven-primary,
+      .heaven-wordmark,
+      .heaven-title,
+      .heaven-inline-link { color: ${D.primaryText} !important; }
+      .heaven-secondary { color: ${D.secondaryText} !important; }
+      .heaven-divider-top { border-top-color: ${D.border} !important; }
+      .heaven-divider-bottom { border-bottom-color: ${D.border} !important; }
+      .heaven-divider-table { border-top-color: ${D.border} !important; border-bottom-color: ${D.border} !important; }
+      .heaven-digit-box { background-color: ${D.otpBoxBg} !important; border-color: ${D.border} !important; color: ${D.primaryText} !important; }
+      .heaven-cta-cell { background-color: ${D.ctaBg} !important; }
+      .heaven-cta-link { color: ${D.ctaText} !important; }
+      .heaven-legal-link { color: ${D.secondaryText} !important; }
+    }
+
+    [data-ogsb] .heaven-body,
+    [data-ogsb] .heaven-outer-bg { background-color: ${D.outerBg} !important; }
+    [data-ogsb] .heaven-card { background-color: ${D.cardBg} !important; border-color: ${D.border} !important; }
+    [data-ogsc] .heaven-primary,
+    [data-ogsc] .heaven-wordmark,
+    [data-ogsc] .heaven-title,
+    [data-ogsc] .heaven-inline-link { color: ${D.primaryText} !important; }
+    [data-ogsc] .heaven-secondary { color: ${D.secondaryText} !important; }
+    [data-ogsb] .heaven-digit-box { background-color: ${D.otpBoxBg} !important; border-color: ${D.border} !important; }
+    [data-ogsc] .heaven-digit-box { color: ${D.primaryText} !important; }
+    [data-ogsb] .heaven-cta-cell { background-color: ${D.ctaBg} !important; }
+    [data-ogsc] .heaven-cta-link { color: ${D.ctaText} !important; }
+    [data-ogsc] .heaven-legal-link { color: ${D.secondaryText} !important; }
+
+    @media only screen and (max-width: 520px) {
+      .heaven-outer { padding: 24px 10px !important; }
+      .heaven-card { border-radius: 14px !important; }
+      .heaven-card-inner { padding: 32px 12px 28px 12px !important; }
+      .heaven-wordmark { font-size: 26px !important; line-height: 30px !important; letter-spacing: 0.24em !important; padding-left: 0.24em !important; }
+      .heaven-title { font-size: 20px !important; line-height: 26px !important; }
+      .heaven-intro { padding-left: 4px !important; padding-right: 4px !important; }
+      .heaven-digit-gap { width: 5px !important; min-width: 5px !important; }
+      .heaven-digit-box { width: 36px !important; height: 36px !important; min-width: 36px !important; font-size: 18px !important; line-height: 36px !important; border-radius: 8px !important; }
+      .heaven-code-fallback { font-size: 22px !important; line-height: 26px !important; letter-spacing: 5px !important; }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: ${EMAIL_COLORS.background}; color: ${EMAIL_COLORS.primaryText}; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
-  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; color: ${EMAIL_COLORS.background};">
+<body class="heaven-body" bgcolor="${L.outerBg}" style="margin: 0; padding: 0; background-color: ${L.outerBg}; color: ${L.primaryText}; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <div class="heaven-preheader" style="display: none; max-height: 0; overflow: hidden; opacity: 0; font-size: 1px; line-height: 1px; color: ${L.outerBg};">
     ${escapeHtml(params.preheader)}
   </div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EMAIL_COLORS.background}" style="width: 100%; background-color: ${EMAIL_COLORS.background}; border-collapse: collapse;">
+  <table class="heaven-outer-bg" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${L.outerBg}" style="width: 100%; background-color: ${L.outerBg}; border-collapse: collapse;">
     <tr>
-      <td class="heaven-outer-pad" align="center" style="padding: 36px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 560px; background-color: ${EMAIL_COLORS.background}; border: 1px solid ${EMAIL_COLORS.border}; border-radius: 12px; overflow: hidden; border-collapse: separate;">
+      <td class="heaven-outer" align="center" style="padding: 48px 20px;">
+        <table class="heaven-card" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${L.cardBg}" style="width: 100%; max-width: 600px; background-color: ${L.cardBg}; border: 1px solid ${L.border}; border-radius: 16px; border-collapse: separate; border-spacing: 0;">
           <tr>
-            <td bgcolor="${EMAIL_COLORS.primaryText}" style="background-color: ${EMAIL_COLORS.primaryText}; height: 4px; font-size: 1px; line-height: 1px;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td class="heaven-header-pad" align="center" style="padding: 32px 32px 24px 32px; border-bottom: 1px solid ${EMAIL_COLORS.border};">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
+            <td style="padding: 44px 36px 36px 36px;" class="heaven-card-inner">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
                 <tr>
-                  <td align="center" valign="middle" style="padding: 0;">
-                    <img src="${HEAVEN_OFFICIAL_LOGO_URL}" alt="HEAVEN" width="48" height="48" style="display: block; width: 48px; height: 48px; border: 0; outline: none; text-decoration: none;" />
+                  <td class="heaven-divider-bottom" align="center" style="padding: 0 0 28px 0; border-bottom: 1px solid ${L.border};">
+                    <span class="heaven-wordmark" style="display: inline-block; font-family: ${fontFamily}; font-size: 34px; line-height: 38px; font-weight: 800; letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: ${L.primaryText};">HEAVEN</span>
                   </td>
                 </tr>
-              </table>
-              <p style="margin: 12px 0 0 0; font-family: ${fontFamily}; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${EMAIL_COLORS.primaryText};">
-                HEAVEN
-              </p>
-              <p style="margin: 3px 0 0 0; font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: ${EMAIL_COLORS.secondaryText};">
-                Cloud Store
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td class="heaven-body-pad" style="padding: 32px 32px 28px 32px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
-                ${
-                  params.eyebrow
-                    ? `<tr>
-                  <td style="padding: 0 0 8px 0; font-family: ${fontFamily}; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: ${EMAIL_COLORS.secondaryText};">
-                    ${escapeHtml(params.eyebrow)}
-                  </td>
-                </tr>`
-                    : ''
-                }
                 <tr>
-                  <td style="padding: 0 0 12px 0; font-family: ${fontFamily}; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.4px; color: ${EMAIL_COLORS.primaryText};">
+                  <td class="heaven-title" align="center" style="padding: 32px 0 10px 0; font-family: ${fontFamily}; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.025em; color: ${L.primaryText};">
                     ${escapeHtml(params.title)}
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding: 0 0 24px 0; font-family: ${fontFamily}; font-size: 14px; line-height: 22px; color: ${EMAIL_COLORS.secondaryText};">
-                    ${params.intro}
+                  <td class="heaven-intro heaven-secondary" align="center" style="padding: 0 16px 28px 16px; font-family: ${fontFamily}; font-size: 14px; line-height: 22px; color: ${L.secondaryText};">
+                    ${escapeHtml(params.intro)}
                   </td>
                 </tr>
                 ${otpSection}
                 ${ctaSection}
                 ${detailsSection}
                 <tr>
-                  <td style="padding: 2px 0 2px 14px; border-left: 2px solid ${EMAIL_COLORS.primaryText};">
-                    ${expirationHtml}
-                    <p style="margin: 0; font-family: ${fontFamily}; font-size: 12px; line-height: 19px; color: ${EMAIL_COLORS.secondaryText};">
-                      ${escapeHtml(params.securityWarning)}
-                    </p>
+                  <td class="heaven-secondary" align="center" style="padding: 0 12px; font-family: ${fontFamily}; font-size: 12px; line-height: 19px; color: ${L.secondaryText};">
+                    ${escapeHtml(params.note)}
                   </td>
                 </tr>
                 ${fallbackHtml}
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="heaven-footer-pad" style="padding: 20px 32px 26px 32px; border-top: 1px solid ${EMAIL_COLORS.border};">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
                 <tr>
-                  <td align="left" style="font-family: ${fontFamily}; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: ${EMAIL_COLORS.primaryText};">
-                    HEAVEN Cloud Store
-                  </td>
-                  <td align="right" style="font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${EMAIL_COLORS.secondaryText}; white-space: nowrap;">
-                    Security Notice
-                  </td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding: 8px 0 0 0; font-family: ${fontFamily}; font-size: 11px; line-height: 17px; color: ${EMAIL_COLORS.secondaryText};">
-                    This is an automated message regarding your account security. Please do not reply directly to this email.
+                  <td style="padding: 32px 0 0 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
+                      <tr>
+                        <td class="heaven-divider-top heaven-secondary" align="center" style="padding: 24px 0 16px 0; border-top: 1px solid ${L.border}; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: ${L.secondaryText};">
+                          HEAVEN Cloud Store
+                        </td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="padding: 0 0 10px 0; font-family: ${fontFamily}; font-size: 12px; line-height: 18px; color: ${L.secondaryText};">
+                          <a class="heaven-legal-link" href="${termsUrl}" target="_blank" rel="noopener noreferrer" style="font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 500; color: ${L.secondaryText}; text-decoration: underline; white-space: nowrap;">Terms of Service</a><span class="heaven-secondary" aria-hidden="true" style="padding: 0 10px; color: ${L.secondaryText};">&middot;</span><a class="heaven-legal-link" href="${privacyUrl}" target="_blank" rel="noopener noreferrer" style="font-family: ${fontFamily}; font-size: 12px; line-height: 18px; font-weight: 500; color: ${L.secondaryText}; text-decoration: underline; white-space: nowrap;">Privacy Policy</a>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="heaven-secondary" align="center" style="padding: 0; font-family: ${fontFamily}; font-size: 11px; line-height: 16px; color: ${L.secondaryText};">
+                          Need help? <a class="heaven-inline-link" href="${supportUrl}" target="_blank" rel="noopener noreferrer" style="color: ${L.primaryText}; text-decoration: underline; font-weight: 500;">Contact Support</a>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
@@ -257,35 +321,44 @@ export function renderHeavenEmailHtml(params: HeavenEmailShellParams): string {
 </html>`;
 }
 
-export function buildAdminOtpEmailContent(otp: string): {
+export function buildAdminOtpEmailContent(
+  otp: string,
+  baseUrl = EMAIL_PUBLIC_BASE_URL
+): {
   subject: string;
   text: string;
   html: string;
 } {
   const cleanOtp = otp.replace(/\D/g, '').slice(0, 8);
-  const subject = 'HEAVEN Cloud Store — Admin Verification Code';
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const termsUrl = `${cleanBase}/terms-service`;
+  const privacyUrl = `${cleanBase}/privacy-policy`;
+  const supportUrl = `${cleanBase}/support`;
+  const subject = 'Complete Your Admin Verification — HEAVEN';
   const text = [
-    'HEAVEN Cloud Store — Administrator Security Verification',
+    'HEAVEN',
     '',
-    `Your 8-digit Admin verification code is: ${cleanOtp}`,
+    'Complete Your Security Verification',
+    `Your verification code: ${cleanOtp}`,
     '',
-    'Purpose: Authorize Administrator access to HEAVEN Cloud Store.',
-    'Expiration: This code expires in 5 minutes and is valid for one use only.',
-    'Security Notice: Never share this verification code with anyone. HEAVEN staff will never ask for it.',
+    EMAIL_OTP_EXPIRY_TEXT,
+    'Never share this code with anyone. If you didn’t initiate this request, review your account security immediately.',
+    '',
+    `Terms of Service: ${termsUrl}`,
+    `Privacy Policy: ${privacyUrl}`,
+    `Support: ${supportUrl}`,
   ].join('\n');
 
   const html = renderHeavenEmailHtml({
-    preheader: 'Your 8-digit HEAVEN Administrator security verification code.',
-    eyebrow: 'Administrator Security',
-    title: 'Verify Administrator Sign-In',
-    intro:
-      'Enter the 8-digit verification code below on the HEAVEN security screen to authorize your Administrator session.',
+    preheader: 'Authorize your HEAVEN administrator session.',
+    title: 'Complete Your Security Verification',
+    intro: 'Enter the 8-digit verification code below to authorize your administrator session.',
     otpValue: cleanOtp,
-    otpLabel: '8-Digit Security Code',
-    otpExpiryBadge: '5 min · Single-use',
-    expirationNotice: 'Expires in 5 minutes · Single-use only.',
-    securityWarning:
-      'Do not share this code with anyone. If you did not initiate this Administrator sign-in, change your password immediately and review account activity.',
+    otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+    note: 'Never share this code with anyone. If you didn’t initiate this request, review your account security immediately.',
+    termsUrl,
+    privacyUrl,
+    supportUrl,
   });
 
   return { subject, text, html };
@@ -294,40 +367,54 @@ export function buildAdminOtpEmailContent(otp: string): {
 export function buildUserOtpEmailContent(
   otp: string,
   flow: 'signin' | 'signup',
-  storeName = 'HEAVEN Cloud Store'
+  storeName = 'HEAVEN Cloud Store',
+  baseUrl = EMAIL_PUBLIC_BASE_URL
 ): {
   subject: string;
   text: string;
   html: string;
 } {
   const cleanOtp = otp.replace(/\D/g, '').slice(0, 8);
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const termsUrl = `${cleanBase}/terms-service`;
+  const privacyUrl = `${cleanBase}/privacy-policy`;
+  const supportUrl = `${cleanBase}/support`;
   const isSignup = flow === 'signup';
-  const subject = `${storeName} — Your 8-Digit Verification Code`;
+  const subject = isSignup
+    ? 'Verify Your Email — HEAVEN'
+    : 'Your HEAVEN Verification Code';
   const text = [
-    `${storeName} — Email Verification`,
+    'HEAVEN',
     '',
-    `Your 8-digit verification code is: ${cleanOtp}`,
+    isSignup ? 'Verify Your Email' : 'Your HEAVEN Verification Code',
+    `Your verification code: ${cleanOtp}`,
     '',
+    EMAIL_OTP_EXPIRY_TEXT,
     isSignup
-      ? `Purpose: Verify your email address to create your ${storeName} account.`
-      : `Purpose: Sign in to your ${storeName} account.`,
-    'Expiration: This code expires in 5 minutes and can only be used once.',
-    'Security Notice: Never share this code with anyone.',
+      ? 'For your security, never share this code. If you didn’t request this email, you can safely ignore it.'
+      : 'For your security, never share this code. If you didn’t request to sign in, you can safely ignore this email.',
+    '',
+    `Terms of Service: ${termsUrl}`,
+    `Privacy Policy: ${privacyUrl}`,
+    `Support: ${supportUrl}`,
   ].join('\n');
 
   const html = renderHeavenEmailHtml({
-    preheader: `Your 8-digit verification code for ${storeName}.`,
-    eyebrow: isSignup ? 'Account Verification' : 'Sign-In Verification',
-    title: isSignup ? 'Verify Your Email Address' : 'Sign In to Your Account',
+    preheader: isSignup
+      ? `Verify your email address to create your ${storeName} account.`
+      : `Use your 8-digit code to sign in to ${storeName}.`,
+    title: isSignup ? 'Verify Your Email' : 'Your HEAVEN Verification Code',
     intro: isSignup
-      ? `Enter the 8-digit verification code below to confirm your email and continue setting up your ${escapeHtml(storeName)} account.`
-      : `Enter the 8-digit verification code below to sign in to ${escapeHtml(storeName)}.`,
+      ? 'You’re one step away from creating your HEAVEN account. Enter this verification code to verify your email address and continue.'
+      : 'Use this verification code to securely sign in to your HEAVEN account.',
     otpValue: cleanOtp,
-    otpLabel: '8-Digit Verification Code',
-    otpExpiryBadge: '5 min · Single-use',
-    expirationNotice: 'Expires in 5 minutes · Single-use only.',
-    securityWarning:
-      'If you did not request this code, you can safely ignore this email. Never share verification codes with anyone.',
+    otpExpiry: EMAIL_OTP_EXPIRY_TEXT,
+    note: isSignup
+      ? 'For your security, never share this code. If you didn’t request this email, you can safely ignore it.'
+      : 'For your security, never share this code. If you didn’t request to sign in, you can safely ignore this email.',
+    termsUrl,
+    privacyUrl,
+    supportUrl,
   });
 
   return { subject, text, html };
