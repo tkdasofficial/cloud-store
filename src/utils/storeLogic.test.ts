@@ -670,7 +670,7 @@ import {
 test('SEO metadata resolver provides unique metadata for public/legal routes and blocks indexing of private/admin/draft routes', () => {
   assert.equal(SITE_SEO_CONFIG.websiteName, 'Cloud Store');
   assert.equal(SITE_SEO_CONFIG.brandName, 'HEAVEN');
-  assert.equal(SITE_SEO_CONFIG.siteBaseUrl, 'https://cloudstore.vercel.app');
+  assert.equal(SITE_SEO_CONFIG.siteBaseUrl, 'https://heavencloudstore.vercel.app');
 
   const seenTitles = new Set<string>();
   const seenDescriptions = new Set<string>();
@@ -760,7 +760,7 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
   const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
   for (const pub of INDEXABLE_PUBLIC_PATHS) {
     assert.equal(
-      sitemapXml.includes(`<loc>https://cloudstore.vercel.app${pub}</loc>`),
+      sitemapXml.includes(`<loc>https://heavencloudstore.vercel.app${pub}</loc>`),
       true,
       `sitemap.xml missing ${pub}`
     );

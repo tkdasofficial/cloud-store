@@ -5,7 +5,7 @@ import { normalizePathname } from '../utils/navigation';
 /**
  * Centralized SEO & Brand Configuration for Cloud Store by HEAVEN.
  *
- * Official production website: https://cloudstore.vercel.app/
+ * Official production website: https://heavencloudstore.vercel.app/
  */
 export const SITE_SEO_CONFIG = {
   websiteName: 'Cloud Store',
@@ -16,7 +16,7 @@ export const SITE_SEO_CONFIG = {
     'Discover and download curated apps, games, books, and digital assets on Cloud Store by HEAVEN. Fast, direct releases across platforms.',
   defaultKeywords:
     'Cloud Store, HEAVEN, digital marketplace, apps, games, books, digital assets, software downloads, Android, Windows, macOS',
-  siteBaseUrl: 'https://cloudstore.vercel.app',
+  siteBaseUrl: 'https://heavencloudstore.vercel.app',
   officialLogoUrl:
     '/cloud-store-icon.png',
   faviconPath: '/cloud-store-icon.png',

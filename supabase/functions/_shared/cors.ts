@@ -1,4 +1,4 @@
-const DEFAULT_PRODUCTION_ORIGIN = 'https://cloudstore.vercel.app';
+const DEFAULT_PRODUCTION_ORIGIN = 'https://heavencloudstore.vercel.app';
 
 const PREVIEW_HOST_REGEX =
   /^https:\/\/[a-z0-9.-]+\.(vercel\.app|run\.app|aistudio\.google\.com|scf\.usercontent\.goog|googleusercontent\.com|web\.app|firebaseapp\.com)$/i;

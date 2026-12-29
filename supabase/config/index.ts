@@ -34,7 +34,7 @@ export const SUPABASE_LINK_CONFIG: SupabaseLinkConfig = {
   anonKey:
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtZWZuZ29rYXZmaGxpeXp4cWptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDM5MjcsImV4cCI6MjExMjQ3OTkyN30.fLfhNcaFbbceKfh4FcV3unsH1JJOfuwBJVnAGHnxt64',
   publishableKey: 'sb_publishable_ba3ZYfkfQw3MYPF4DAzh4g_ywBMTVcq',
-  siteUrl: 'https://cloudstore.vercel.app',
+  siteUrl: 'https://heavencloudstore.vercel.app',
 };
 
 export const PUBLIC_ENV = {

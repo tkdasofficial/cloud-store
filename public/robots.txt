@@ -1,5 +1,5 @@
 # Cloud Store by HEAVEN — Crawler Indexing Directives
-Sitemap: https://cloudstore.vercel.app/sitemap.xml
+Sitemap: https://heavencloudstore.vercel.app/sitemap.xml
 
 User-agent: *
 Allow: /

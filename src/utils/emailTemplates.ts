@@ -36,7 +36,7 @@ export const EMAIL_DESIGN_TOKENS = {
   darkBorder: EMAIL_THEME_TOKENS.dark.border,
 } as const;
 
-export const EMAIL_PUBLIC_BASE_URL = 'https://cloudstore.vercel.app';
+export const EMAIL_PUBLIC_BASE_URL = 'https://heavencloudstore.vercel.app';
 
 export const EMAIL_LEGAL_URLS = {
   termsOfService: `${EMAIL_PUBLIC_BASE_URL}/terms-service`,
