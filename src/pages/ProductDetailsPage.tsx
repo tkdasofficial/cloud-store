@@ -23,7 +23,7 @@ import {
 import { GlobalHeader } from '../components/GlobalHeader';
 import { AppPreviewCarousel, PreviewLightbox } from '../components/AppPreviewCarousel';
 import { getProductStudioPalette, ProductArtwork } from '../components/ProductArtwork';
-import { ProductCard } from '../components/ProductCard';
+import { ProductActionButton, ProductCard } from '../components/ProductCard';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
 import { supabase, SUPABASE_LINK_CONFIG } from '../../supabase/config/index.ts';
 
@@ -359,17 +359,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     purchases,
     progress !== undefined
   );
-  const isDownloading = actionState === 'DOWNLOADING';
-  const isPaidLocked = actionState === 'PURCHASE';
-  const isUnavailable = actionState === 'UNAVAILABLE';
   const inWishlist = wishlistIds.includes(product.id);
-
-  // STRICT rule: primary free-item button shows strictly "GET" only (no format text).
-  const primaryButtonText = isUnavailable
-    ? 'UNAVAILABLE'
-    : isPaidLocked
-    ? formatPrice(product.priceCents)
-    : 'GET';
 
   const handleShare = async () => {
     const shareUrl = window.location.href;
@@ -486,40 +476,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   ];
 
   const renderPrimaryButton = (size: 'hero' | 'dock') => (
-    <button
-      type="button"
-      disabled={isDownloading || isUnavailable}
-      onClick={handlePrimaryAction}
-      aria-label={
-        isUnavailable
-          ? `${product.name} unavailable`
-          : isPaidLocked
-          ? `Purchase ${product.name} for ${formatPrice(product.priceCents)}`
-          : `Get ${product.name}`
-      }
-      className={`font-mono-tabular relative inline-flex items-center justify-center overflow-hidden rounded-full font-bold tracking-[0.025em] transition-all duration-150 active:scale-[0.95] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${
-        size === 'hero'
-          ? 'h-[36px] min-w-[96px] px-7 text-[14px] sm:h-[38px] sm:min-w-[116px]'
-          : 'h-[34px] min-w-[80px] px-5 text-[13px]'
-      } ${
-        isUnavailable
-          ? 'bg-black/[0.06] text-[#8E8E93] dark:bg-white/[0.1] dark:text-[#636366]'
-          : 'bg-[#0071E3] text-white shadow-[0_6px_16px_-4px_rgba(0,113,227,0.45)] hover:bg-[#0077ED] dark:bg-[#0A84FF] dark:shadow-[0_6px_18px_-4px_rgba(10,132,255,0.5)] dark:hover:bg-[#2D95FF]'
-      }`}
-    >
-      <span className="relative z-10 leading-none">{primaryButtonText}</span>
-      {isDownloading && (
-        <span
-          aria-hidden="true"
-          className="absolute bottom-0 left-0 top-0 bg-white/30 transition-all duration-150"
-          style={{
-            width: `${
-              typeof progress === 'number' && Number.isFinite(progress) ? Math.max(15, progress) : 28
-            }%`,
-          }}
-        />
-      )}
-    </button>
+    <ProductActionButton
+      product={product}
+      size={size}
+      tone="solid"
+      onActionClick={handlePrimaryAction}
+    />
   );
 
   // Full Details View (iOS Settings grouped card aesthetic)
@@ -774,12 +736,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
       <main className="relative z-10 mx-auto max-w-[1040px] px-4 pt-7 sm:px-6 sm:pt-10 lg:px-8">
         {/* Iconic Apple App Store Hero Header */}
-        <section className="flex items-start gap-5 sm:gap-7">
+        <section className="flex items-start gap-4 sm:gap-7">
           <div
             className={`store-icon-shadow shrink-0 overflow-hidden ${
               product.category === 'books'
-                ? 'w-[96px] rounded-[14px] sm:w-[116px] sm:rounded-[16px]'
-                : 'h-[104px] w-[104px] rounded-[24px] sm:h-[128px] sm:w-[128px] sm:rounded-[29px]'
+                ? 'w-[84px] rounded-[13px] sm:w-[116px] sm:rounded-[16px]'
+                : 'h-[92px] w-[92px] rounded-[21px] sm:h-[128px] sm:w-[128px] sm:rounded-[29px]'
             }`}
           >
             <ProductArtwork
@@ -811,7 +773,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
             <div
               ref={primaryCtaRef}
-              className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-5"
+              className="mt-3.5 flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5"
             >
               {renderPrimaryButton('hero')}
 
@@ -1101,7 +1063,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="store-glass fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.08] dark:border-white/[0.1] pb-safe"
           >
-            <div className="mx-auto flex h-[66px] max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-[64px] max-w-[1040px] items-center justify-between gap-3 px-4 sm:h-[66px] sm:gap-4 sm:px-6 lg:px-8">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="store-icon-shadow h-10 w-10 shrink-0 overflow-hidden rounded-[10px]">
                   <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />

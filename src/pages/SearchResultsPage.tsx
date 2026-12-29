@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getDynamicSearchFilters, searchProducts } from '../utils/search';
-import { formatPrice, getProductActionState } from '../utils/catalog';
+import { getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
+import { ProductActionButton } from '../components/ProductCard';
 import type { Product, ProductCategory, SearchFilters } from '../types/store';
 
 const CATEGORY_LABELS: Record<ProductCategory, string> = {
@@ -469,35 +470,25 @@ export const SearchResultsPage: React.FC = () => {
       purchases,
       progress !== undefined
     );
-    const isDownloading = actionState === 'DOWNLOADING';
     const isPaidLocked = actionState === 'PURCHASE';
     const isUnavailable = actionState === 'UNAVAILABLE';
     const categoryLabel = product.subCategory?.trim() || CATEGORY_LABELS[product.category];
 
-    const handleQuickAction = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (isPaidLocked || isUnavailable) {
-        handleOpenProduct(product.id);
-        return;
-      }
-      triggerDownload(product);
-    };
-
     return (
       <article key={product.id} className="py-3.5">
-        <div className="flex items-center justify-between gap-3.5">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
           <button
             type="button"
             onClick={() => handleOpenProduct(product.id)}
-            className="group flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+            className="group flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
           >
-            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center">
+            <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center sm:h-[60px] sm:w-[60px]">
               {product.category === 'books' ? (
-                <div className="store-icon-shadow h-[60px] w-[44px] overflow-hidden rounded-[9px]">
+                <div className="store-icon-shadow h-[54px] w-[40px] overflow-hidden rounded-[9px] sm:h-[60px] sm:w-[44px]">
                   <ProductArtwork product={product} aspect="portrait" compact className="h-full w-full" />
                 </div>
               ) : (
-                <div className="store-icon-shadow h-[60px] w-[60px] overflow-hidden rounded-[15px]">
+                <div className="store-icon-shadow h-[54px] w-[54px] overflow-hidden rounded-[14px] sm:h-[60px] sm:w-[60px] sm:rounded-[15px]">
                   <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
                 </div>
               )}
@@ -515,42 +506,18 @@ export const SearchResultsPage: React.FC = () => {
             </div>
           </button>
 
-          <button
-            type="button"
-            disabled={isDownloading || isUnavailable}
-            onClick={handleQuickAction}
-            aria-label={
-              isUnavailable
-                ? `${product.name} unavailable`
-                : isPaidLocked
-                ? `Purchase ${product.name} for ${formatPrice(product.priceCents)}`
-                : `Get ${product.name}`
-            }
-            className={`font-mono-tabular relative inline-flex h-[30px] min-w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full px-4 text-[13px] font-bold tracking-[0.02em] transition-all duration-150 active:scale-[0.94] whitespace-nowrap ${
-              isUnavailable
-                ? 'bg-black/[0.06] text-[#8E8E93] dark:bg-white/[0.08] dark:text-[#636366]'
-                : 'bg-[#F2F2F7] text-[#0071E3] hover:bg-[#E5E5EA] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]'
-            }`}
-          >
-            <span className="relative z-10 leading-none">
-              {isUnavailable
-                ? 'UNAVAILABLE'
-                : isPaidLocked
-                ? formatPrice(product.priceCents)
-                : 'GET'}
-            </span>
-            {isDownloading && (
-              <span
-                aria-hidden="true"
-                className="absolute bottom-0 left-0 top-0 bg-[#0071E3]/20 transition-all duration-150 dark:bg-[#0A84FF]/30"
-                style={{
-                  width: `${
-                    typeof progress === 'number' && Number.isFinite(progress) ? Math.max(15, progress) : 28
-                  }%`,
-                }}
-              />
-            )}
-          </button>
+          <ProductActionButton
+            product={product}
+            size="compact"
+            tone="tonal"
+            onActionClick={() => {
+              if (isPaidLocked || isUnavailable) {
+                handleOpenProduct(product.id);
+                return;
+              }
+              triggerDownload(product);
+            }}
+          />
         </div>
       </article>
     );

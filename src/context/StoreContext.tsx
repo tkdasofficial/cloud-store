@@ -180,6 +180,7 @@ interface StoreContextValue {
   downloads: DownloadRecord[];
   activeDownloads: Record<string, number>;
   triggerDownload: (product: Product, versionOverride?: string) => void;
+  cancelDownload: (productId: string) => void;
   retryDownload: (record: DownloadRecord) => void;
   purchases: PurchaseRecord[];
   wishlistIds: string[];
@@ -661,6 +662,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     readJson<string[]>(LOCAL_STORAGE_KEYS.recentSearches, [])
   );
   const [activeDownloads, setActiveDownloads] = useState<Record<string, number>>({});
+  const downloadControllersRef = useRef<Record<string, AbortController>>({});
+  const canceledDownloadsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     writeJson(LOCAL_STORAGE_KEYS.guestDownloads, guestDownloads);
@@ -1589,13 +1592,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
 
-      if (activeDownloads[product.id] !== undefined) return;
+      if (activeDownloads[product.id] !== undefined || downloadControllersRef.current[product.id]) {
+        return;
+      }
       const uid = currentUser?.id ?? 'guest';
+      const controller = new AbortController();
+      downloadControllersRef.current[product.id] = controller;
+      canceledDownloadsRef.current.delete(product.id);
 
-      setActiveDownloads((prev) => ({ ...prev, [product.id]: 5 }));
+      setActiveDownloads((prev) => ({ ...prev, [product.id]: 0 }));
+      let completedCleanly = false;
 
       try {
         const { data: sessionData } = await supabase.auth.getSession();
+        if (controller.signal.aborted) {
+          throw new DOMException('Download canceled', 'AbortError');
+        }
         const accessToken = sessionData.session?.access_token;
         const headers: Record<string, string> = {
           apikey: SUPABASE_LINK_CONFIG.anonKey,
@@ -1610,6 +1622,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const res = await fetch(`${SUPABASE_LINK_CONFIG.url}/functions/v1/drive-download?${qs.toString()}`, {
           method: 'GET',
           headers,
+          signal: controller.signal,
         });
 
         if (!res.ok) {
@@ -1619,20 +1632,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         const rawTotalBytes = Number(res.headers.get('content-length') || '0');
         const totalBytes = Number.isFinite(rawTotalBytes) && rawTotalBytes > 0 ? rawTotalBytes : 0;
-        let resolvedFileName =
+        const resolvedFileName =
           res.headers.get('x-heaven-filename') ||
           parseFilenameFromDisposition(res.headers.get('content-disposition')) ||
           product.fileName ||
           `${product.slug}-${product.version}`;
         const resolvedVersion = res.headers.get('x-heaven-version') || versionOverride || product.version;
-        let mimeType = res.headers.get('content-type') || 'application/octet-stream';
+        const mimeType = res.headers.get('content-type') || 'application/octet-stream';
 
         let rawChunks: Uint8Array[] = [];
         let received = 0;
 
         if (res.body) {
           const reader = res.body.getReader();
+          let lastReportedPct = 0;
           while (true) {
+            if (controller.signal.aborted) {
+              await reader.cancel().catch(() => {});
+              throw new DOMException('Download canceled', 'AbortError');
+            }
             const { done, value } = await reader.read();
             if (done) break;
             if (value) {
@@ -1640,12 +1658,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               received += value.length;
               const pct =
                 totalBytes > 0
-                  ? Math.min(95, Math.max(8, Math.round((received / totalBytes) * 95)))
-                  : Math.min(92, 15 + Math.round(rawChunks.length * 8));
-              setActiveDownloads((prev) => ({
-                ...prev,
-                [product.id]: Number.isFinite(pct) ? pct : 20,
-              }));
+                  ? Math.min(99, Math.max(0, Math.round((received / totalBytes) * 100)))
+                  : Math.min(95, Math.round(rawChunks.length * 4));
+              if (pct !== lastReportedPct) {
+                lastReportedPct = pct;
+                setActiveDownloads((prev) =>
+                  prev[product.id] === undefined
+                    ? prev
+                    : { ...prev, [product.id]: Number.isFinite(pct) ? pct : lastReportedPct }
+                );
+              }
             }
           }
         } else {
@@ -1654,7 +1676,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           received = buf.byteLength;
         }
 
+        if (controller.signal.aborted) {
+          throw new DOMException('Download canceled', 'AbortError');
+        }
+
         const blob = new Blob(rawChunks as BlobPart[], { type: mimeType });
+        completedCleanly = true;
 
         setActiveDownloads((prev) => ({ ...prev, [product.id]: 100 }));
 
@@ -1665,7 +1692,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 2500);
 
         const record: DownloadRecord = {
           id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1700,6 +1727,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         showToast(`${product.name} downloaded.`);
       } catch (err) {
+        const wasCanceled =
+          canceledDownloadsRef.current.has(product.id) ||
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError');
+
+        if (wasCanceled) {
+          showToast('Download canceled.');
+          return;
+        }
+
         const message = err instanceof Error ? err.message : 'Download failed.';
         const failedRecord: DownloadRecord = {
           id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1732,11 +1769,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         showToast(message);
       } finally {
-        setActiveDownloads((prev) => {
-          const copy = { ...prev };
-          delete copy[product.id];
-          return copy;
-        });
+        const isStillCurrent = downloadControllersRef.current[product.id] === controller;
+        if (isStillCurrent) {
+          delete downloadControllersRef.current[product.id];
+          canceledDownloadsRef.current.delete(product.id);
+        }
+        const clear = () => {
+          if (downloadControllersRef.current[product.id]) return;
+          setActiveDownloads((prev) => {
+            if (prev[product.id] === undefined) return prev;
+            const copy = { ...prev };
+            delete copy[product.id];
+            return copy;
+          });
+        };
+        if (completedCleanly) {
+          window.setTimeout(clear, 420);
+        } else if (!downloadControllersRef.current[product.id]) {
+          clear();
+        }
       }
     },
     [
@@ -1750,6 +1801,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       storeConfig.maintenanceMode,
     ]
   );
+
+  const cancelDownload = useCallback((productId: string) => {
+    const controller = downloadControllersRef.current[productId];
+    canceledDownloadsRef.current.add(productId);
+    if (controller) {
+      controller.abort();
+      delete downloadControllersRef.current[productId];
+    }
+    setActiveDownloads((prev) => {
+      if (prev[productId] === undefined) return prev;
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+  }, []);
 
   const retryDownload = useCallback(
     (record: DownloadRecord) => {
@@ -2651,6 +2717,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         downloads,
         activeDownloads,
         triggerDownload,
+        cancelDownload,
         retryDownload,
         purchases,
         wishlistIds,
