@@ -475,33 +475,26 @@ export const SearchPage: React.FC = () => {
                 {[
                   {
                     label: 'Apps',
-                    count: publishedProducts.filter((p) => p.category === 'apps').length,
                     icon: LayoutGrid,
                     onClick: () => navigate('/apps'),
                   },
                   {
                     label: 'Games',
-                    count: publishedProducts.filter((p) => p.category === 'games').length,
                     icon: Gamepad2,
                     onClick: () => navigate('/games'),
                   },
                   {
                     label: 'Books',
-                    count: publishedProducts.filter((p) => p.category === 'books').length,
                     icon: BookOpen,
                     onClick: () => navigate('/books'),
                   },
                   {
                     label: 'Assets',
-                    count: publishedProducts.filter((p) => p.category === 'assets').length,
                     icon: Box,
                     onClick: () => navigate('/assets'),
                   },
                   ...quickTopics.map((topic, idx) => ({
                     label: topic.label,
-                    count: publishedProducts.filter(
-                      (p) => p.subCategory.toLowerCase() === topic.label.toLowerCase()
-                    ).length,
                     icon: [Cpu, Compass, Layers, Sparkles][idx % 4],
                     onClick: () => submitSearch(topic.query),
                   })),
@@ -512,16 +505,11 @@ export const SearchPage: React.FC = () => {
                       key={cat.label}
                       type="button"
                       onClick={cat.onClick}
-                      className="flex min-h-[56px] items-center justify-between gap-2 rounded-full bg-[#F5F5F5] py-2 pl-4 pr-2.5 text-left transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#262626]"
+                      className="flex min-h-[54px] items-center justify-between gap-2 rounded-full bg-[#F5F5F5] py-2 pl-4 pr-2.5 text-left transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#262626]"
                     >
-                      <div className="min-w-0">
-                        <span className="block truncate font-display text-[14px] font-bold text-[#090909] dark:text-white">
-                          {cat.label}
-                        </span>
-                        <span className="font-mono-tabular block text-[11px] leading-tight text-[#737373] dark:text-[#808080]">
-                          {cat.count}
-                        </span>
-                      </div>
+                      <span className="min-w-0 truncate font-display text-[14px] font-bold text-[#090909] dark:text-white">
+                        {cat.label}
+                      </span>
                       <span
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${matteIconBadgeClass}`}
                       >

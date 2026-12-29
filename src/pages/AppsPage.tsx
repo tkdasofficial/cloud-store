@@ -150,14 +150,9 @@ export const AppsPage: React.FC = () => {
 
           {showExploreAll && (
             <section className={showEditorial || showTopCharts ? 'border-t border-black/[0.06] pt-7 dark:border-white/[0.08]' : ''}>
-              <SectionHeader
-                title={activeFilter === 'For You' ? 'More Apps' : activeFilter}
-                subtitle={
-                  remainingApps.length > 0
-                    ? `${remainingApps.length} ${remainingApps.length === 1 ? 'app' : 'apps'}`
-                    : undefined
-                }
-              />
+              {activeFilter === 'For You' && (showEditorial || showTopCharts) && (
+                <SectionHeader title="More Apps" />
+              )}
               {remainingApps.length === 0 ? (
                 <CatalogStatePlaceholder
                   mode="empty"
@@ -171,7 +166,11 @@ export const AppsPage: React.FC = () => {
                   }
                 />
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
+                <div
+                  className={`grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3 ${
+                    activeFilter === 'For You' && (showEditorial || showTopCharts) ? 'mt-4' : ''
+                  }`}
+                >
                   {remainingApps.map((app) => (
                     <ProductCard
                       key={app.id}

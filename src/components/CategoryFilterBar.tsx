@@ -36,6 +36,8 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
     }
   }, [activeFilter]);
 
+  if (options.length === 0) return null;
+
   return (
     <div className="py-1">
       <div

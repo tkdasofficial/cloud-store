@@ -82,14 +82,7 @@ export const GamesPage: React.FC = () => {
           {showHero && <EditorialHeroGrid products={featuredGames} label="Featured Game" />}
 
           <section className={showHero ? 'border-t border-black/[0.06] pt-7 dark:border-white/[0.08]' : ''}>
-            <SectionHeader
-              title={activeGenre === 'For You' ? 'All Games' : activeGenre}
-              subtitle={
-                filteredGames.length > 0
-                  ? `${filteredGames.length} ${filteredGames.length === 1 ? 'game' : 'games'}`
-                  : undefined
-              }
-            />
+            {showHero && <SectionHeader title="All Games" />}
             {filteredGames.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
@@ -111,7 +104,11 @@ export const GamesPage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={`grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 ${
+                  showHero ? 'mt-4' : ''
+                }`}
+              >
                 {filteredGames.map((game) => (
                   <ProductCard key={game.id} product={game} variant="game" />
                 ))}

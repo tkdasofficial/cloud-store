@@ -82,14 +82,7 @@ export const BooksPage: React.FC = () => {
           {showHero && <EditorialHeroGrid products={featuredBooks} label="Featured Read" />}
 
           <section className={showHero ? 'border-t border-black/[0.06] pt-7 dark:border-white/[0.08]' : ''}>
-            <SectionHeader
-              title={activeCategory === 'For You' ? 'All Books' : activeCategory}
-              subtitle={
-                filteredBooks.length > 0
-                  ? `${filteredBooks.length} ${filteredBooks.length === 1 ? 'book' : 'books'}`
-                  : undefined
-              }
-            />
+            {showHero && <SectionHeader title="All Books" />}
             {filteredBooks.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
@@ -111,7 +104,11 @@ export const BooksPage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
+              <div
+                className={`grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 ${
+                  showHero ? 'mt-4' : ''
+                }`}
+              >
                 {filteredBooks.map((book) => (
                   <ProductCard key={book.id} product={book} variant="book" />
                 ))}

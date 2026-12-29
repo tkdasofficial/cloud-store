@@ -2,63 +2,11 @@ import type { DownloadRecord, Product, ProductCategory, PurchaseRecord } from '.
 
 export type CategoryFilterConfigMap = Record<ProductCategory, string[]>;
 
-export const DEFAULT_CATEGORY_FILTERS: CategoryFilterConfigMap = {
-  apps: [
-    'For You',
-    'Top Charts',
-    'Featured',
-    'Latest',
-    'Productivity',
-    'Tools',
-    'Education',
-    'Entertainment',
-    'Finance',
-    'Lifestyle',
-    'Communication',
-  ],
-  games: [
-    'For You',
-    'Top Charts',
-    'Featured',
-    'Latest',
-    'Action',
-    'Adventure',
-    'Arcade',
-    'Casual',
-    'Puzzle',
-    'Racing',
-    'Simulation',
-    'Strategy',
-    'Sports',
-  ],
-  books: [
-    'For You',
-    'Featured',
-    'Latest',
-    'Popular',
-    'Technology',
-    'Education',
-    'Business',
-    'Fiction',
-    'Non-fiction',
-    'Programming',
-    'Guides',
-    'Self-Development',
-  ],
-  assets: [
-    'For You',
-    'Featured',
-    'Latest',
-    '3D Models',
-    'Textures',
-    'Materials',
-    'UI Kits',
-    'Icons',
-    'Fonts',
-    'Audio',
-    'Templates',
-    'Developer Resources',
-  ],
+export const EMPTY_CATEGORY_FILTERS: CategoryFilterConfigMap = {
+  apps: [],
+  games: [],
+  books: [],
+  assets: [],
 };
 
 const FILTER_ALIASES: Record<string, string[]> = {
@@ -75,14 +23,13 @@ const COLLECTION_FILTERS = new Set(['for you', 'top charts', 'featured', 'latest
 export function getCategoryFilterOptions(
   category: ProductCategory,
   products: Product[],
-  configuredExtras: string[] = []
+  configuredFilters: string[] = []
 ): string[] {
-  const base = DEFAULT_CATEGORY_FILTERS[category] ?? ['For You', 'Featured', 'Latest'];
-  const seen = new Set(base.map((item) => item.toLowerCase()));
-  const merged = [...base];
+  const seen = new Set<string>();
+  const merged: string[] = [];
 
-  for (const extra of configuredExtras) {
-    const clean = extra.trim();
+  for (const item of configuredFilters) {
+    const clean = item.trim();
     if (clean && !seen.has(clean.toLowerCase())) {
       seen.add(clean.toLowerCase());
       merged.push(clean);
@@ -93,16 +40,15 @@ export function getCategoryFilterOptions(
     if (product.category !== category || product.status !== 'published') continue;
     const sub = product.subCategory?.trim();
     if (sub && !seen.has(sub.toLowerCase())) {
-      // Avoid adding redundant chips when a curated alias already covers it cleanly
       const subLower = sub.toLowerCase();
-      const coveredByBase = base.some((b) => {
-        const bLower = b.toLowerCase();
+      const coveredByExisting = merged.some((existing) => {
+        const existingLower = existing.toLowerCase();
         return (
-          bLower === subLower ||
-          (FILTER_ALIASES[bLower]?.includes(subLower) ?? false)
+          existingLower === subLower ||
+          (FILTER_ALIASES[existingLower]?.includes(subLower) ?? false)
         );
       });
-      if (!coveredByBase) {
+      if (!coveredByExisting) {
         seen.add(subLower);
         merged.push(sub);
       }

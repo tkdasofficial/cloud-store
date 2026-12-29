@@ -3,6 +3,7 @@ import { ChevronRight, Edit3, Star, Trash2 } from 'lucide-react';
 import { supabase } from '../../supabase/config/index.ts';
 import { useStore } from '../context/StoreContext';
 import { toFiniteNumber } from '../utils/catalog';
+import { playSound } from '../utils/soundEffects';
 import { ModalDialog } from './StorePrimitives';
 
 export interface PublicProductReview {
@@ -258,6 +259,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         return;
       }
       setComposerOpen(false);
+      playSound('success');
       showToast('Review updated.');
     } else {
       const { error } = await supabase.from('product_reviews').insert({
@@ -273,6 +275,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
 
       setSubmitting(false);
       if (error) {
+        playSound('error');
         setFormError(
           error.code === '23505'
             ? 'You already reviewed this item. Reload to edit your review.'
@@ -281,6 +284,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         return;
       }
       setComposerOpen(false);
+      playSound('success');
       showToast('Review posted.');
     }
 

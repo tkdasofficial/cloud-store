@@ -377,11 +377,21 @@ test('category filters match real rankings, featured flags, release dates, and r
     },
   ];
 
-  // App options include configured/dynamic subcategories without duplicating Tools vs Design Tools
-  const appOptions = getCategoryFilterOptions('apps', testCatalog, ['AI Workflows']);
+  // With no backend config or products, zero hardcoded categories are returned
+  assert.deepEqual(getCategoryFilterOptions('apps', [], []), []);
+
+  // App options include backend-configured filters plus dynamic product subcategories without duplicating Tools vs Design Tools
+  const appOptions = getCategoryFilterOptions('apps', testCatalog, [
+    'For You',
+    'Top Charts',
+    'Tools',
+    'AI Workflows',
+  ]);
   assert.equal(appOptions.includes('Productivity'), true);
   assert.equal(appOptions.includes('Tools'), true);
+  assert.equal(appOptions.includes('Design Tools'), false);
   assert.equal(appOptions.includes('AI Workflows'), true);
+  assert.equal(appOptions.includes('Finance'), false);
 
   // Latest sorts by newest releaseDate descending
   const latestApps = filterAndSortCategoryProducts(testCatalog, 'apps', 'Latest');

@@ -79,32 +79,10 @@ const CATEGORY_OPTIONS: Array<{ id: ProductCategory; label: string }> = [
   { id: 'assets', label: 'Asset' },
 ];
 
-const TAG_PRESETS = [
-  'App',
-  'Game',
-  'Book',
-  'Asset',
-  'Online',
-  'Offline',
-  'Gaming',
-  'Productivity',
-  'Tools',
-  'Utility',
-  'Social',
-  'Education',
-  'Entertainment',
-  'Design',
-  'Multiplayer',
-  'Singleplayer',
-  'Indie',
-  '3D',
-  'UI Kit',
-];
-
 const EMPTY_FORM: Partial<Product> = {
   name: '',
   category: 'apps',
-  subCategory: 'Productivity',
+  subCategory: '',
   developerOrAuthor: '',
   publisherInfo: 'HEAVEN Cloud Labs',
   shortDescription: '',
@@ -278,8 +256,38 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     ) {
       return [...filtered, form.subCategory];
     }
-    return filtered.length > 0 ? filtered : ['General'];
+    return filtered;
   }, [activeCategoryType, categoryConfig, form.subCategory]);
+
+  const suggestedTags = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const add = (raw: string) => {
+      const clean = raw.trim();
+      const key = clean.toLowerCase();
+      if (!clean || RESERVED_FILTER_CHIPS.has(key) || seen.has(key)) return;
+      seen.add(key);
+      list.push(clean);
+    };
+    (['apps', 'games', 'books', 'assets'] as const).forEach((type) => {
+      (categoryConfig[type] ?? []).forEach(add);
+    });
+    for (const p of products) {
+      if (p.subCategory) add(p.subCategory);
+      for (const t of p.tags ?? []) add(t);
+    }
+    return list.slice(0, 18);
+  }, [categoryConfig, products]);
+
+  useEffect(() => {
+    if (existingProduct || form.subCategory?.trim()) return;
+    const firstBackendSub = (categoryConfig[activeCategoryType] ?? []).find(
+      (c) => !RESERVED_FILTER_CHIPS.has(c.toLowerCase())
+    );
+    if (firstBackendSub) {
+      setForm((prev) => (prev.subCategory?.trim() ? prev : { ...prev, subCategory: firstBackendSub }));
+    }
+  }, [activeCategoryType, categoryConfig, existingProduct, form.subCategory]);
 
   const allowedFormats = useMemo(
     () => getAllowedFormatsForProduct(activeCategoryType, form.subCategory),
@@ -295,7 +303,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     const typeSubs = (categoryConfig[nextCategory] ?? []).filter(
       (c) => !RESERVED_FILTER_CHIPS.has(c.toLowerCase())
     );
-    const defaultSub = typeSubs[0] || 'General';
+    const defaultSub = typeSubs[0] || '';
     const nextAllowed = getAllowedFormatsForProduct(nextCategory, defaultSub);
     const keptFormats = (form.formats ?? []).filter((f) => nextAllowed.includes(f));
     const defaultFormats = keptFormats.length > 0 ? keptFormats : [nextAllowed[0]];
@@ -398,7 +406,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       ...form,
       id: activeProductId ?? undefined,
       category: normalizedCategory,
-      subCategory: form.subCategory?.trim() || 'General',
+      subCategory: form.subCategory?.trim() || '',
       developerOrAuthor: form.developerOrAuthor?.trim() || '',
       publisherInfo: form.publisherInfo?.trim() || form.developerOrAuthor?.trim() || 'HEAVEN Cloud Labs',
       shortDescription,
@@ -415,7 +423,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       keywords:
         form.keywords && form.keywords.length > 0
           ? form.keywords
-          : [normalizedCategory, (form.subCategory ?? 'general').toLowerCase()],
+          : [normalizedCategory, form.subCategory?.trim().toLowerCase() ?? ''].filter(Boolean),
       priceCents: Math.max(0, Math.round(toFiniteNumber(form.priceCents, 0))),
       status: desiredStatus,
     };
@@ -443,6 +451,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       setStep(1);
       return null;
     }
+    if (!form.subCategory?.trim()) {
+      setFormErrors(['Select or create a subcategory in Step 1 (Basic Info) before uploading files.']);
+      setStep(1);
+      return null;
+    }
     setSaving(true);
     const res = await upsertProduct(buildSavePayload('draft'));
     setSaving(false);
@@ -463,6 +476,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
   const handleSaveStatus = async (desiredStatus: PublishStatus, exitAfter = false) => {
     const candidate = buildSavePayload(desiredStatus);
+    if (!candidate.subCategory?.trim()) {
+      setFormErrors(['Select or create a subcategory before saving.']);
+      setStep(1);
+      return;
+    }
     if (desiredStatus === 'published') {
       const check = validatePublishReadiness(candidate);
       if (!check.ready) {
@@ -740,7 +758,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     slug: form.slug || 'preview',
     name: form.name?.trim() || 'Untitled Product',
     category: activeCategoryType,
-    subCategory: form.subCategory || 'General',
+    subCategory: form.subCategory || 'Uncategorized',
     developerOrAuthor: form.developerOrAuthor?.trim() || 'Developer not set',
     publisherInfo: form.publisherInfo?.trim() || 'HEAVEN Cloud Labs',
     shortDescription: form.shortDescription || form.about || 'Product summary preview.',
@@ -939,11 +957,15 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     onChange={(e) => setForm((p) => ({ ...p, subCategory: e.target.value }))}
                     className={inputCls}
                   >
-                    {availableSubCategories.map((sub) => (
-                      <option key={sub} value={sub}>
-                        {sub}
-                      </option>
-                    ))}
+                    {availableSubCategories.length === 0 ? (
+                      <option value="">No categories yet — create one below</option>
+                    ) : (
+                      availableSubCategories.map((sub) => (
+                        <option key={sub} value={sub}>
+                          {sub}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>
@@ -1465,7 +1487,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                           addTags(tagInput);
                         }
                       }}
-                      placeholder="Add custom tag (e.g. Offline, Esports, Productivity)"
+                      placeholder="Add custom tag"
                       className={`${ADMIN_INPUT_CLASS} mt-0 min-w-0 flex-1 bg-white dark:bg-[#1C1C1E]`}
                     />
                     <button
@@ -1479,27 +1501,29 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {TAG_PRESETS.map((preset) => {
-                      const active = (form.tags ?? []).some(
-                        (t) => t.toLowerCase() === preset.toLowerCase()
-                      );
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => togglePresetTag(preset)}
-                          className={`inline-flex h-[30px] items-center rounded-full px-3 text-[11.5px] font-medium transition-colors ${
-                            active
-                              ? 'bg-[#0071E3]/15 text-[#0071E3] dark:bg-[#0A84FF]/25 dark:text-[#0A84FF]'
-                              : 'bg-white text-[#515154] hover:text-[#1D1D1F] dark:bg-[#1C1C1E] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {suggestedTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {suggestedTags.map((preset) => {
+                        const active = (form.tags ?? []).some(
+                          (t) => t.toLowerCase() === preset.toLowerCase()
+                        );
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => togglePresetTag(preset)}
+                            className={`inline-flex h-[30px] items-center rounded-full px-3 text-[11.5px] font-medium transition-colors ${
+                              active
+                                ? 'bg-[#0071E3]/15 text-[#0071E3] dark:bg-[#0A84FF]/25 dark:text-[#0A84FF]'
+                                : 'bg-white text-[#515154] hover:text-[#1D1D1F] dark:bg-[#1C1C1E] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2.5 sm:col-span-2">

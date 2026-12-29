@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { GlobalHeader } from './components/GlobalHeader';
 import { BottomNav } from './components/BottomNav';
@@ -10,6 +11,7 @@ import {
   shouldShowGlobalHeader,
 } from './utils/navigation';
 import { getProductPath, parseProductRoute } from './utils/productUrl';
+import { installGlobalInteractionFeedback } from './utils/soundEffects';
 import { AppsPage } from './pages/AppsPage';
 import { GamesPage } from './pages/GamesPage';
 import { BooksPage } from './pages/BooksPage';
@@ -208,6 +210,28 @@ const RouterView: React.FC = () => {
 
   const legacyTarget = resolveLegacyRedirect(pathname);
 
+  React.useEffect(() => {
+    const cleanupFeedback = installGlobalInteractionFeedback();
+
+    const handleContextMenu = (event: MouseEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')
+      ) {
+        return;
+      }
+      event.preventDefault();
+    };
+
+    window.addEventListener('contextmenu', handleContextMenu);
+
+    return () => {
+      cleanupFeedback();
+      window.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, []);
+
   // Ensure newly registered non-admin users finish Getting Started before browsing protected states
   React.useEffect(() => {
     if (authLoading || legacyTarget) return;
@@ -302,33 +326,50 @@ const RouterView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#1D1D1F] transition-colors duration-150 dark:bg-black dark:text-[#F5F5F7]">
+    <div className="theme-smooth min-h-screen bg-white text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       <RouteSeoManager />
       {showHeader && <GlobalHeader />}
-      <div key={pathname} className="page-enter">
-        {renderPage()}
-      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 10, scale: 0.994 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.996 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {renderPage()}
+        </motion.div>
+      </AnimatePresence>
       <BottomNav />
 
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[76px] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#090909] px-5 py-2.5 text-xs font-medium text-white shadow-lg dark:bg-white dark:text-[#090909]"
-        >
-          {toastMessage}
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            key={toastMessage}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+            className="fixed bottom-[76px] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#090909] px-5 py-2.5 text-xs font-medium text-white shadow-lg dark:bg-white dark:text-[#090909]"
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
 export default function App() {
   return (
-    <StoreErrorBoundary>
-      <StoreProvider>
-        <RouterView />
-      </StoreProvider>
-    </StoreErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <StoreErrorBoundary>
+        <StoreProvider>
+          <RouterView />
+        </StoreProvider>
+      </StoreErrorBoundary>
+    </MotionConfig>
   );
 }

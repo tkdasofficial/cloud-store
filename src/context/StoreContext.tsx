@@ -42,7 +42,7 @@ import {
   syncPopHistoryEntry,
   type InAppHistoryState,
 } from '../utils/navigation';
-import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
+import { EMPTY_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
 import { validateClientMediaFile, validateClientPackageFile, getExtensionUpper } from '../utils/productFormats';
 import { buildZipValidationTailSlice } from '../utils/zipInspect';
 import { getProductPath, getProductPid, parseProductRoute } from '../utils/productUrl';
@@ -624,7 +624,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [productRatings, setProductRatings] = useState<Record<string, ProductRatingSummary>>({});
   const [collections, setCollections] = useState<StoreCollection[]>([]);
   const [categoryConfig, setCategoryConfig] =
-    useState<CategoryFilterConfigMap>(DEFAULT_CATEGORY_FILTERS);
+    useState<CategoryFilterConfigMap>(EMPTY_CATEGORY_FILTERS);
   const [categoryFilters, setCategoryFilters] = useState<Record<ProductCategory, string>>({
     apps: 'For You',
     games: 'For You',
@@ -819,7 +819,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         supabase.from('store_config').select('value').eq('key', 'category_filters').maybeSingle(),
         supabase
           .from('product_categories')
-          .select('product_type, name, is_visible')
+          .select('product_type, name, is_visible, status')
           .order('display_order', { ascending: true }),
         supabase
           .from('product_reviews')
@@ -862,33 +862,60 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCollections([]);
       }
 
+      const hiddenByType: Record<ProductCategory, Set<string>> = {
+        apps: new Set(),
+        games: new Set(),
+        books: new Set(),
+        assets: new Set(),
+      };
+
+      const categoryRows =
+        !catRes.error && Array.isArray(catRes.data)
+          ? (catRes.data as Array<{
+              product_type: ProductCategory;
+              name: string;
+              is_visible?: boolean;
+              status?: string;
+            }>)
+          : [];
+
+      for (const row of categoryRows) {
+        if (row.is_visible === false || row.status === 'hidden') {
+          hiddenByType[row.product_type]?.add(row.name.trim().toLowerCase());
+        }
+      }
+
       const mergedFilters: CategoryFilterConfigMap = {
-        apps: [...DEFAULT_CATEGORY_FILTERS.apps],
-        games: [...DEFAULT_CATEGORY_FILTERS.games],
-        books: [...DEFAULT_CATEGORY_FILTERS.books],
-        assets: [...DEFAULT_CATEGORY_FILTERS.assets],
+        apps: [],
+        games: [],
+        books: [],
+        assets: [],
       };
 
       if (!cfgRes.error && cfgRes.data?.value) {
         const stored = cfgRes.data.value as Partial<CategoryFilterConfigMap>;
         (['apps', 'games', 'books', 'assets'] as const).forEach((type) => {
-          if (Array.isArray(stored[type]) && stored[type]!.length > 0) {
-            mergedFilters[type] = [...stored[type]!];
+          if (Array.isArray(stored[type])) {
+            const seen = new Set<string>();
+            const cleaned: string[] = [];
+            for (const raw of stored[type]!) {
+              const name = typeof raw === 'string' ? raw.trim() : '';
+              const key = name.toLowerCase();
+              if (!name || seen.has(key) || hiddenByType[type].has(key)) continue;
+              seen.add(key);
+              cleaned.push(name);
+            }
+            mergedFilters[type] = cleaned;
           }
         });
       }
 
-      if (!catRes.error && Array.isArray(catRes.data)) {
-        for (const row of catRes.data as Array<{
-          product_type: ProductCategory;
-          name: string;
-          is_visible?: boolean;
-        }>) {
-          if (row.is_visible === false) continue;
-          const list = mergedFilters[row.product_type];
-          if (list && !list.some((item) => item.toLowerCase() === row.name.toLowerCase())) {
-            list.push(row.name);
-          }
+      for (const row of categoryRows) {
+        if (row.is_visible === false || row.status === 'hidden') continue;
+        const name = row.name?.trim();
+        const list = mergedFilters[row.product_type];
+        if (name && list && !list.some((item) => item.toLowerCase() === name.toLowerCase())) {
+          list.push(name);
         }
       }
 
@@ -897,6 +924,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCatalogError('Unable to reach Cloud Store catalog.');
       setProducts([]);
       setCollections([]);
+      setCategoryConfig(EMPTY_CATEGORY_FILTERS);
     } finally {
       setCatalogLoading(false);
     }

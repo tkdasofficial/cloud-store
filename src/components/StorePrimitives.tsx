@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ChevronRight, PackageOpen, X } from 'lucide-react';
+import { playSound } from '../utils/soundEffects';
 
 interface SectionHeaderProps {
   title: string;
@@ -64,18 +65,23 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
   closeLabel = 'Close dialog',
   ariaLabel,
   children,
-}) => (
-  <div
-    role="dialog"
-    aria-modal="true"
-    aria-label={ariaLabel ?? title}
-    onClick={onClose}
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-md"
-  >
+}) => {
+  useEffect(() => {
+    playSound('open');
+  }, []);
+
+  return (
     <div
-      onClick={(e) => e.stopPropagation()}
-      className="store-card-shadow max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 dark:bg-[#1C1C1E]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel ?? title}
+      onClick={onClose}
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-md"
     >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="modal-panel-enter store-card-shadow max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 dark:bg-[#1C1C1E]"
+      >
       <div className="flex items-start justify-between gap-4 pb-1">
         <div className="min-w-0">
           <h3 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -97,7 +103,8 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       <div className="mt-4">{children}</div>
     </div>
   </div>
-);
+  );
+};
 
 interface CatalogStatePlaceholderProps {
   mode: 'loading' | 'empty' | 'error';

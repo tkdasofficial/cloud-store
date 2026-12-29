@@ -49,6 +49,24 @@
     scroll-behavior: auto;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  img,
+  a {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  [contenteditable=''] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 
   h1,
@@ -140,6 +158,34 @@ input[type='search']::-webkit-search-results-decoration {
   animation: heavenPageFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes heavenBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes heavenModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-backdrop-enter {
+  animation: heavenBackdropIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-panel-enter {
+  animation: heavenModalPop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes heavenDownloadShimmer {
   from {
     transform: translateX(-100%);
@@ -153,6 +199,34 @@ input[type='search']::-webkit-search-results-decoration {
   animation: heavenDownloadShimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Smooth tactile press response across interactive controls using independent CSS scale */
+button:not(:disabled),
+a[href],
+[role='button']:not([aria-disabled='true']),
+[role='menuitem'],
+[role='tab'],
+[role='switch'],
+summary {
+  transition-property: color, background-color, border-color, opacity, box-shadow, scale, transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:not(:disabled):active,
+a[href]:active,
+[role='button']:not([aria-disabled='true']):active,
+[role='menuitem']:active,
+[role='tab']:active,
+[role='switch']:active {
+  scale: 0.965;
+}
+
+/* Soft smooth transition on surface theme changes */
+.theme-smooth {
+  transition: background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -162,4 +236,11 @@ input[type='search']::-webkit-search-results-decoration {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  button:not(:disabled):active,
+  a[href]:active,
+  [role='button']:not([aria-disabled='true']):active {
+    scale: 1 !important;
+  }
 }
+

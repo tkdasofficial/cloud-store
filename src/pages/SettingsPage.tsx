@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ChevronRight,
   Download,
@@ -12,11 +13,18 @@ import {
   Sun,
   Trash2,
   User,
+  Volume2,
+  VolumeX,
   Wifi,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { GlobalHeader } from '../components/GlobalHeader';
 import type { ThemePreference } from '../types/store';
+import {
+  isSoundEffectsEnabled,
+  playSound,
+  setSoundEffectsEnabled,
+} from '../utils/soundEffects';
 
 export const SettingsPage: React.FC = () => {
   const {
@@ -31,6 +39,19 @@ export const SettingsPage: React.FC = () => {
   } = useStore();
 
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isSoundEffectsEnabled());
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    if (!next) {
+      playSound('toggleOff', { force: true });
+    }
+    setSoundEnabled(next);
+    setSoundEffectsEnabled(next);
+    if (next) {
+      playSound('toggleOn', { force: true });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] pb-16 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
@@ -89,6 +110,60 @@ export const SettingsPage: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        {/* Sound & Feedback */}
+        <section>
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
+            Sound and Feedback
+          </h2>
+          <div className="store-card-shadow mt-2 overflow-hidden rounded-[22px] bg-white dark:bg-[#1C1C1E]">
+            <div className="flex min-h-[60px] items-center justify-between gap-4 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] text-white shadow-xs transition-colors ${
+                    soundEnabled
+                      ? 'bg-gradient-to-br from-[#30D158] to-[#0B8F5F]'
+                      : 'bg-[#8E8E93]'
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                  ) : (
+                    <VolumeX className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    Sound Effects
+                  </p>
+                  <p className="text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
+                    Subtle taps and chimes synthesized locally
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundEnabled}
+                aria-label="Toggle sound effects"
+                data-sound="none"
+                onClick={handleToggleSound}
+                className={`relative inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${
+                  soundEnabled ? 'bg-[#30D158]' : 'bg-black/[0.14] dark:bg-white/[0.18]'
+                }`}
+              >
+                <motion.span
+                  layout
+                  transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+                  className={`h-[27px] w-[27px] rounded-full bg-white shadow-sm ${
+                    soundEnabled ? 'ml-auto' : 'mr-auto'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </section>
 

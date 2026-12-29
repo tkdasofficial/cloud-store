@@ -480,7 +480,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   // Dedicated About App sub-page (full description, tags, highlights, and package details)
   if (aboutPageOpen) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] pb-12 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
+      <div className="page-enter min-h-screen bg-[#F5F5F7] pb-12 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
         <GlobalHeader
           title={aboutHeading}
           backAriaLabel={`Back to ${product.name}`}

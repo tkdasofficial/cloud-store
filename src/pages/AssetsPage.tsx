@@ -82,14 +82,7 @@ export const AssetsPage: React.FC = () => {
           {showHero && <EditorialHeroGrid products={featuredAssets} label="Featured Asset" />}
 
           <section className={showHero ? 'border-t border-black/[0.06] pt-7 dark:border-white/[0.08]' : ''}>
-            <SectionHeader
-              title={activeType === 'For You' ? 'All Assets' : activeType}
-              subtitle={
-                filteredAssets.length > 0
-                  ? `${filteredAssets.length} ${filteredAssets.length === 1 ? 'asset' : 'assets'}`
-                  : undefined
-              }
-            />
+            {showHero && <SectionHeader title="All Assets" />}
             {filteredAssets.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
@@ -111,7 +104,11 @@ export const AssetsPage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                className={`grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 ${
+                  showHero ? 'mt-4' : ''
+                }`}
+              >
                 {filteredAssets.map((asset) => (
                   <ProductCard key={asset.id} product={asset} variant="asset" />
                 ))}
