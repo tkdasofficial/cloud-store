@@ -52,7 +52,7 @@ class StoreErrorBoundary extends React.Component<
             Something went wrong
           </h1>
           <p className="mt-2 text-sm text-[#525252] dark:text-[#A3A3A3]">
-            Reload the application to restore your HEAVEN Cloud Store session.
+            Reload the application to restore your Cloud Store session.
           </p>
           <button
             type="button"

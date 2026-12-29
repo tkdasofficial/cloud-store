@@ -1,6 +1,5 @@
-# HEAVEN Cloud Store — Crawler Indexing Directives
-# Once your custom domain is connected, uncomment and update the Sitemap URL below:
-# Sitemap: https://YOUR_PRODUCTION_DOMAIN/sitemap.xml
+# Cloud Store by HEAVEN — Crawler Indexing Directives
+Sitemap: https://cloudstore.vercel.app/sitemap.xml
 
 User-agent: *
 Allow: /
@@ -13,3 +12,4 @@ Disallow: /settings
 Disallow: /downloads
 Disallow: /purchases
 Disallow: /wishlist
+Disallow: /search/results

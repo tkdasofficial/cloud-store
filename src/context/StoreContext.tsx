@@ -80,7 +80,7 @@ const SESSION_STORAGE_KEYS = {
 };
 
 export const DEFAULT_STORE_SYSTEM_CONFIG: StoreSystemConfig = {
-  storeName: 'HEAVEN Cloud Store',
+  storeName: 'Cloud Store',
   storeTagline: 'Curated apps, games, books, and digital assets.',
   logoUrl: '',
   supportEmail: '',
@@ -1343,7 +1343,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const triggerDownload = useCallback(
     async (product: Product, versionOverride?: string) => {
       if (storeConfig.maintenanceMode && !adminSessionVerified) {
-        showToast('HEAVEN Cloud Store is temporarily undergoing maintenance.');
+        showToast('Cloud Store is temporarily undergoing maintenance.');
         return;
       }
 

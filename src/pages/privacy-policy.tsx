@@ -9,7 +9,7 @@ const FALLBACK_PRIVACY: LegalDocument = {
   key: 'legal_privacy',
   title: 'Privacy Policy',
   subtitle:
-    'How HEAVEN Cloud Store handles account, authentication, download, and support request data.',
+    'How Cloud Store by HEAVEN handles account, authentication, download, and support request data.',
   version: '1.0',
   lastUpdated: '2026-12-24',
   status: 'published',
@@ -17,7 +17,7 @@ const FALLBACK_PRIVACY: LegalDocument = {
     {
       id: 'overview',
       title: 'Overview',
-      body: 'HEAVEN Cloud Store collects only the information needed to authenticate accounts via 8-digit email OTP, deliver digital files, manage wishlists/downloads/purchases, and respond to support requests.',
+      body: 'Cloud Store by HEAVEN collects only the information needed to authenticate accounts via 8-digit email OTP, deliver digital files, manage wishlists/downloads/purchases, and respond to support requests.',
     },
     {
       id: 'contact',

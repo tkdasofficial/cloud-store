@@ -424,7 +424,7 @@ export const CategoriesPage: React.FC = () => {
         description={
           deleteBlocked
             ? `This category currently has ${deleteTarget?.productCount} assigned product(s). Deletion is blocked until products are reassigned.`
-            : 'Remove this category from HEAVEN Cloud Store. Existing Drive folders remain untouched.'
+            : 'Remove this category from Cloud Store. Existing Drive folders remain untouched.'
         }
         confirmLabel="Delete Category"
         confirmDisabled={deleteBlocked}

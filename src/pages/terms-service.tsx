@@ -9,7 +9,7 @@ const FALLBACK_TERMS: LegalDocument = {
   key: 'legal_terms',
   title: 'Terms of Service',
   subtitle:
-    'Platform-wide terms governing browsing, accounts, digital downloads, product licensing, and acceptable use on HEAVEN Cloud Store.',
+    'Platform-wide terms governing browsing, accounts, digital downloads, product licensing, and acceptable use on Cloud Store by HEAVEN.',
   version: '1.0',
   lastUpdated: '2026-12-24',
   status: 'published',
@@ -17,12 +17,12 @@ const FALLBACK_TERMS: LegalDocument = {
     {
       id: 'acceptance',
       title: 'Acceptance of Terms',
-      body: 'By accessing or using HEAVEN Cloud Store, you agree to these Terms of Service and our Privacy Policy.',
+      body: 'By accessing or using Cloud Store by HEAVEN, you agree to these Terms of Service and our Privacy Policy.',
     },
     {
       id: 'ownership',
       title: 'Platform & Product Ownership',
-      body: 'HEAVEN Cloud Store owns the platform interface and branding. Listed digital products remain the intellectual property of their respective developers, authors, or publishers and are governed by their stated license.',
+      body: 'HEAVEN owns the Cloud Store platform interface and branding. Listed digital products remain the intellectual property of their respective developers, authors, or publishers and are governed by their stated license.',
     },
     {
       id: 'support',

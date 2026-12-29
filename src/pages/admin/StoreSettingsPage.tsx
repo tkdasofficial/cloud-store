@@ -66,8 +66,8 @@ const SUPPORT_STATUS_OPTIONS: Array<{ value: SupportRequestStatus; label: string
 ];
 
 const DEFAULT_STORE_CONFIG: StoreSystemConfig = {
-  storeName: 'HEAVEN Cloud Store',
-  storeTagline: 'Discover and download apps, games, books, and digital assets on HEAVEN Cloud Store.',
+  storeName: 'Cloud Store',
+  storeTagline: 'Discover and download apps, games, books, and digital assets on Cloud Store by HEAVEN.',
   logoUrl: '',
   supportEmail: '',
   supportAvailability: '',

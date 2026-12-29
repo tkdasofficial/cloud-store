@@ -81,6 +81,7 @@ export const RouteSeoManager: React.FC = () => {
 
     upsertMetaTag('name', 'description', seo.description);
     upsertMetaTag('name', 'keywords', seo.keywords);
+    upsertMetaTag('name', 'author', SITE_SEO_CONFIG.brandName);
     upsertMetaTag('name', 'robots', seo.robots);
     upsertMetaTag(
       'name',
@@ -91,16 +92,19 @@ export const RouteSeoManager: React.FC = () => {
     );
 
     upsertMetaTag('property', 'og:type', seo.ogType);
+    upsertMetaTag('property', 'og:locale', seo.ogLocale);
     upsertMetaTag('property', 'og:title', seo.ogTitle);
     upsertMetaTag('property', 'og:description', seo.ogDescription);
     upsertMetaTag('property', 'og:site_name', seo.ogSiteName);
     upsertMetaTag('property', 'og:image', seo.ogImage);
+    upsertMetaTag('property', 'og:image:alt', seo.ogImageAlt);
     upsertMetaTag('property', 'og:url', seo.canonicalUrl);
 
     upsertMetaTag('name', 'twitter:card', seo.twitterCard);
     upsertMetaTag('name', 'twitter:title', seo.twitterTitle);
     upsertMetaTag('name', 'twitter:description', seo.twitterDescription);
     upsertMetaTag('name', 'twitter:image', seo.twitterImage);
+    upsertMetaTag('name', 'twitter:image:alt', seo.twitterImageAlt);
 
     upsertCanonicalLink(seo.canonicalUrl);
     upsertJsonLd(seo.schemaOrg);
