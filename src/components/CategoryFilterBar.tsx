@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Check } from 'lucide-react';
+import { motion } from 'motion/react';
 
 export interface CategoryFilterOption {
   id: string;
@@ -12,6 +12,7 @@ interface CategoryFilterBarProps {
   onSelect: (filterId: string) => void;
   ariaLabel: string;
   wrapOnDesktop?: boolean;
+  layoutId?: string;
 }
 
 export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
@@ -19,7 +20,8 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
   activeFilter,
   onSelect,
   ariaLabel,
-  wrapOnDesktop = true,
+  wrapOnDesktop = false,
+  layoutId = 'category-filter-indicator',
 }) => {
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -35,11 +37,11 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
   }, [activeFilter]);
 
   return (
-    <div className="pb-2 pt-1">
+    <div className="py-1">
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar ${
+        className={`flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar ${
           wrapOnDesktop ? 'md:flex-wrap md:overflow-visible' : ''
         }`}
       >
@@ -57,14 +59,21 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelect(id)}
-              className={`inline-flex h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium leading-none tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white ${
+              className={`relative inline-flex h-[34px] shrink-0 items-center justify-center rounded-full px-4 text-[13.5px] leading-none tracking-[-0.01em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${
                 isSelected
-                  ? 'bg-[#090909] text-white font-semibold dark:bg-white dark:text-[#090909]'
-                  : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:border-[#242424] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#1E1E1E] dark:hover:text-white'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-[#515154] hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
               }`}
             >
-              {isSelected && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />}
-              <span>{label}</span>
+              {isSelected && (
+                <motion.span
+                  layoutId={layoutId}
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-full bg-[#0071E3] shadow-sm dark:bg-[#0A84FF]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{label}</span>
             </button>
           );
         })}

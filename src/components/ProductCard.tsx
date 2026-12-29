@@ -1,6 +1,5 @@
 import React from 'react';
-import { Star } from 'lucide-react';
-import type { Product, ProductCategory } from '../types/store';
+import type { Product } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from './ProductArtwork';
@@ -9,19 +8,21 @@ interface ProductCardProps {
   product: Product;
   variant?: 'editorial' | 'app-row' | 'book' | 'asset' | 'game' | 'ranked' | 'spotlight';
   rank?: number;
+  showDivider?: boolean;
   onActionClick?: (product: Product) => void;
 }
 
-const CATEGORY_BADGE_STYLES: Record<ProductCategory, string> = {
-  apps: 'bg-white/95 text-[#090909] dark:bg-[#141414]/90 dark:text-white',
-  games: 'bg-white/95 text-[#090909] dark:bg-[#141414]/90 dark:text-white',
-  books: 'bg-white/95 text-[#090909] dark:bg-[#141414]/90 dark:text-white',
-  assets: 'bg-white/95 text-[#090909] dark:bg-[#141414]/90 dark:text-white',
-};
+interface GetButtonProps {
+  product: Product;
+  size?: 'compact' | 'normal';
+  tone?: 'tonal' | 'solid' | 'glass';
+  onActionClick?: (product: Product) => void;
+}
 
-export const ProductCard: React.FC<ProductCardProps> = ({
+export const ProductActionButton: React.FC<GetButtonProps> = ({
   product,
-  variant = 'editorial',
+  size = 'compact',
+  tone = 'tonal',
   onActionClick,
 }) => {
   const { navigate, downloads, purchases, activeDownloads, triggerDownload } = useStore();
@@ -49,7 +50,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     triggerDownload(product);
   };
 
-  const renderGetButton = (size: 'compact' | 'normal' = 'normal') => (
+  // STRICT rule: free actionable button displays strictly "GET" only.
+  const buttonLabel = isUnavailable
+    ? 'UNAVAILABLE'
+    : isPaidLocked
+    ? formatPrice(product.priceCents)
+    : 'GET';
+
+  const toneClass = isUnavailable
+    ? 'bg-black/[0.06] text-[#8E8E93] dark:bg-white/[0.08] dark:text-[#636366]'
+    : tone === 'solid'
+    ? 'bg-[#0071E3] text-white shadow-sm hover:bg-[#0077ED] dark:bg-[#0A84FF] dark:hover:bg-[#2D95FF]'
+    : tone === 'glass'
+    ? 'bg-white/25 text-white backdrop-blur-md ring-1 ring-white/30 hover:bg-white/35'
+    : 'bg-[#F2F2F7] text-[#0071E3] hover:bg-[#E5E5EA] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]';
+
+  return (
     <button
       type="button"
       disabled={isDownloading || isUnavailable}
@@ -58,199 +74,265 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         isUnavailable
           ? `${product.name} unavailable`
           : isPaidLocked
-          ? `${product.name} ${formatPrice(product.priceCents)}`
+          ? `Purchase ${product.name} for ${formatPrice(product.priceCents)}`
           : `Get ${product.name}`
       }
-      className={`font-mono-tabular relative overflow-hidden shrink-0 rounded-full font-semibold tracking-[-0.01em] transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
-        isUnavailable
-          ? 'bg-[#EBEBEB] text-[#737373] dark:bg-[#1E1E1E] dark:text-[#737373]'
-          : 'bg-[#090909] text-white hover:bg-[#222222] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
-      } ${
+      className={`font-mono-tabular relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold tracking-[0.02em] transition-all duration-150 active:scale-[0.94] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${toneClass} ${
         size === 'compact'
-          ? 'min-h-[36px] min-w-[68px] px-4 py-1.5 text-[12px]'
-          : 'min-h-[38px] min-w-[74px] px-4.5 py-1.5 text-[12px]'
+          ? 'h-[30px] min-w-[72px] px-4 text-[13px]'
+          : 'h-[40px] min-w-[110px] px-6 text-[14px]'
       }`}
     >
-      <span className="relative z-10">
-        {isUnavailable
-          ? 'Unavailable'
-          : isPaidLocked
-          ? formatPrice(product.priceCents)
-          : 'Get'}
-      </span>
+      <span className="relative z-10 leading-none">{buttonLabel}</span>
       {isDownloading && (
         <span
           aria-hidden="true"
-          className="absolute bottom-0 left-0 top-0 bg-white/30 dark:bg-black/20 transition-all duration-150"
+          className={`absolute bottom-0 left-0 top-0 transition-all duration-150 ${
+            tone === 'tonal'
+              ? 'bg-[#0071E3]/20 dark:bg-[#0A84FF]/30'
+              : 'bg-white/30'
+          }`}
           style={{
             width: `${
-              typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+              typeof progress === 'number' && Number.isFinite(progress) ? Math.max(15, progress) : 28
             }%`,
           }}
         />
       )}
     </button>
   );
+};
 
-  // Ranked / App-row list item
+interface EditorialHeroGridProps {
+  products: Product[];
+  label?: string;
+}
+
+/**
+ * Apple App Store / Google Play Store editorial showcase cards.
+ * Displays 2 rich full-bleed cards side-by-side on desktop and horizontal snap cards on mobile.
+ */
+export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
+  products,
+  label = 'Featured',
+}) => {
+  const { navigate } = useStore();
+  if (products.length === 0) return null;
+
+  const cards = products.slice(0, 4);
+
+  const visibleCards = cards.slice(0, 2);
+  const isSingleCard = visibleCards.length === 1;
+
+  return (
+    <section aria-label={label}>
+      <div
+        className={
+          isSingleCard
+            ? 'pb-1 pt-1'
+            : '-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-5 pt-1 no-scrollbar sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:scroll-px-0 md:px-0 md:pb-1'
+        }
+      >
+        {visibleCards.map((product, idx) => (
+          <article
+            key={product.id}
+            className={`store-card-shadow group relative shrink-0 snap-start overflow-hidden rounded-[22px] transition-all duration-300 ease-out hover:-translate-y-1 ${
+              isSingleCard
+                ? 'w-full'
+                : 'w-[calc(100vw-3.25rem)] max-w-[440px] md:w-auto md:max-w-none'
+            }`}
+          >
+            {/* Full-bleed Studio Artwork */}
+            <button
+              type="button"
+              onClick={() => navigate(`/product/${product.id}`)}
+              aria-label={`Open ${product.name}`}
+              className="relative block aspect-[4/3] w-full overflow-hidden text-left sm:aspect-[16/10] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
+            >
+              <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
+
+              {/* Cinematic editorial scrim for effortless contrast */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/75"
+              />
+
+              {/* Top Editorial Caption */}
+              <div className="absolute left-5 right-5 top-5 sm:left-6 sm:right-6 sm:top-6">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/80 drop-shadow-xs">
+                  {idx === 0 ? label : product.subCategory}
+                </p>
+                <h2 className="mt-1 font-display text-[22px] font-bold leading-[1.12] tracking-[-0.025em] text-white drop-shadow-sm sm:text-[26px] line-clamp-1">
+                  {product.name}
+                </h2>
+                {product.shortDescription && (
+                  <p className="mt-1 max-w-[38ch] text-[13.5px] leading-snug text-white/85 line-clamp-1 drop-shadow-xs">
+                    {product.shortDescription}
+                  </p>
+                )}
+              </div>
+            </button>
+
+            {/* Iconic Frosted Glass Bottom Dock Bar */}
+            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-3 bg-black/30 px-4 py-3.5 backdrop-blur-xl sm:px-5">
+              <button
+                type="button"
+                onClick={() => navigate(`/product/${product.id}`)}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] shadow-md ring-1 ring-white/25">
+                  <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[14.5px] font-semibold leading-tight text-white">
+                    {product.name}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] text-white/75">
+                    {product.developerOrAuthor}
+                    <span aria-hidden="true"> · </span>
+                    <span className="font-mono-tabular">{product.downloadSize}</span>
+                  </p>
+                </div>
+              </button>
+
+              <ProductActionButton product={product} size="compact" tone="glass" />
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+};
+
+export const ProductCard: React.FC<ProductCardProps> = ({
+  product,
+  variant = 'editorial',
+  rank,
+  showDivider = false,
+  onActionClick,
+}) => {
+  const { navigate } = useStore();
+
+  // Signature Apple App Store / Google Play Store List Row (no rank numbers)
   if (variant === 'app-row' || variant === 'ranked') {
     return (
-      <div className="group flex items-center justify-between gap-3.5 rounded-[20px] px-2 py-2.5 transition-colors hover:bg-[#F5F5F5] dark:hover:bg-[#141414]">
+      <div className="group relative flex items-center justify-between gap-3.5 py-2.5">
         <button
           type="button"
           onClick={() => navigate(`/product/${product.id}`)}
-          className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+          className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
         >
-          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[18px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
-            <ProductArtwork product={product} aspect="square" className="h-full w-full" />
+          <div className="store-icon-shadow h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[15px] transition-transform duration-200 ease-out group-hover:scale-[1.04]">
+            <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
           </div>
+
           <div className="min-w-0 flex-1">
-            <h3 className="truncate font-display text-[15px] font-semibold tracking-[-0.01em] text-[#090909] transition-colors group-hover:text-[#525252] dark:text-white dark:group-hover:text-[#D4D4D4]">
+            <h3 className="truncate font-display text-[15.5px] font-semibold leading-tight tracking-[-0.015em] text-[#1D1D1F] transition-colors group-hover:text-[#0071E3] dark:text-[#F5F5F7] dark:group-hover:text-[#0A84FF]">
               {product.name}
             </h3>
-            <p className="mt-0.5 truncate text-[12px] text-[#525252] dark:text-[#A3A3A3]">
-              {product.developerOrAuthor}
+            <p className="mt-0.5 truncate text-[13px] leading-snug text-[#6E6E73] dark:text-[#98989D]">
+              {product.subCategory}
+              <span aria-hidden="true"> · </span>
+              <span className="font-mono-tabular">{product.downloadSize}</span>
             </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#737373] dark:text-[#808080] font-mono-tabular">
-              {product.popular ? (
-                <span className="inline-flex items-center gap-0.5 font-semibold text-[#090909] dark:text-white">
-                  Top
-                  <Star className="h-3 w-3 fill-current" />
-                </span>
-              ) : (
-                <span className="font-semibold text-[#090909] dark:text-white">
-                  {product.subCategory}
-                </span>
-              )}
-              <span aria-hidden="true">·</span>
-              <span className="truncate">{product.downloadSize}</span>
-              {product.priceCents > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#090909] dark:text-white">
-                    {formatPrice(product.priceCents)}
-                  </span>
-                </>
-              )}
-            </div>
           </div>
         </button>
 
-        {renderGetButton('compact')}
+        <ProductActionButton
+          product={product}
+          size="compact"
+          tone="tonal"
+          onActionClick={onActionClick}
+        />
+
+        {/* Signature indented App Store hairline divider */}
+        {showDivider && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-[74px] right-0 h-px bg-black/[0.07] dark:bg-white/[0.09]"
+          />
+        )}
       </div>
     );
   }
 
-  // Spotlight Editorial Card
+  // Spotlight Card
   if (variant === 'spotlight') {
     return (
-      <article className="group flex flex-col overflow-hidden rounded-[24px] bg-[#F5F5F5] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]">
+      <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 hover:-translate-y-1 dark:bg-[#1C1C1E]">
         <button
           type="button"
           onClick={() => navigate(`/product/${product.id}`)}
-          className="relative aspect-[16/9] w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+          className="relative aspect-[16/9] w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
         >
           <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-          <div className="absolute left-3.5 top-3.5">
-            <span className="inline-flex items-center rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#090909] backdrop-blur-sm">
-              {product.subCategory}
-            </span>
-          </div>
-          <div className="absolute bottom-0 left-0 right-0 p-4">
-            <p className="text-[11px] font-medium text-[#E5E5E5]">
-              {product.downloadSize}
-            </p>
-            <p className="mt-0.5 font-display text-[14px] font-semibold leading-snug text-white line-clamp-2">
-              {product.shortDescription}
-            </p>
-          </div>
         </button>
 
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+        <div className="flex flex-1 items-center justify-between gap-3 p-4">
           <button
             type="button"
             onClick={() => navigate(`/product/${product.id}`)}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
-            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[14px] ring-1 ring-black/5 dark:ring-white/10">
-              <ProductArtwork product={product} aspect="square" className="h-full w-full" />
+            <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[11px]">
+              <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="truncate font-display text-[14px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
+              <h3 className="truncate font-display text-[14.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {product.name}
               </h3>
-              <p className="truncate text-[12px] text-[#525252] dark:text-[#A3A3A3]">
-                {product.developerOrAuthor}
-                {product.priceCents > 0 ? ` · ${formatPrice(product.priceCents)}` : ''}
+              <p className="truncate text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
+                {product.subCategory} · {product.downloadSize}
               </p>
             </div>
           </button>
 
-          {renderGetButton('compact')}
+          <ProductActionButton product={product} size="compact" tone="tonal" onActionClick={onActionClick} />
         </div>
       </article>
     );
   }
 
+  // Uniform elevated card for Books, Assets, Games
   const aspect =
     variant === 'book' ? 'portrait' : variant === 'game' ? 'wide' : 'landscape';
 
+  const metaDetail =
+    variant === 'book' &&
+    typeof product.pageCount === 'number' &&
+    Number.isFinite(product.pageCount) &&
+    product.pageCount > 0
+      ? `${product.pageCount} pages`
+      : product.downloadSize;
+
   return (
-    <article className="group flex flex-col justify-between overflow-hidden rounded-[22px] bg-[#F5F5F5] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]">
+    <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 ease-out hover:-translate-y-1 dark:bg-[#1C1C1E]">
       <button
         type="button"
         onClick={() => navigate(`/product/${product.id}`)}
-        className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+        className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
       >
-        <div className="relative w-full overflow-hidden">
+        <div className="w-full overflow-hidden">
           <ProductArtwork product={product} aspect={aspect} className="w-full" />
-          <span
-            className={`absolute left-2.5 top-2.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-xs ${
-              CATEGORY_BADGE_STYLES[product.category]
-            }`}
-          >
-            {product.subCategory}
-          </span>
         </div>
-        <div className="flex flex-1 flex-col px-3.5 pt-3 pb-1.5">
-          <h3 className="font-display text-[14px] font-bold leading-snug tracking-[-0.01em] text-[#090909] dark:text-white line-clamp-2 sm:text-[15px]">
+        <div className="flex flex-1 flex-col px-4 pt-3.5 pb-2">
+          <p className="truncate text-[11px] font-bold uppercase tracking-[0.06em] text-[#0071E3] dark:text-[#0A84FF]">
+            {product.subCategory}
+          </p>
+          <h3 className="mt-1 font-display text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7] line-clamp-2">
             {product.name}
           </h3>
-          <p className="mt-0.5 text-[12px] text-[#525252] dark:text-[#A3A3A3] line-clamp-1">
+          <p className="mt-0.5 truncate text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
             {product.developerOrAuthor}
           </p>
-          <p className="mt-1 text-[12px] leading-snug text-[#525252] dark:text-[#B3B3B3] line-clamp-2">
-            {product.shortDescription}
-          </p>
-          <div className="mt-2 flex items-center gap-1.5 truncate text-[11px] font-medium text-[#737373] dark:text-[#808080] font-mono-tabular">
-            {product.popular ? (
-              <span className="inline-flex items-center gap-0.5 font-semibold text-[#090909] dark:text-white">
-                Top
-                <Star className="h-3 w-3 fill-current" />
-              </span>
-            ) : (
-              <span className="font-semibold text-[#090909] dark:text-white">
-                {product.subCategory}
-              </span>
-            )}
-            <span aria-hidden="true">·</span>
-            <span className="truncate">
-              {variant === 'book' &&
-              typeof product.pageCount === 'number' &&
-              Number.isFinite(product.pageCount) &&
-              product.pageCount > 0
-                ? `${product.pageCount} pp`
-                : variant === 'asset'
-                ? product.formats.slice(0, 3).join(' / ')
-                : product.downloadSize}
-            </span>
-          </div>
         </div>
       </button>
 
-      <div className="flex items-center justify-end gap-2 px-3.5 pb-3.5 pt-1.5">
-        {renderGetButton('compact')}
+      <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-4 pt-2">
+        <span className="font-mono-tabular truncate text-[12.5px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+          {metaDetail}
+        </span>
+        <ProductActionButton product={product} size="compact" tone="tonal" onActionClick={onActionClick} />
       </div>
     </article>
   );

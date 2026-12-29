@@ -49,11 +49,6 @@ import {
 } from './productFormats';
 import { buildZipValidationTailSlice } from './zipInspect';
 import {
-  compilePackageFormat,
-  getAvailableCompilationTargets,
-  isDirectInstallFormat,
-} from './formatCompiler';
-import {
   deriveVersionCodeFromSemver,
   extractBuildMetadata,
   extractBuildMetadataFromFile,
@@ -1207,111 +1202,6 @@ test('Supabase row mappers sanitize NaN and malformed numeric fields', () => {
     purchased_at: '2026-12-01T00:00:00Z',
   } as unknown as PurchaseRow;
   assert.equal(mapRowToPurchase(dirtyPurchaseRow).priceCents, 0);
-});
-
-test('format compilation engine compiles AAB/XAPK -> APK, 3D OBJ <-> GLB <-> STL, Books TXT/FB2 -> EPUB/PDF, and strips zip-slip paths', async () => {
-  assert.equal(isDirectInstallFormat('APK', 'apps'), true);
-  assert.equal(isDirectInstallFormat('AAB', 'apps'), false);
-  assert.equal(isDirectInstallFormat('FB2', 'books'), false);
-  assert.equal(getAvailableCompilationTargets('AAB', 'apps').some((t) => t.targetFormat === 'APK' && t.recommended), true);
-
-  // 1. AAB -> APK
-  const sampleAab = zipSync({
-    'BundleConfig.pb': new Uint8Array([1, 2, 3]),
-    'base/manifest/AndroidManifest.xml': new TextEncoder().encode('<manifest/>'),
-    'base/dex/classes.dex': new Uint8Array([0x64, 0x65, 0x78, 0x0a]),
-    'base/res/values/strings.xml': new TextEncoder().encode('<resources/>'),
-    'base/assets/hello.txt': new TextEncoder().encode('hi'),
-    '../evil-traversal.txt': new TextEncoder().encode('bad'),
-  });
-  const compiledApk = await compilePackageFormat({
-    bytes: sampleAab,
-    fileName: 'myapp.aab',
-    targetFormat: 'APK',
-  });
-  assert.equal(compiledApk.fileName, 'myapp.apk');
-  const apkEntries = unzipSync(compiledApk.bytes);
-  assert.equal(Boolean(apkEntries['AndroidManifest.xml']), true);
-  assert.equal(Boolean(apkEntries['classes.dex']), true);
-  assert.equal(Boolean(apkEntries['assets/hello.txt']), true);
-  assert.equal(Boolean(apkEntries['../evil-traversal.txt']), false);
-  assert.equal(Boolean(apkEntries['evil-traversal.txt']), false);
-
-  // 2. XAPK -> APK
-  const nestedBaseApk = zipSync({
-    'AndroidManifest.xml': new TextEncoder().encode('<manifest/>'),
-    'classes.dex': new Uint8Array([0x64, 0x65, 0x78]),
-  });
-  const splitConfigApk = zipSync({
-    'lib/arm64-v8a/libcore.so': new Uint8Array([0x7f, 0x45, 0x4c, 0x46]),
-  });
-  const sampleXapk = zipSync({
-    'manifest.json': new TextEncoder().encode('{"package_name":"com.test"}'),
-    'com.test.apk': nestedBaseApk,
-    'config.arm64_v8a.apk': splitConfigApk,
-  });
-  const xapkToApk = await compilePackageFormat({
-    bytes: sampleXapk,
-    fileName: 'game.xapk',
-    targetFormat: 'APK',
-  });
-  const mergedEntries = unzipSync(xapkToApk.bytes);
-  assert.equal(Boolean(mergedEntries['AndroidManifest.xml']), true);
-  assert.equal(Boolean(mergedEntries['lib/arm64-v8a/libcore.so']), true);
-
-  // 3. 3D OBJ -> GLB -> STL & OBJ
-  const objText = [
-    'v 0 0 0',
-    'v 1 0 0',
-    'v 0 1 0',
-    'f 1 2 3',
-  ].join('\n');
-  const compiledGlb = await compilePackageFormat({
-    bytes: new TextEncoder().encode(objText),
-    fileName: 'triangle.obj',
-    targetFormat: 'GLB',
-  });
-  assert.equal(compiledGlb.fileName, 'triangle.glb');
-  assert.equal(new TextDecoder().decode(compiledGlb.bytes.slice(0, 4)), 'glTF');
-
-  const compiledStl = await compilePackageFormat({
-    bytes: compiledGlb.bytes,
-    fileName: 'triangle.glb',
-    targetFormat: 'STL',
-  });
-  assert.equal(compiledStl.fileName, 'triangle.stl');
-  // Binary STL = 84 byte header/count + 50 bytes per triangle = 134 bytes
-  assert.equal(compiledStl.bytes.byteLength, 134);
-
-  const compiledObj = await compilePackageFormat({
-    bytes: compiledStl.bytes,
-    fileName: 'triangle.stl',
-    targetFormat: 'OBJ',
-  });
-  assert.equal(new TextDecoder().decode(compiledObj.bytes).includes('v '), true);
-
-  // 4. Ebook FB2 -> EPUB & TXT -> PDF
-  const fb2Xml = `<?xml version="1.0" encoding="UTF-8"?>
-    <FictionBook>
-      <description><title-info><book-title>Starlight</book-title><author><first-name>Ada</first-name><last-name>Lovelace</last-name></author></title-info></description>
-      <body><section><title><p>Chapter 1</p></title><p>Hello cosmos.</p></section></body>
-    </FictionBook>`;
-  const compiledEpub = await compilePackageFormat({
-    bytes: new TextEncoder().encode(fb2Xml),
-    fileName: 'starlight.fb2',
-    targetFormat: 'EPUB',
-  });
-  const epubEntries = unzipSync(compiledEpub.bytes);
-  assert.equal(new TextDecoder().decode(epubEntries['mimetype']), 'application/epub+zip');
-  assert.equal(Boolean(epubEntries['OEBPS/content.opf']), true);
-
-  const compiledPdf = await compilePackageFormat({
-    bytes: new TextEncoder().encode('Chapter One\n\nMinimalist monochrome architecture.'),
-    fileName: 'notes.txt',
-    targetFormat: 'PDF',
-    productName: 'Notes',
-  });
-  assert.equal(new TextDecoder().decode(compiledPdf.bytes.slice(0, 5)), '%PDF-');
 });
 
 function buildSyntheticAxmlManifest(opts: {

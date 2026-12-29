@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useStore } from '../context/StoreContext';
-import { ProductCard } from '../components/ProductCard';
+import { EditorialHeroGrid, ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import { chunkIntoTriples } from '../utils/catalog';
@@ -34,7 +34,11 @@ export const AppsPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredApps = useMemo(() => apps.filter((p) => p.featured).slice(0, 6), [apps]);
+  const featuredApps = useMemo(() => {
+    const explicit = apps.filter((p) => p.featured);
+    if (explicit.length >= 2) return explicit.slice(0, 4);
+    return [...explicit, ...apps.filter((p) => !p.featured)].slice(0, 4);
+  }, [apps]);
 
   const displayedApps = useMemo(
     () =>
@@ -48,19 +52,27 @@ export const AppsPage: React.FC = () => {
     [publishedProducts, activeFilter, downloads, purchases]
   );
 
-  const recommendedColumns = useMemo(
-    () => chunkIntoTriples(displayedApps),
-    [displayedApps]
-  );
+  const topChartColumns = useMemo(() => {
+    const popular = apps.filter((p) => p.popular);
+    const pool = popular.length >= 6 ? popular : apps;
+    return chunkIntoTriples(pool.slice(0, 9));
+  }, [apps]);
+
+  const showEditorial = activeFilter === 'For You' && featuredApps.length > 0;
+  const showTopCharts = activeFilter === 'For You' && topChartColumns.length > 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
-      <CategoryFilterBar
-        options={filterOptions}
-        activeFilter={activeFilter}
-        onSelect={(filter) => setCategoryFilter('apps', filter)}
-        ariaLabel="Filter applications"
-      />
+    <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-3 sm:px-6 sm:pt-4 lg:px-8">
+      <h1 className="sr-only">Apps</h1>
+      <div className="mb-4 sm:mb-5">
+        <CategoryFilterBar
+          options={filterOptions}
+          activeFilter={activeFilter}
+          onSelect={(filter) => setCategoryFilter('apps', filter)}
+          ariaLabel="Filter applications"
+          layoutId="apps-filter-indicator"
+        />
+      </div>
 
       {catalogLoading ? (
         <CatalogStatePlaceholder mode="loading" title="Loading applications" />
@@ -73,31 +85,28 @@ export const AppsPage: React.FC = () => {
           onAction={reloadCatalog}
         />
       ) : (
-        <>
-          {activeFilter === 'For You' && featuredApps.length > 0 && (
-            <section className="py-4 sm:py-5">
-              <SectionHeader title="Spotlight" />
-              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
-                {featuredApps.map((app) => (
-                  <div key={app.id} className="w-[268px] shrink-0 snap-start sm:w-[300px]">
-                    <ProductCard product={app} variant="spotlight" />
-                  </div>
-                ))}
-              </div>
-            </section>
+        <div className="space-y-10 sm:space-y-12">
+          {showEditorial && (
+            <EditorialHeroGrid products={featuredApps} label="Featured App" />
           )}
 
-          {activeFilter === 'For You' && recommendedColumns.length > 0 && (
-            <section className="py-4 sm:py-5">
-              <SectionHeader title="Recommended" />
-              <div className="mt-2.5 flex gap-5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
-                {recommendedColumns.map((col, colIdx) => (
-                  <div
-                    key={`app-rec-col-${colIdx}`}
-                    className="w-[88%] shrink-0 snap-start sm:w-[47%] lg:w-[44%]"
-                  >
-                    {col.map((app) => (
-                      <ProductCard key={app.id} product={app} variant="app-row" />
+          {showTopCharts && (
+            <section className="border-t border-black/[0.06] pt-7 dark:border-white/[0.08]">
+              <SectionHeader
+                title="Top Free Apps"
+                actionLabel="See All"
+                onAction={() => setCategoryFilter('apps', 'Top Charts')}
+              />
+              <div className="mt-4 grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
+                {topChartColumns.map((col, colIdx) => (
+                  <div key={`top-col-${colIdx}`}>
+                    {col.map((app, rowIdx) => (
+                      <ProductCard
+                        key={app.id}
+                        product={app}
+                        variant="app-row"
+                        showDivider={rowIdx < col.length - 1}
+                      />
                     ))}
                   </div>
                 ))}
@@ -105,30 +114,41 @@ export const AppsPage: React.FC = () => {
             </section>
           )}
 
-          <section className="pt-4 sm:pt-5">
-            <SectionHeader title={activeFilter === 'For You' ? 'All apps' : activeFilter} />
+          <section className="border-t border-black/[0.06] pt-7 dark:border-white/[0.08]">
+            <SectionHeader
+              title={activeFilter === 'For You' ? 'Explore All Apps' : activeFilter}
+              subtitle={
+                displayedApps.length > 0
+                  ? `${displayedApps.length} ${displayedApps.length === 1 ? 'app' : 'apps'}`
+                  : undefined
+              }
+            />
             {displayedApps.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
                 title={`No apps in ${activeFilter}`}
-                description="No published applications match this category yet."
-                actionLabel="Back to For You"
-                onAction={() => setCategoryFilter('apps', 'For You')}
+                description="There are no published apps in this section yet."
+                actionLabel={activeFilter !== 'For You' ? 'Show All Apps' : undefined}
+                onAction={
+                  activeFilter !== 'For You'
+                    ? () => setCategoryFilter('apps', 'For You')
+                    : undefined
+                }
               />
             ) : (
-              <div className="mt-2.5 grid grid-cols-1 gap-x-8 md:grid-cols-2">
-                {displayedApps.map((app, idx) => (
+              <div className="mt-4 grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
+                {displayedApps.map((app) => (
                   <ProductCard
                     key={app.id}
                     product={app}
-                    variant={activeFilter === 'Top Charts' ? 'ranked' : 'app-row'}
-                    rank={activeFilter === 'Top Charts' ? idx + 1 : undefined}
+                    variant="app-row"
+                    showDivider
                   />
                 ))}
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
     </main>
   );

@@ -525,10 +525,13 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
     if (mediaType === 'icon' && uploadedUrls[0]) {
       setForm((prev) => ({ ...prev, artworkUrl: uploadedUrls[0], artworkVariant: 'image' }));
-    } else if (mediaType === 'screenshot' && uploadedUrls.length > 0) {
+    } else if (
+      (mediaType === 'screenshot' || mediaType === 'preview') &&
+      uploadedUrls.length > 0
+    ) {
       setForm((prev) => ({
         ...prev,
-        screenshots: [...(prev.screenshots ?? []), ...uploadedUrls],
+        screenshots: Array.from(new Set([...(prev.screenshots ?? []), ...uploadedUrls])),
       }));
     }
 
@@ -556,7 +559,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     setMediaItems(updated);
     if (item.mediaType === 'icon') {
       setForm((prev) => ({ ...prev, artworkUrl: '', artworkVariant: 'monolith' }));
-    } else if (item.mediaType === 'screenshot') {
+    } else if (item.mediaType === 'screenshot' || item.mediaType === 'preview') {
       setForm((prev) => ({
         ...prev,
         screenshots: (prev.screenshots ?? []).filter((u) => u !== item.url),
@@ -1205,7 +1208,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                       Screenshots &amp; Visual Media
                     </label>
                     <p className="text-[11px] text-[#737373] dark:text-[#808080]">
-                      Supports WebP, PNG &amp; JPG (auto-converted to WebP in Google Drive)
+                      Screenshot &amp; Preview images appear in the horizontal scrolling gallery. Supports WebP, PNG &amp; JPG.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1244,11 +1247,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     No screenshots uploaded yet.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar">
                     {mediaItems.map((item) => (
                       <div
                         key={item.id}
-                        className="overflow-hidden rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#181818]"
+                        className="w-[260px] shrink-0 snap-start overflow-hidden rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#181818]"
                       >
                         <div className="aspect-[16/9] bg-[#1E1E1E]">
                           <DriveMediaImage

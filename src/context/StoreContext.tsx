@@ -45,7 +45,6 @@ import {
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
 import { validateClientMediaFile, validateClientPackageFile, getExtensionUpper } from '../utils/productFormats';
 import { buildZipValidationTailSlice } from '../utils/zipInspect';
-import { compilePackageFormat } from '../utils/formatCompiler';
 import {
   mapCollectionToRow,
   mapRowToAdminLog,
@@ -170,7 +169,7 @@ interface StoreContextValue {
   // Downloads, Purchases, Wishlist
   downloads: DownloadRecord[];
   activeDownloads: Record<string, number>;
-  triggerDownload: (product: Product, versionOverride?: string, targetFormat?: string) => void;
+  triggerDownload: (product: Product, versionOverride?: string) => void;
   retryDownload: (record: DownloadRecord) => void;
   purchases: PurchaseRecord[];
   wishlistIds: string[];
@@ -1340,9 +1339,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     persistUserSettings(settings, []);
   }, [persistUserSettings, settings]);
 
-  // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive (with optional live format compilation)
+  // Real direct-in-app streaming download via Supabase Edge Function -> Google Drive
   const triggerDownload = useCallback(
-    async (product: Product, versionOverride?: string, targetFormat?: string) => {
+    async (product: Product, versionOverride?: string) => {
       if (storeConfig.maintenanceMode && !adminSessionVerified) {
         showToast('HEAVEN Cloud Store is temporarily undergoing maintenance.');
         return;
@@ -1443,39 +1442,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           received = buf.byteLength;
         }
 
-        const sourceExt = getExtensionUpper(resolvedFileName) || product.formats[0]?.toUpperCase() || '';
-        const normalizedTarget = targetFormat?.trim().toUpperCase();
-        let blob: Blob;
-        let compiledToastNote: string | null = null;
-
-        if (normalizedTarget && sourceExt && normalizedTarget !== sourceExt) {
-          if (received > 150 * 1024 * 1024) {
-            throw new Error('Package exceeds 150 MB live browser compilation limit.');
-          }
-          setActiveDownloads((prev) => ({ ...prev, [product.id]: 97 }));
-          const mergedBytes = new Uint8Array(received);
-          let cursor = 0;
-          for (const chunk of rawChunks) {
-            mergedBytes.set(chunk, cursor);
-            cursor += chunk.byteLength;
-          }
-          const compiled = await compilePackageFormat({
-            bytes: mergedBytes,
-            fileName: resolvedFileName,
-            sourceFormat: sourceExt,
-            targetFormat: normalizedTarget,
-            productName: product.name,
-            author: product.developerOrAuthor,
-          });
-          const outCopy = new Uint8Array(compiled.bytes.byteLength);
-          outCopy.set(compiled.bytes);
-          blob = new Blob([outCopy], { type: compiled.mimeType });
-          resolvedFileName = compiled.fileName;
-          mimeType = compiled.mimeType;
-          compiledToastNote = `${product.name} compiled to .${compiled.targetFormat.toLowerCase()}.`;
-        } else {
-          blob = new Blob(rawChunks as BlobPart[], { type: mimeType });
-        }
+        const blob = new Blob(rawChunks as BlobPart[], { type: mimeType });
 
         setActiveDownloads((prev) => ({ ...prev, [product.id]: 100 }));
 
@@ -1519,7 +1486,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setGuestDownloads((prev) => [record, ...prev]);
         }
 
-        showToast(compiledToastNote || `${product.name} downloaded.`);
+        showToast(`${product.name} downloaded.`);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Download failed.';
         const failedRecord: DownloadRecord = {

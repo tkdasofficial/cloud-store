@@ -132,7 +132,7 @@ Deno.serve(async (req: Request) => {
   // Resolve target version package (never expose drive_file_id to frontend)
   let versionQuery = supabaseAdmin
     .from('product_versions')
-    .select('id, version, file_name, mime_type, file_size_bytes, drive_file_id, upload_status, is_current')
+    .select('id, version, file_name, file_format, mime_type, file_size_bytes, drive_file_id, upload_status, is_current')
     .eq('product_id', productId);
 
   if (requestedVersion) {
@@ -159,6 +159,38 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const safeFilename = sanitizeStorageFileName(versionRow.file_name, `${productId}.bin`);
+
+  // Serve temporary test TXT files stored in the private temp-test-downloads bucket
+  if (versionRow.drive_file_id.startsWith('storage:temp-test-downloads/')) {
+    const objectName = versionRow.drive_file_id.slice('storage:temp-test-downloads/'.length);
+    if (!/^[a-z0-9._-]+\.txt$/i.test(objectName)) {
+      return jsonError(req, 400, 'Invalid temporary package reference.');
+    }
+
+    const { data: storedBlob, error: storageErr } = await supabaseAdmin.storage
+      .from('temp-test-downloads')
+      .download(objectName);
+
+    if (storageErr || !storedBlob) {
+      return jsonError(req, 404, 'Temporary test file could not be retrieved from storage.');
+    }
+
+    const headers = new Headers(getCorsHeaders(req));
+    headers.set('Content-Type', versionRow.mime_type || 'text/plain; charset=utf-8');
+    headers.set('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    headers.set('Content-Length', String(storedBlob.size));
+    headers.set('Accept-Ranges', 'none');
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Heaven-Filename', safeFilename);
+    headers.set('X-Heaven-Version', versionRow.version);
+
+    return new Response(req.method === 'HEAD' ? null : storedBlob, {
+      status: 200,
+      headers,
+    });
+  }
+
   const rangeHeader = req.headers.get('range');
   const driveRes = await downloadDriveFileStream(versionRow.drive_file_id, rangeHeader);
 
@@ -170,7 +202,6 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const safeFilename = sanitizeStorageFileName(versionRow.file_name, `${productId}.bin`);
   const headers = new Headers(getCorsHeaders(req));
   headers.set('Content-Type', versionRow.mime_type || 'application/octet-stream');
   headers.set('Content-Disposition', `attachment; filename="${safeFilename}"`);

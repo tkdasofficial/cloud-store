@@ -4,36 +4,46 @@
 @layer base {
   :root {
     --heaven-canvas: #ffffff;
-    --heaven-surface-low: #f5f5f5;
-    --heaven-surface: #ebebeb;
-    --heaven-surface-high: #e0e0e0;
-    --heaven-border: #e5e5e5;
-    --heaven-text: #090909;
-    --heaven-text-secondary: #525252;
-    --heaven-text-muted: #737373;
-    --heaven-accent: #090909;
+    --heaven-canvas-elevated: #f5f5f7;
+    --heaven-surface-low: #f5f5f7;
+    --heaven-surface: #ebebf0;
+    --heaven-surface-high: #e0e0e6;
+    --heaven-border: rgba(0, 0, 0, 0.08);
+    --heaven-border-strong: rgba(0, 0, 0, 0.14);
+    --heaven-text: #1d1d1f;
+    --heaven-text-secondary: #515154;
+    --heaven-text-muted: #6e6e73;
+    --heaven-accent: #0071e3;
+    --heaven-accent-hover: #0077ed;
+    --heaven-accent-soft: #f2f2f7;
     --heaven-accent-ink: #ffffff;
 
-    --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "SF Pro Display", "Inter", sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   }
 
   .dark {
-    --heaven-canvas: #090909;
-    --heaven-surface-low: #141414;
-    --heaven-surface: #1e1e1e;
-    --heaven-surface-high: #262626;
-    --heaven-border: #242424;
-    --heaven-text: #ffffff;
-    --heaven-text-secondary: #b3b3b3;
-    --heaven-text-muted: #808080;
-    --heaven-accent: #ffffff;
-    --heaven-accent-ink: #090909;
+    --heaven-canvas: #000000;
+    --heaven-canvas-elevated: #1c1c1e;
+    --heaven-surface-low: #1c1c1e;
+    --heaven-surface: #2c2c2e;
+    --heaven-surface-high: #3a3a3c;
+    --heaven-border: rgba(255, 255, 255, 0.1);
+    --heaven-border-strong: rgba(255, 255, 255, 0.18);
+    --heaven-text: #f5f5f7;
+    --heaven-text-secondary: #a1a1a6;
+    --heaven-text-muted: #8e8e93;
+    --heaven-accent: #0a84ff;
+    --heaven-accent-hover: #2d95ff;
+    --heaven-accent-soft: #2c2c2e;
+    --heaven-accent-ink: #ffffff;
   }
 
   html,
   body {
     font-family: var(--font-body);
+    background-color: var(--heaven-canvas);
+    color: var(--heaven-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: auto;
@@ -59,6 +69,33 @@
     font-family: var(--font-body);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Signature frosted glass chrome matching iOS App Store & macOS */
+.store-glass {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+.dark .store-glass {
+  background-color: rgba(16, 16, 18, 0.78);
+}
+
+.store-card-shadow {
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.16), 0 2px 8px -2px rgba(0, 0, 0, 0.06);
+}
+
+.dark .store-card-shadow {
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.store-icon-shadow {
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.dark .store-icon-shadow {
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -90,16 +127,16 @@ input[type='search']::-webkit-search-results-decoration {
 @keyframes heavenPageFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px) scale(0.996);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .page-enter {
-  animation: heavenPageFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: heavenPageFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

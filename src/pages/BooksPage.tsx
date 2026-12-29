@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useStore } from '../context/StoreContext';
-import { ProductCard } from '../components/ProductCard';
+import { EditorialHeroGrid, ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import {
@@ -19,6 +19,7 @@ export const BooksPage: React.FC = () => {
     categoryConfig,
     categoryFilters,
     setCategoryFilter,
+    navigate,
   } = useStore();
 
   const activeCategory = categoryFilters.books || 'For You';
@@ -33,10 +34,11 @@ export const BooksPage: React.FC = () => {
     [publishedProducts]
   );
 
-  const featuredBooks = useMemo(
-    () => books.filter((b) => b.featured).slice(0, 12),
-    [books]
-  );
+  const featuredBooks = useMemo(() => {
+    const explicit = books.filter((b) => b.featured);
+    if (explicit.length >= 2) return explicit.slice(0, 4);
+    return [...explicit, ...books.filter((b) => !b.featured)].slice(0, 4);
+  }, [books]);
 
   const filteredBooks = useMemo(
     () =>
@@ -50,14 +52,20 @@ export const BooksPage: React.FC = () => {
     [publishedProducts, activeCategory, downloads, purchases]
   );
 
+  const showHero = activeCategory === 'For You' && featuredBooks.length > 0;
+
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-28 pt-3 sm:px-6 sm:pt-4">
-      <CategoryFilterBar
-        options={filterOptions}
-        activeFilter={activeCategory}
-        onSelect={(cat) => setCategoryFilter('books', cat)}
-        ariaLabel="Filter books by category"
-      />
+    <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-3 sm:px-6 sm:pt-4 lg:px-8">
+      <h1 className="sr-only">Books</h1>
+      <div className="mb-4 sm:mb-5">
+        <CategoryFilterBar
+          options={filterOptions}
+          activeFilter={activeCategory}
+          onSelect={(cat) => setCategoryFilter('books', cat)}
+          ariaLabel="Filter books by category"
+          layoutId="books-filter-indicator"
+        />
+      </div>
 
       {catalogLoading ? (
         <CatalogStatePlaceholder mode="loading" title="Loading books" />
@@ -70,41 +78,47 @@ export const BooksPage: React.FC = () => {
           onAction={reloadCatalog}
         />
       ) : (
-        <>
-          {activeCategory === 'For You' && featuredBooks.length > 0 && (
-            <section className="py-4 sm:py-5">
-              <SectionHeader title="Featured reads" />
-              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
-                {featuredBooks.map((book) => (
-                  <div key={book.id} className="w-[168px] shrink-0 snap-start sm:w-[196px]">
-                    <ProductCard product={book} variant="book" />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+        <div className="space-y-10 sm:space-y-12">
+          {showHero && <EditorialHeroGrid products={featuredBooks} label="Featured Read" />}
 
-          <section className="pt-4 sm:pt-5">
-            <SectionHeader title={activeCategory === 'For You' ? 'Catalog' : activeCategory} />
+          <section className={showHero ? 'border-t border-black/[0.06] pt-7 dark:border-white/[0.08]' : ''}>
+            <SectionHeader
+              title={activeCategory === 'For You' ? 'All Books' : activeCategory}
+              subtitle={
+                filteredBooks.length > 0
+                  ? `${filteredBooks.length} ${filteredBooks.length === 1 ? 'book' : 'books'}`
+                  : undefined
+              }
+            />
             {filteredBooks.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
-                title={`No books in ${activeCategory}`}
-                description="No published monographs or guides match this category yet."
-                actionLabel="Back to For You"
-                onAction={() => setCategoryFilter('books', 'For You')}
+                title={
+                  activeCategory === 'For You'
+                    ? 'No books published yet'
+                    : `No books in ${activeCategory}`
+                }
+                description={
+                  activeCategory === 'For You'
+                    ? 'Books, guides, and digital publications will appear here once published.'
+                    : 'No published books match this category yet.'
+                }
+                actionLabel={activeCategory === 'For You' ? 'Explore Apps' : 'Show All Books'}
+                onAction={
+                  activeCategory === 'For You'
+                    ? () => navigate('/apps')
+                    : () => setCategoryFilter('books', 'For You')
+                }
               />
             ) : (
-              <div className="mt-3 flex gap-3.5 overflow-x-auto pb-1 snap-x snap-mandatory no-scrollbar">
+              <div className="mt-4 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {filteredBooks.map((book) => (
-                  <div key={book.id} className="w-[168px] shrink-0 snap-start sm:w-[196px]">
-                    <ProductCard product={book} variant="book" />
-                  </div>
+                  <ProductCard key={book.id} product={book} variant="book" />
                 ))}
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
     </main>
   );

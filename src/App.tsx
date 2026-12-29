@@ -285,10 +285,12 @@ const RouterView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#090909] transition-colors duration-150 dark:bg-[#090909] dark:text-white">
+    <div className="min-h-screen bg-white text-[#1D1D1F] transition-colors duration-150 dark:bg-black dark:text-[#F5F5F7]">
       <RouteSeoManager />
       {showHeader && <GlobalHeader />}
-      {renderPage()}
+      <div key={pathname} className="page-enter">
+        {renderPage()}
+      </div>
       <BottomNav />
 
       {toastMessage && (

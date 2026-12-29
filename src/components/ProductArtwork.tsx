@@ -1,27 +1,209 @@
 import React, { useEffect, useState } from 'react';
-import type { Product, ProductCategory } from '../types/store';
+import type { Product } from '../types/store';
 import { DriveMediaImage } from './DriveMediaImage';
+
+export interface StudioPalette {
+  from: string;
+  via: string;
+  to: string;
+  glow: string;
+  ambient: string;
+  accent: string;
+}
+
+const STUDIO_PALETTES: StudioPalette[] = [
+  // Ocean Sapphire
+  {
+    from: '#0A84FF',
+    via: '#0055D4',
+    to: '#08266E',
+    glow: 'rgba(90, 200, 250, 0.55)',
+    ambient: 'rgba(10, 132, 255, 0.28)',
+    accent: '#7AD7FF',
+  },
+  // Sunset Coral
+  {
+    from: '#FF6B4A',
+    via: '#E83B5E',
+    to: '#6B133A',
+    glow: 'rgba(255, 190, 130, 0.55)',
+    ambient: 'rgba(255, 90, 95, 0.28)',
+    accent: '#FFD08A',
+  },
+  // Emerald Mint
+  {
+    from: '#30D158',
+    via: '#0B8F5F',
+    to: '#063B2C',
+    glow: 'rgba(140, 255, 200, 0.5)',
+    ambient: 'rgba(48, 209, 88, 0.26)',
+    accent: '#A4F5D1',
+  },
+  // Royal Indigo
+  {
+    from: '#6D6AFF',
+    via: '#4530C9',
+    to: '#1A1154',
+    glow: 'rgba(180, 175, 255, 0.52)',
+    ambient: 'rgba(94, 92, 230, 0.28)',
+    accent: '#C9C6FF',
+  },
+  // Amber Gold
+  {
+    from: '#FFB340',
+    via: '#E66E00',
+    to: '#5E2700',
+    glow: 'rgba(255, 230, 140, 0.55)',
+    ambient: 'rgba(255, 159, 10, 0.26)',
+    accent: '#FFE59B',
+  },
+  // Lagoon Teal
+  {
+    from: '#2AC9DE',
+    via: '#007C9E',
+    to: '#043247',
+    glow: 'rgba(150, 240, 255, 0.5)',
+    ambient: 'rgba(42, 201, 222, 0.26)',
+    accent: '#A8F0FF',
+  },
+  // Electric Orchid
+  {
+    from: '#D95BFF',
+    via: '#8F24C7',
+    to: '#3B095B',
+    glow: 'rgba(240, 170, 255, 0.52)',
+    ambient: 'rgba(191, 90, 242, 0.28)',
+    accent: '#F1C1FF',
+  },
+  // Graphite Titanium
+  {
+    from: '#525866',
+    via: '#2A2F3A',
+    to: '#111318',
+    glow: 'rgba(170, 190, 220, 0.35)',
+    ambient: 'rgba(100, 116, 139, 0.28)',
+    accent: '#D1D9E6',
+  },
+  // Crimson Berry
+  {
+    from: '#FF4567',
+    via: '#B81448',
+    to: '#4A0821',
+    glow: 'rgba(255, 165, 185, 0.5)',
+    ambient: 'rgba(255, 55, 95, 0.28)',
+    accent: '#FFC2CF',
+  },
+  // Forest Cyan
+  {
+    from: '#00BFA5',
+    via: '#00697A',
+    to: '#052A36',
+    glow: 'rgba(130, 255, 232, 0.48)',
+    ambient: 'rgba(0, 191, 165, 0.26)',
+    accent: '#A3F7E8',
+  },
+];
+
+function hashString(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash);
+}
+
+export function getProductStudioPalette(name: string): StudioPalette {
+  return STUDIO_PALETTES[hashString(name || 'HEAVEN') % STUDIO_PALETTES.length];
+}
 
 interface ProductArtworkProps {
   product: Pick<Product, 'name' | 'category' | 'artworkUrl' | 'artworkVariant' | 'subCategory'>;
   className?: string;
   aspect?: 'square' | 'landscape' | 'portrait' | 'wide';
+  compact?: boolean;
 }
 
-const CATEGORY_PALETTE: Record<
-  ProductCategory,
-  { bg: string; accent: string; secondary: string; soft: string }
-> = {
-  apps: { bg: '#111111', accent: '#FFFFFF', secondary: '#737373', soft: '#D4D4D4' },
-  games: { bg: '#0A0A0A', accent: '#F5F5F5', secondary: '#525252', soft: '#A3A3A3' },
-  books: { bg: '#171717', accent: '#FAFAFA', secondary: '#737373', soft: '#E5E5E5' },
-  assets: { bg: '#141414', accent: '#FFFFFF', secondary: '#666666', soft: '#CCCCCC' },
+const StudioEmblem: React.FC<{
+  variant: Product['artworkVariant'];
+  accent: string;
+  seed: number;
+  isCompact: boolean;
+}> = ({ variant, accent, seed, isCompact }) => {
+  const mode =
+    variant === 'waveform' ||
+    variant === 'grid' ||
+    variant === 'monolith' ||
+    variant === 'wireframe'
+      ? variant
+      : (['monolith', 'waveform', 'grid', 'wireframe'] as const)[seed % 4];
+
+  const svgClass = isCompact ? 'h-[62%] w-[62%] drop-shadow-[0_6px_14px_rgba(0,0,0,0.28)]' : 'h-[48%] w-[48%] drop-shadow-[0_14px_30px_rgba(0,0,0,0.32)]';
+
+  if (mode === 'waveform') {
+    const heights = [40, 68, 96, 56, 114, 78, 92, 46];
+    return (
+      <svg viewBox="0 0 160 160" className={svgClass} aria-hidden="true">
+        {heights.map((h, i) => (
+          <rect
+            key={i}
+            x={16 + i * 17}
+            y={(160 - h) / 2}
+            width="10"
+            height={h}
+            rx="5"
+            fill={i % 2 === 0 ? '#FFFFFF' : accent}
+            fillOpacity={i === 4 ? 1 : i % 2 === 0 ? 0.92 : 0.78}
+          />
+        ))}
+      </svg>
+    );
+  }
+
+  if (mode === 'grid') {
+    return (
+      <svg viewBox="0 0 160 160" className={svgClass} aria-hidden="true">
+        <rect x="22" y="22" width="52" height="52" rx="16" fill="#FFFFFF" fillOpacity="0.96" />
+        <rect x="86" y="22" width="52" height="52" rx="26" fill={accent} fillOpacity="0.86" />
+        <rect x="22" y="86" width="52" height="52" rx="26" fill="#FFFFFF" fillOpacity="0.32" />
+        <rect x="86" y="86" width="52" height="52" rx="16" fill="#FFFFFF" fillOpacity="0.72" />
+      </svg>
+    );
+  }
+
+  if (mode === 'wireframe') {
+    return (
+      <svg viewBox="0 0 160 160" className={svgClass} aria-hidden="true">
+        <defs>
+          <linearGradient id={`orb-${seed}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
+            <stop offset="100%" stopColor={accent} stopOpacity="0.45" />
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r="52" fill={`url(#orb-${seed})`} fillOpacity="0.28" stroke="#FFFFFF" strokeWidth="4" strokeOpacity="0.85" />
+        <ellipse cx="80" cy="80" rx="52" ry="20" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeOpacity="0.9" />
+        <ellipse cx="80" cy="80" rx="20" ry="52" fill="none" stroke={accent} strokeWidth="3.5" strokeOpacity="0.9" />
+        <circle cx="80" cy="80" r="10" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+
+  // monolith (faceted 3D translucent crystal cube)
+  return (
+    <svg viewBox="0 0 160 160" className={svgClass} aria-hidden="true">
+      <polygon points="80,18 136,50 80,82 24,50" fill="#FFFFFF" fillOpacity="0.98" />
+      <polygon points="80,82 136,50 136,112 80,144" fill={accent} fillOpacity="0.72" />
+      <polygon points="24,50 80,82 80,144 24,112" fill="#FFFFFF" fillOpacity="0.38" />
+      <line x1="80" y1="18" x2="80" y2="82" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.45" />
+    </svg>
+  );
 };
 
 export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   product,
   className = '',
   aspect = 'square',
+  compact = false,
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -41,7 +223,7 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   if (product.artworkUrl && !imgError) {
     return (
       <div
-        className={`relative overflow-hidden bg-[#EBEBEB] dark:bg-[#1E1E1E] ${aspectClass} ${className}`}
+        className={`relative overflow-hidden bg-[#F2F2F7] dark:bg-[#1C1C1E] ${aspectClass} ${className}`}
       >
         <DriveMediaImage
           src={product.artworkUrl}
@@ -49,108 +231,68 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgError(true)}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
       </div>
     );
   }
 
-  const palette = CATEGORY_PALETTE[product.category] ?? CATEGORY_PALETTE.apps;
+  const seed = hashString(product.name || 'HEAVEN');
+  const palette = getProductStudioPalette(product.name || 'HEAVEN');
 
   return (
     <div
-      className={`relative flex items-center justify-center overflow-hidden text-white ${aspectClass} ${className}`}
-      style={{ backgroundColor: palette.bg }}
+      className={`relative flex items-center justify-center overflow-hidden ${aspectClass} ${className}`}
+      style={{
+        background: `linear-gradient(145deg, ${palette.from} 0%, ${palette.via} 52%, ${palette.to} 100%)`,
+      }}
       aria-label={`${product.name} visual artwork`}
     >
-      {product.artworkVariant === 'waveform' && (
-        <svg viewBox="0 0 200 140" className="h-full w-full" aria-hidden="true">
-          <rect width="200" height="140" fill={palette.bg} />
-          {[22, 36, 50, 64, 78, 92, 106, 120, 134, 148, 162, 176].map((x, idx) => {
-            const h = [26, 48, 72, 38, 92, 62, 84, 42, 68, 52, 32, 20][idx];
-            return (
-              <rect
-                key={x}
-                x={x - 3}
-                y={(140 - h) / 2}
-                width="6"
-                height={h}
-                rx="3"
-                fill={idx % 3 === 0 ? palette.accent : idx % 3 === 1 ? palette.soft : palette.secondary}
-              />
-            );
-          })}
-        </svg>
+      {/* Ambient studio light bloom */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-[18%] -top-[22%] h-[78%] w-[78%] rounded-full blur-2xl"
+        style={{ background: palette.glow, opacity: compact ? 0.52 : 0.44 }}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-[28%] -left-[22%] h-[72%] w-[72%] rounded-full blur-2xl"
+        style={{ background: palette.accent, opacity: 0.25 }}
+      />
+
+      {/* Crisp iOS top specular glass sheen */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.04) 38%, rgba(0,0,0,0.16) 100%)',
+        }}
+      />
+
+      {/* Subtle architectural concentric ring for editorial banners */}
+      {!compact && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute h-[135%] w-[135%] rounded-full border border-white/10"
+        />
       )}
 
-      {product.artworkVariant === 'grid' && (
-        <svg viewBox="0 0 200 200" className="h-full w-full" aria-hidden="true">
-          <rect width="200" height="200" fill={palette.bg} />
-          <g stroke="#ffffff22" strokeWidth="1">
-            <line x1="50" y1="0" x2="50" y2="200" />
-            <line x1="100" y1="0" x2="100" y2="200" />
-            <line x1="150" y1="0" x2="150" y2="200" />
-            <line x1="0" y1="50" x2="200" y2="50" />
-            <line x1="0" y1="100" x2="200" y2="100" />
-            <line x1="0" y1="150" x2="200" y2="150" />
-          </g>
-          <rect x="50" y="50" width="50" height="50" rx="12" fill={palette.accent} />
-          <rect x="100" y="100" width="50" height="50" rx="12" fill={palette.secondary} />
-          <circle cx="125" cy="75" r="20" stroke={palette.soft} strokeWidth="3" fill="none" />
-        </svg>
-      )}
+      {/* Layered translucent emblem */}
+      <div className="relative z-10 flex h-full w-full items-center justify-center">
+        <StudioEmblem
+          variant={product.artworkVariant}
+          accent={palette.accent}
+          seed={seed}
+          isCompact={compact}
+        />
+      </div>
 
-      {product.artworkVariant === 'monolith' && (
-        <svg viewBox="0 0 200 200" className="h-full w-full" aria-hidden="true">
-          <rect width="200" height="200" fill={palette.bg} />
-          <polygon points="100,28 164,65 164,135 100,172 36,135 36,65" fill={palette.secondary} opacity="0.25" />
-          <polygon points="100,28 164,65 100,102 36,65" fill={palette.soft} />
-          <polygon points="100,102 164,65 164,135 100,172" fill={palette.accent} />
-          <polygon points="36,65 100,102 100,172 36,135" fill={palette.secondary} />
-        </svg>
-      )}
-
-      {product.artworkVariant === 'wireframe' && (
-        <svg viewBox="0 0 200 160" className="h-full w-full" aria-hidden="true">
-          <rect width="200" height="160" fill={palette.bg} />
-          <ellipse cx="100" cy="80" rx="54" ry="54" stroke="#ffffff33" strokeWidth="1.5" fill="none" />
-          <ellipse cx="100" cy="80" rx="54" ry="20" stroke={palette.soft} strokeWidth="1.75" fill="none" />
-          <ellipse cx="100" cy="80" rx="20" ry="54" stroke={palette.accent} strokeWidth="1.75" fill="none" />
-          <line x1="46" y1="80" x2="154" y2="80" stroke={palette.secondary} strokeWidth="1.25" />
-          <line x1="100" y1="26" x2="100" y2="134" stroke={palette.secondary} strokeWidth="1.25" />
-        </svg>
-      )}
-
-      {(product.artworkVariant === 'typography' || product.artworkVariant === 'image') && (
-        <div
-          className="flex h-full w-full flex-col justify-between p-4 text-left"
-          style={{
-            background: `linear-gradient(135deg, ${palette.bg} 0%, ${palette.accent}55 100%)`,
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="h-2 w-8 rounded-full"
-              style={{ backgroundColor: palette.soft }}
-            />
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-              {product.subCategory}
-            </span>
-          </div>
-          <div className="my-auto py-2">
-            <svg viewBox="0 0 120 48" className="w-full opacity-70" aria-hidden="true">
-              <circle cx="24" cy="24" r="18" stroke={palette.soft} strokeWidth="1.5" fill="none" />
-              <rect x="48" y="6" width="36" height="36" rx="8" stroke={palette.secondary} strokeWidth="1.5" fill="none" />
-              <line x1="12" y1="24" x2="108" y2="24" stroke="#ffffff40" strokeWidth="1" />
-            </svg>
-          </div>
-          <div>
-            <p className="font-display text-sm font-bold leading-snug tracking-[-0.01em] text-white line-clamp-2">
-              {product.name}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Subtle inner glass border */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/20"
+      />
     </div>
   );
 };

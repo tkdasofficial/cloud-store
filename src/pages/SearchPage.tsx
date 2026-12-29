@@ -195,9 +195,9 @@ export const SearchPage: React.FC = () => {
     'border border-[#E5E5E5] bg-white text-[#090909] dark:border-[#2A2A2A] dark:bg-[#1E1E1E] dark:text-[#E5E5E5]';
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-[58px] max-w-6xl items-center gap-2.5 px-4 sm:px-6">
+    <div className="min-h-screen bg-white dark:bg-black">
+      <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
+        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
           {isExpandedSearch && (
             <button
               type="button"
@@ -267,7 +267,7 @@ export const SearchPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6">
+      <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8">
         {isExpandedSearch ? (
           <section aria-label="Live search suggestions" className="mx-auto max-w-3xl">
             {!draftQuery.trim() ? (
@@ -367,8 +367,8 @@ export const SearchPage: React.FC = () => {
                       className="flex w-full items-center justify-between gap-3 py-3 text-left transition-opacity hover:opacity-80"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[14px]">
-                          <ProductArtwork product={item} aspect="square" className="h-full w-full" />
+                        <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[11px]">
+                          <ProductArtwork product={item} aspect="square" compact className="h-full w-full" />
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-display text-sm font-bold text-[#090909] dark:text-white">
@@ -449,11 +449,12 @@ export const SearchPage: React.FC = () => {
                         {trend.products.map((prod) => (
                           <div
                             key={prod.id}
-                            className="h-10 w-10 overflow-hidden rounded-[12px] ring-1 ring-black/5 dark:ring-white/10"
+                            className="store-icon-shadow h-10 w-10 overflow-hidden rounded-[10px]"
                           >
                             <ProductArtwork
                               product={prod}
                               aspect="square"
+                              compact
                               className="h-full w-full"
                             />
                           </div>

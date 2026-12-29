@@ -491,23 +491,23 @@ export const SearchResultsPage: React.FC = () => {
             onClick={() => handleOpenProduct(product.id)}
             className="group flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
           >
-            <div className="flex h-[58px] w-[58px] shrink-0 items-center justify-center">
+            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center">
               {product.category === 'books' ? (
-                <div className="h-[58px] w-[44px] overflow-hidden rounded-[10px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
-                  <ProductArtwork product={product} aspect="portrait" className="h-full w-full" />
+                <div className="store-icon-shadow h-[60px] w-[44px] overflow-hidden rounded-[9px]">
+                  <ProductArtwork product={product} aspect="portrait" compact className="h-full w-full" />
                 </div>
               ) : (
-                <div className="h-[58px] w-[58px] overflow-hidden rounded-[16px] bg-[#EBEBEB] ring-1 ring-black/5 dark:bg-[#1E1E1E] dark:ring-white/10">
-                  <ProductArtwork product={product} aspect="square" className="h-full w-full" />
+                <div className="store-icon-shadow h-[60px] w-[60px] overflow-hidden rounded-[15px]">
+                  <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
                 </div>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-[15px] font-bold tracking-[-0.01em] text-[#090909] group-hover:underline dark:text-white">
+              <h2 className="truncate font-display text-[15px] font-semibold tracking-[-0.01em] text-[#090909] group-hover:underline dark:text-white">
                 {product.name}
               </h2>
-              <p className="font-mono-tabular mt-0.5 truncate text-[12.5px] font-medium text-[#737373] dark:text-[#A3A3A3]">
+              <p className="font-mono-tabular mt-0.5 truncate text-[12.5px] text-[#737373] dark:text-[#9A9A9A]">
                 {categoryLabel}
                 <span aria-hidden="true"> · </span>
                 {product.downloadSize}
@@ -523,29 +523,29 @@ export const SearchResultsPage: React.FC = () => {
               isUnavailable
                 ? `${product.name} unavailable`
                 : isPaidLocked
-                ? `${product.name} ${formatPrice(product.priceCents)}`
+                ? `Purchase ${product.name} for ${formatPrice(product.priceCents)}`
                 : `Get ${product.name}`
             }
-            className={`font-mono-tabular relative overflow-hidden shrink-0 rounded-full min-h-[38px] min-w-[72px] px-4 text-[12.5px] font-semibold transition-transform active:scale-[0.97] whitespace-nowrap ${
+            className={`font-mono-tabular relative inline-flex h-[30px] min-w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full px-4 text-[13px] font-bold tracking-[0.02em] transition-all duration-150 active:scale-[0.94] whitespace-nowrap ${
               isUnavailable
-                ? 'bg-[#EBEBEB] text-[#737373] dark:bg-[#262626] dark:text-[#808080]'
-                : 'bg-[#090909] text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]'
+                ? 'bg-black/[0.06] text-[#8E8E93] dark:bg-white/[0.08] dark:text-[#636366]'
+                : 'bg-[#F2F2F7] text-[#0071E3] hover:bg-[#E5E5EA] dark:bg-[#2C2C2E] dark:text-[#0A84FF] dark:hover:bg-[#3A3A3C]'
             }`}
           >
-            <span className="relative z-10">
+            <span className="relative z-10 leading-none">
               {isUnavailable
-                ? 'Unavailable'
+                ? 'UNAVAILABLE'
                 : isPaidLocked
                 ? formatPrice(product.priceCents)
-                : 'Get'}
+                : 'GET'}
             </span>
             {isDownloading && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 top-0 bg-white/30 transition-all duration-150 dark:bg-black/20"
+                className="absolute bottom-0 left-0 top-0 bg-[#0071E3]/20 transition-all duration-150 dark:bg-[#0A84FF]/30"
                 style={{
                   width: `${
-                    typeof progress === 'number' && Number.isFinite(progress) ? progress : 20
+                    typeof progress === 'number' && Number.isFinite(progress) ? Math.max(15, progress) : 28
                   }%`,
                 }}
               />
@@ -557,16 +557,16 @@ export const SearchResultsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-[56px] max-w-6xl items-center gap-2 px-4 sm:px-6">
+    <div className="min-h-screen bg-white dark:bg-black">
+      <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
+        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center gap-2 px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => goBack({ preferTarget: '/search' })}
             aria-label="Back to Search"
-            className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#222222]"
+            className="flex h-9 w-9 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[#0071E3] transition-opacity hover:opacity-75 dark:text-[#0A84FF]"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+            <ArrowLeft className="h-5 w-5" strokeWidth={2.2} />
           </button>
 
           <form
@@ -611,7 +611,7 @@ export const SearchResultsPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-24 pt-3 sm:px-6 sm:pt-4">
+      <main className="mx-auto max-w-[1200px] px-4 pb-24 pt-4 sm:px-6 lg:px-8">
         {filterChips.length > 0 && (
           <div
             role="toolbar"

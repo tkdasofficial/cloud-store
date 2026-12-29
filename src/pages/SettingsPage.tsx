@@ -1,6 +1,21 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, Monitor, Moon, Sun } from 'lucide-react';
+import {
+  ChevronRight,
+  Download,
+  FileText,
+  HelpCircle,
+  Mail,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Shield,
+  Sun,
+  Trash2,
+  User,
+  Wifi,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { GlobalHeader } from '../components/GlobalHeader';
 import type { ThemePreference } from '../types/store';
 
 export const SettingsPage: React.FC = () => {
@@ -13,41 +28,47 @@ export const SettingsPage: React.FC = () => {
     currentUser,
     signOut,
     deleteCurrentAccount,
-    storeConfig,
   } = useStore();
 
   const [deleteConfirm, setDeleteConfirm] = useState(false);
 
   return (
-    <div className="min-h-screen bg-white pb-16 dark:bg-[#090909]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-white/95 backdrop-blur-md dark:border-[#242424] dark:bg-[#090909]/95 pt-safe">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Back"
-            className="flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <h1 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white">
-            Settings
-          </h1>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F5F5F7] pb-16 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
+      <GlobalHeader title="Settings" onBack={goBack} maxWidthClassName="max-w-3xl" />
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 pt-5 sm:px-6">
+      <main className="mx-auto max-w-3xl space-y-6 px-4 pt-6 sm:px-6">
+        {/* Appearance */}
         <section>
-          <h2 className="font-display text-[13px] font-bold text-[#737373] dark:text-[#B3B3B3]">
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
             Appearance
           </h2>
-          <div className="mt-2.5 flex flex-wrap gap-2 sm:grid sm:grid-cols-3">
+          <div className="store-card-shadow mt-2 grid grid-cols-3 gap-2 rounded-[22px] bg-white p-2 dark:bg-[#1C1C1E]">
             {(
               [
-                { id: 'light', label: 'Light', icon: Sun },
-                { id: 'dark', label: 'Dark', icon: Moon },
-                { id: 'system', label: 'System Default', icon: Monitor },
-              ] as Array<{ id: ThemePreference; label: string; icon: typeof Sun }>
+                {
+                  id: 'light',
+                  label: 'Light',
+                  icon: Sun,
+                  activeClass: 'bg-gradient-to-br from-[#FFB340] to-[#E66E00] text-white shadow-sm',
+                },
+                {
+                  id: 'dark',
+                  label: 'Dark',
+                  icon: Moon,
+                  activeClass: 'bg-gradient-to-br from-[#6D6AFF] to-[#4530C9] text-white shadow-sm',
+                },
+                {
+                  id: 'system',
+                  label: 'System',
+                  icon: Monitor,
+                  activeClass: 'bg-gradient-to-br from-[#0A84FF] to-[#0055D4] text-white shadow-sm',
+                },
+              ] as Array<{
+                id: ThemePreference;
+                label: string;
+                icon: typeof Sun;
+                activeClass: string;
+              }>
             ).map((opt) => {
               const Icon = opt.icon;
               const active = settings.theme === opt.id;
@@ -57,13 +78,13 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTheme(opt.id)}
-                  className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  className={`flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] px-3 text-[13.5px] font-semibold transition-all whitespace-nowrap active:scale-[0.97] ${
                     active
-                      ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                      : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-[#B3B3B3] dark:hover:bg-[#262626]'
+                      ? opt.activeClass
+                      : 'text-[#515154] hover:bg-black/[0.04] dark:text-[#A1A1A6] dark:hover:bg-white/[0.06]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={2.1} />
                   <span>{opt.label}</span>
                 </button>
               );
@@ -71,49 +92,57 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Account */}
         <section>
-          <h2 className="font-display text-[13px] font-bold text-[#737373] dark:text-[#B3B3B3]">
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
             Account
           </h2>
-          <div className="mt-2.5 divide-y divide-[#E5E5E5] overflow-hidden rounded-[26px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
+          <div className="store-card-shadow mt-2 divide-y divide-black/[0.06] overflow-hidden rounded-[22px] bg-white dark:divide-white/[0.08] dark:bg-[#1C1C1E]">
             {currentUser ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-                  <div>
-                    <p className="text-xs text-[#737373] dark:text-[#808080]">Profile</p>
-                    <p className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                      {currentUser.fullName}
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div className="flex items-center gap-3.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#0A84FF] to-[#0055D4] text-white shadow-xs">
+                      <User className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                        {currentUser.fullName}
+                      </p>
+                      <p className="text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
+                        {currentUser.email}
+                      </p>
+                    </div>
                   </div>
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-[#525252] dark:bg-[#262626] dark:text-[#B3B3B3]">
-                    {currentUser.email}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-                  <p className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                    Sign-in method
-                  </p>
-                  <span className="text-xs font-medium text-[#737373] dark:text-[#A3A3A3]">
+                  <span className="rounded-full bg-[#30D158]/15 px-3 py-1 text-[11.5px] font-semibold text-[#0B8F5F] dark:bg-[#30D158]/20 dark:text-[#6EE7B7]">
                     Email OTP
                   </span>
                 </div>
-                <div className="px-5 py-3.5">
+                <div className="flex items-center justify-between px-5 py-3.5">
+                  <span className="text-[14px] text-[#6E6E73] dark:text-[#98989D]">Session</span>
                   <button
                     type="button"
                     onClick={signOut}
-                    className="inline-flex min-h-[38px] items-center rounded-full border border-[#E5E5E5] bg-white px-4 text-xs font-bold text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
+                    className="inline-flex h-[34px] items-center rounded-full bg-[#F2F2F7] px-4 text-[13px] font-semibold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] dark:bg-[#2C2C2E] dark:text-[#FF6B6B] dark:hover:bg-[#3A2224]"
                   >
                     Sign Out
                   </button>
                 </div>
               </>
             ) : (
-              <div className="flex items-center justify-between px-5 py-4">
-                <span className="text-sm text-[#737373] dark:text-[#B3B3B3]">Not signed in</span>
+              <div className="flex items-center justify-between gap-3 px-5 py-4">
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#0A84FF] to-[#0055D4] text-white shadow-xs">
+                    <User className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                  </span>
+                  <span className="text-[14.5px] font-medium text-[#515154] dark:text-[#A1A1A6]">
+                    Not signed in
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => navigate('/auth')}
-                  className="min-h-[38px] rounded-full bg-[#090909] px-5 py-1.5 text-xs font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                  className="inline-flex h-[36px] items-center rounded-full bg-[#0071E3] px-5 text-[13px] font-semibold text-white shadow-sm hover:bg-[#0077ED] dark:bg-[#0A84FF] dark:hover:bg-[#2D95FF]"
                 >
                   Sign In
                 </button>
@@ -122,56 +151,82 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Downloads */}
         <section>
-          <h2 className="font-display text-[13px] font-bold text-[#737373] dark:text-[#B3B3B3]">
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
             Downloads
           </h2>
-          <div className="mt-2.5 divide-y divide-[#E5E5E5] overflow-hidden rounded-[26px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
-            <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-4">
-              <span className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                Warn on metered connections
-              </span>
+          <div className="store-card-shadow mt-2 divide-y divide-black/[0.06] overflow-hidden rounded-[22px] bg-white dark:divide-white/[0.08] dark:bg-[#1C1C1E]">
+            <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5">
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#2AC9DE] to-[#007C9E] text-white shadow-xs">
+                  <Wifi className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Warn on metered connections
+                </span>
+              </div>
               <input
                 type="checkbox"
                 checked={settings.wifiOnlyHint}
                 onChange={(e) => updateSettings({ wifiOnlyHint: e.target.checked })}
-                className="h-5 w-5 shrink-0 accent-[#090909] dark:accent-white"
+                className="h-5 w-5 shrink-0 accent-[#0071E3] dark:accent-[#0A84FF]"
               />
             </label>
-            <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-4">
-              <span className="font-display text-sm font-bold text-[#090909] dark:text-white">
-                Check for updates
-              </span>
+            <label className="flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5">
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#30D158] to-[#0B8F5F] text-white shadow-xs">
+                  <RefreshCw className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Check for updates
+                </span>
+              </div>
               <input
                 type="checkbox"
                 checked={settings.autoCheckUpdates}
                 onChange={(e) => updateSettings({ autoCheckUpdates: e.target.checked })}
-                className="h-5 w-5 shrink-0 accent-[#090909] dark:accent-white"
+                className="h-5 w-5 shrink-0 accent-[#0071E3] dark:accent-[#0A84FF]"
               />
             </label>
             <button
               type="button"
               onClick={() => navigate('/downloads')}
-              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[58px] w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
             >
-              <span>Download History</span>
-              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#0A84FF] to-[#0055D4] text-white shadow-xs">
+                  <Download className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Download History
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
             </button>
           </div>
         </section>
 
+        {/* Privacy & Security */}
         <section>
-          <h2 className="font-display text-[13px] font-bold text-[#737373] dark:text-[#B3B3B3]">
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
             Privacy and Security
           </h2>
-          <div className="mt-2.5 divide-y divide-[#E5E5E5] overflow-hidden rounded-[26px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
+          <div className="store-card-shadow mt-2 divide-y divide-black/[0.06] overflow-hidden rounded-[22px] bg-white dark:divide-white/[0.08] dark:bg-[#1C1C1E]">
             <button
               type="button"
               onClick={() => navigate('/privacy-policy')}
-              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-sm font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[58px] w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
             >
-              <span>Privacy Policy</span>
-              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#00BFA5] to-[#00697A] text-white shadow-xs">
+                  <Shield className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Privacy Policy
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
             </button>
             {currentUser && (
               <div className="px-5 py-4">
@@ -179,27 +234,35 @@ export const SettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setDeleteConfirm(true)}
-                    className="inline-flex min-h-[38px] items-center rounded-full border border-[#E5E5E5] bg-white px-4 text-xs font-bold text-[#090909] transition-colors hover:bg-[#090909] hover:text-white dark:border-[#2E2E2E] dark:bg-[#262626] dark:text-white dark:hover:bg-white dark:hover:text-[#090909]"
+                    className="flex w-full items-center justify-between text-left"
                   >
-                    Request Account Deletion
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#FF4567] to-[#B81448] text-white shadow-xs">
+                        <Trash2 className="h-[17px] w-[17px]" strokeWidth={2.1} />
+                      </span>
+                      <span className="font-display text-[15px] font-semibold text-[#DC2626] dark:text-[#FF6B6B]">
+                        Request Account Deletion
+                      </span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
                   </button>
                 ) : (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#737373] dark:text-[#B3B3B3]">
+                    <p className="text-[13.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
                       Confirm permanent removal of your account and synced library data?
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={deleteCurrentAccount}
-                        className="min-h-[38px] rounded-full bg-[#090909] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+                        className="inline-flex h-[38px] items-center rounded-full bg-[#DC2626] px-5 text-[13px] font-semibold text-white hover:bg-[#B91C1C]"
                       >
                         Confirm Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(false)}
-                        className="min-h-[38px] rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#090909] dark:bg-[#262626] dark:text-white"
+                        className="inline-flex h-[38px] items-center rounded-full bg-[#F2F2F7] px-5 text-[13px] font-semibold text-[#1D1D1F] hover:bg-[#E5E5EA] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]"
                       >
                         Cancel
                       </button>
@@ -211,42 +274,64 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
+        {/* About */}
         <section>
-          <h2 className="font-display text-[13px] font-bold text-[#737373] dark:text-[#B3B3B3]">
+          <h2 className="px-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
             About
           </h2>
-          <div className="mt-2.5 divide-y divide-[#E5E5E5] overflow-hidden rounded-[26px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
-            <div className="flex items-center justify-between px-5 py-4">
-              <span className="font-display text-[14px] font-bold text-[#090909] dark:text-white">
+          <div className="store-card-shadow mt-2 divide-y divide-black/[0.06] overflow-hidden rounded-[22px] bg-white dark:divide-white/[0.08] dark:bg-[#1C1C1E]">
+            <div className="flex min-h-[54px] items-center justify-between px-5 py-3">
+              <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Cloud Store
               </span>
-              <span className="font-mono-tabular text-[12px] font-medium text-[#737373] dark:text-[#A3A3A3]">
+              <span className="font-mono-tabular text-[13px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                 v1.0.0
               </span>
             </div>
             <button
               type="button"
               onClick={() => navigate('/terms-service')}
-              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[58px] w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
             >
-              <span>Terms of Service</span>
-              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#6D6AFF] to-[#4530C9] text-white shadow-xs">
+                  <FileText className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Terms of Service
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
             </button>
             <button
               type="button"
               onClick={() => navigate('/support')}
-              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[58px] w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
             >
-              <span>Support</span>
-              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#D95BFF] to-[#8F24C7] text-white shadow-xs">
+                  <Mail className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Support
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
             </button>
             <button
               type="button"
               onClick={() => navigate('/faq')}
-              className="flex min-h-[54px] w-full items-center justify-between px-5 py-3 text-left font-display text-[14px] font-bold text-[#090909] hover:bg-[#EBEBEB] dark:text-white dark:hover:bg-[#1E1E1E]"
+              className="flex min-h-[58px] w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
             >
-              <span>FAQ</span>
-              <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A3A3A3]" />
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#FF6B4A] to-[#E83B5E] text-white shadow-xs">
+                  <HelpCircle className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                </span>
+                <span className="font-display text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  FAQ
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[#8E8E93]" strokeWidth={2.2} />
             </button>
           </div>
         </section>

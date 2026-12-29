@@ -244,12 +244,12 @@ Deno.serve(async (req: Request) => {
                 updated_at: new Date().toISOString(),
               })
               .eq('id', productId);
-          } else if (mediaType === 'screenshot') {
+          } else if (mediaType === 'screenshot' || mediaType === 'preview') {
             const { data: allShots } = await supabaseAdmin
               .from('product_media')
               .select('id')
               .eq('product_id', productId)
-              .eq('media_type', 'screenshot')
+              .in('media_type', ['screenshot', 'preview'])
               .order('sort_order', { ascending: true })
               .order('created_at', { ascending: true });
 
@@ -833,12 +833,12 @@ Deno.serve(async (req: Request) => {
             .from('products')
             .update({ artwork_url: '', artwork_variant: 'monolith' })
             .eq('id', mediaRow.product_id);
-        } else if (mediaRow.media_type === 'screenshot') {
+        } else if (mediaRow.media_type === 'screenshot' || mediaRow.media_type === 'preview') {
           const { data: remainingShots } = await supabaseAdmin
             .from('product_media')
             .select('id')
             .eq('product_id', mediaRow.product_id)
-            .eq('media_type', 'screenshot')
+            .in('media_type', ['screenshot', 'preview'])
             .order('sort_order', { ascending: true });
           const shotUrls = (remainingShots ?? []).map(
             (s) => `${supabaseUrl}/functions/v1/drive-media?id=${s.id}`
