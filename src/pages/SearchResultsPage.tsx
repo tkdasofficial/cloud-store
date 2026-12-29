@@ -476,19 +476,19 @@ export const SearchResultsPage: React.FC = () => {
 
     return (
       <article key={product.id} className="py-3.5">
-        <div className="flex items-center justify-between gap-3.5">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
           <button
             type="button"
             onClick={() => handleOpenProduct(product.id)}
-            className="group flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
+            className="group flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
           >
-            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center">
+            <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center sm:h-[60px] sm:w-[60px]">
               {product.category === 'books' ? (
-                <div className="store-icon-shadow h-[60px] w-[44px] overflow-hidden rounded-[9px]">
+                <div className="store-icon-shadow h-[54px] w-[40px] overflow-hidden rounded-[9px] sm:h-[60px] sm:w-[44px]">
                   <ProductArtwork product={product} aspect="portrait" compact className="h-full w-full" />
                 </div>
               ) : (
-                <div className="store-icon-shadow h-[60px] w-[60px] overflow-hidden rounded-[15px]">
+                <div className="store-icon-shadow h-[54px] w-[54px] overflow-hidden rounded-[14px] sm:h-[60px] sm:w-[60px] sm:rounded-[15px]">
                   <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
                 </div>
               )}

@@ -17,6 +17,7 @@ interface GetButtonProps {
   product: Product;
   size?: 'compact' | 'dock' | 'normal' | 'hero';
   tone?: 'tonal' | 'solid' | 'glass';
+  fullWidthPair?: boolean;
   onActionClick?: (product: Product) => void;
 }
 
@@ -24,6 +25,7 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
   product,
   size = 'compact',
   tone = 'tonal',
+  fullWidthPair = false,
   onActionClick,
 }) => {
   const { navigate, downloads, purchases, activeDownloads, triggerDownload, cancelDownload } =
@@ -72,25 +74,46 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
 
   // Exact matching dimensions for both percentage progress and CANCEL buttons
   const pairGapClass =
-    size === 'hero' ? 'gap-2.5' : size === 'dock' || size === 'normal' ? 'gap-2' : 'gap-1.5';
-
-  const activePillSizeClass =
     size === 'hero'
-      ? 'h-[40px] w-[112px] text-[13px]'
-      : size === 'normal'
-      ? 'h-[40px] w-[104px] text-[13px]'
+      ? 'gap-2 sm:gap-2.5'
       : size === 'dock'
-      ? 'h-[34px] w-[84px] text-[12px]'
-      : 'h-[30px] w-[72px] text-[11.5px]';
+      ? 'gap-1.5 sm:gap-2'
+      : size === 'normal'
+      ? 'gap-2'
+      : 'gap-1.5';
+
+  const activePillSizeClass = fullWidthPair
+    ? 'h-[30px] w-full min-w-0 text-[10.5px] sm:text-[11px]'
+    : size === 'hero'
+    ? 'h-[36px] w-full min-w-0 text-[12px] sm:h-[40px] sm:w-[112px] sm:flex-none sm:text-[13px]'
+    : size === 'normal'
+    ? 'h-[38px] w-[88px] text-[12px] sm:h-[40px] sm:w-[104px] sm:text-[13px]'
+    : size === 'dock'
+    ? 'h-[32px] w-[72px] text-[11px] sm:h-[34px] sm:w-[84px] sm:text-[12px]'
+    : 'h-[30px] w-[68px] text-[11px] sm:w-[74px] sm:text-[11.5px]';
 
   const idlePillSizeClass =
     size === 'hero'
-      ? 'h-[40px] min-w-[112px] px-7 text-[14px]'
+      ? 'h-[36px] min-w-[96px] px-6 text-[13.5px] sm:h-[40px] sm:min-w-[112px] sm:px-7 sm:text-[14px]'
       : size === 'normal'
-      ? 'h-[40px] min-w-[110px] px-6 text-[14px]'
+      ? 'h-[38px] min-w-[96px] px-5 text-[13.5px] sm:h-[40px] sm:min-w-[110px] sm:px-6 sm:text-[14px]'
       : size === 'dock'
-      ? 'h-[34px] min-w-[84px] px-5 text-[13px]'
-      : 'h-[30px] min-w-[72px] px-4 text-[13px]';
+      ? 'h-[32px] min-w-[72px] px-4 text-[12.5px] sm:h-[34px] sm:min-w-[84px] sm:px-5 sm:text-[13px]'
+      : 'h-[30px] min-w-[68px] px-3.5 text-[12.5px] sm:min-w-[74px] sm:px-4 sm:text-[13px]';
+
+  const wrapperClass = isDownloading
+    ? fullWidthPair
+      ? 'relative flex w-full min-w-0 items-center justify-end'
+      : size === 'hero'
+      ? 'relative flex w-full max-w-[208px] min-w-0 items-center justify-start sm:inline-flex sm:w-auto sm:max-w-none'
+      : 'relative inline-flex shrink-0 items-center justify-end'
+    : 'relative inline-flex shrink-0 items-center justify-end';
+
+  const pairLayoutClass = fullWidthPair
+    ? `grid w-full min-w-0 grid-cols-2 items-center ${pairGapClass}`
+    : size === 'hero'
+    ? `grid w-full min-w-0 grid-cols-2 items-center sm:inline-flex sm:w-auto ${pairGapClass}`
+    : `inline-flex shrink-0 items-center ${pairGapClass}`;
 
   const idleToneClass = isUnavailable
     ? 'bg-black/[0.06] text-[#8E8E93] dark:bg-white/[0.08] dark:text-[#636366]'
@@ -117,20 +140,20 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
 
   return (
     <div
-      className="relative inline-flex shrink-0 items-center"
+      className={wrapperClass}
       onClick={(e) => {
         if (isDownloading) e.stopPropagation();
       }}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="wait" initial={false}>
         {isDownloading ? (
           <motion.div
             key="downloading-pair"
-            initial={{ opacity: 0, scale: 0.92 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-            className={`inline-flex shrink-0 items-center ${pairGapClass}`}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className={`${size === 'hero' ? 'origin-left' : 'origin-right'} ${pairLayoutClass}`}
           >
             {/* Non-pausable live percentage progress pill */}
             <div
@@ -158,11 +181,11 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
             {/* Equal-sized CANCEL button directly on the right */}
             <motion.button
               type="button"
-              initial={{ opacity: 0, x: -8, scale: 0.88 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -8, scale: 0.88 }}
-              transition={{ type: 'spring', stiffness: 480, damping: 30, delay: 0.03 }}
-              whileTap={{ scale: 0.94 }}
+              initial={{ opacity: 0, x: -4 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -4 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1], delay: 0.02 }}
+              whileTap={{ scale: 0.95 }}
               onClick={handleCancel}
               aria-label={`Cancel ${product.name} download`}
               className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-[0.03em] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DC2626] dark:focus-visible:outline-[#FF6B6B] ${activePillSizeClass} ${cancelToneClass}`}
@@ -175,11 +198,11 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
             key="idle-action"
             type="button"
             disabled={isUnavailable}
-            initial={{ opacity: 0, scale: 0.92 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-            whileTap={isUnavailable ? undefined : { scale: 0.94 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            whileTap={isUnavailable ? undefined : { scale: 0.95 }}
             onClick={handleAction}
             aria-label={
               isUnavailable
@@ -188,7 +211,7 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
                 ? `Purchase ${product.name} for ${formatPrice(product.priceCents)}`
                 : `Get ${product.name}`
             }
-            className={`font-mono-tabular relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold tracking-[0.025em] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${idleToneClass} ${idlePillSizeClass}`}
+            className={`font-mono-tabular relative inline-flex shrink-0 ${size === 'hero' ? 'origin-left' : 'origin-right'} items-center justify-center overflow-hidden rounded-full font-bold tracking-[0.025em] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF] ${idleToneClass} ${idlePillSizeClass}`}
           >
             <span className="relative z-10 leading-none">{buttonLabel}</span>
           </motion.button>
@@ -269,20 +292,20 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
             </button>
 
             {/* Iconic Frosted Glass Bottom Dock Bar */}
-            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-3 bg-black/30 px-4 py-3.5 backdrop-blur-xl sm:px-5">
+            <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2.5 bg-black/30 px-3.5 py-3 backdrop-blur-xl sm:gap-3 sm:px-5 sm:py-3.5">
               <button
                 type="button"
                 onClick={() => navigate(`/product/${product.id}`)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] shadow-md ring-1 ring-white/25">
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[11px] shadow-md ring-1 ring-white/25 sm:h-11 sm:w-11 sm:rounded-[12px]">
                   <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-[14.5px] font-semibold leading-tight text-white">
+                  <p className="truncate font-display text-[14px] font-semibold leading-tight text-white sm:text-[14.5px]">
                     {product.name}
                   </p>
-                  <p className="mt-0.5 truncate text-[12px] text-white/75">
+                  <p className="mt-0.5 truncate text-[11.5px] text-white/75 sm:text-[12px]">
                     {product.developerOrAuthor}
                     <span aria-hidden="true"> · </span>
                     <span className="font-mono-tabular">{product.downloadSize}</span>
@@ -306,12 +329,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   showDivider = false,
   onActionClick,
 }) => {
-  const { navigate } = useStore();
+  const { navigate, activeDownloads } = useStore();
+  const isDownloading = activeDownloads[product.id] !== undefined;
 
   // Signature Apple App Store / Google Play Store List Row (no rank numbers)
   if (variant === 'app-row' || variant === 'ranked') {
     return (
-      <div className="group relative flex items-center justify-between gap-3.5 py-2.5">
+      <div className="group relative flex items-center justify-between gap-2.5 py-2.5 sm:gap-3.5">
         <button
           type="button"
           onClick={() => navigate(`/product/${product.id}`)}
@@ -423,11 +447,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
       </button>
 
-      <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-4 pt-2">
-        <span className="font-mono-tabular truncate text-[12.5px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-          {metaDetail}
-        </span>
-        <ProductActionButton product={product} size="compact" tone="tonal" onActionClick={onActionClick} />
+      <div
+        className={`mt-auto flex items-center justify-between gap-2 pt-2 ${
+          variant === 'book' ? 'px-3 pb-3.5 sm:px-4 sm:pb-4' : 'px-4 pb-4'
+        }`}
+      >
+        {!(variant === 'book' && isDownloading) && (
+          <span className="font-mono-tabular truncate text-[12px] font-medium text-[#6E6E73] dark:text-[#98989D] sm:text-[12.5px]">
+            {metaDetail}
+          </span>
+        )}
+        <ProductActionButton
+          product={product}
+          size="compact"
+          tone="tonal"
+          fullWidthPair={variant === 'book'}
+          onActionClick={onActionClick}
+        />
       </div>
     </article>
   );
