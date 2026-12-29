@@ -557,6 +557,52 @@ Deno.serve(async (req: Request) => {
         .ilike('email', email)
         .maybeSingle();
       profileRow = reloadedProfile ?? null;
+
+      // Extra safety net: if auth.users already contained this email (e.g., from Google OAuth)
+      // but the profiles row was somehow absent, hydrate that single profile row instead of failing.
+      if (!profileRow) {
+        const { data: usersList } = await supabaseAdmin.auth.admin.listUsers({
+          page: 1,
+          perPage: 1000,
+        });
+        const existingAuthUser = usersList?.users?.find(
+          (u) => (u.email ?? '').trim().toLowerCase() === email
+        );
+        if (existingAuthUser) {
+          const isExistingAdmin = email === AUTHORIZED_ADMIN_EMAIL;
+          const googleName = String(
+            existingAuthUser.user_metadata?.full_name ??
+              existingAuthUser.user_metadata?.name ??
+              ''
+          )
+            .trim()
+            .replace(/\s+/g, ' ');
+          const consentIso = challenge.terms_consent_at ?? new Date(nowMs).toISOString();
+          const consentVer = challenge.terms_consent_version ?? cfg.termsVersion;
+          await supabaseAdmin.from('profiles').upsert(
+            {
+              id: existingAuthUser.id,
+              email,
+              full_name: googleName || (isExistingAdmin ? 'Administrator' : ''),
+              role: isExistingAdmin ? 'admin' : 'user',
+              verified: true,
+              admin_2fa_required: true,
+              profile_completed: isExistingAdmin || googleName.length >= 2,
+              terms_accepted_at: consentIso,
+              terms_version: consentVer,
+              privacy_accepted_at: consentIso,
+              privacy_version: cfg.privacyVersion,
+            },
+            { onConflict: 'id' }
+          );
+          const { data: recoveredProfile } = await supabaseAdmin
+            .from('profiles')
+            .select('id, email, role, status, status_reason, profile_completed, admin_2fa_required, terms_accepted_at, privacy_accepted_at')
+            .eq('id', existingAuthUser.id)
+            .maybeSingle();
+          profileRow = recoveredProfile ?? null;
+        }
+      }
     } else if (profileRow.role !== 'admin' && profileRow.status === 'suspended') {
       return jsonResponse(req, 403, {
         ok: false,
@@ -834,6 +880,139 @@ Deno.serve(async (req: Request) => {
       fullName,
       dateOfBirth: dob,
       profileCompleted: true,
+    });
+  }
+
+  // ==================== 4. ENSURE OAUTH PROFILE (Single-Account Guarantee) ====================
+  if (action === 'ensure_oauth_profile') {
+    const authHeader = req.headers.get('authorization') ?? '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!jwt) {
+      return jsonResponse(req, 401, { ok: false, error: 'Authentication required.' });
+    }
+
+    const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(jwt);
+    if (userErr || !userData.user) {
+      return jsonResponse(req, 401, { ok: false, error: 'Invalid or expired session.' });
+    }
+
+    const authUser = userData.user;
+    const email = (authUser.email ?? '').trim().toLowerCase();
+    if (!email || !EMAIL_REGEX.test(email)) {
+      return jsonResponse(req, 400, { ok: false, error: 'Verified email address is required.' });
+    }
+
+    const metaName = String(
+      authUser.user_metadata?.full_name ?? authUser.user_metadata?.name ?? ''
+    )
+      .trim()
+      .replace(/\s+/g, ' ');
+    const isAdminEmail = email === AUTHORIZED_ADMIN_EMAIL;
+    const cfg = await getStoreConfigSummary(supabaseAdmin);
+    const nowIso = new Date().toISOString();
+    const termsAccepted = body.termsAccepted === true;
+
+    let { data: profileRow } = await supabaseAdmin
+      .from('profiles')
+      .select(
+        'id, email, full_name, role, status, status_reason, verified, profile_completed, terms_accepted_at, privacy_accepted_at'
+      )
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (!profileRow) {
+      // Check if a profile with this exact email already exists (should not happen when
+      // Supabase identity linking is active, so prevent creating a duplicate profile row).
+      const { data: existingByEmail } = await supabaseAdmin
+        .from('profiles')
+        .select(
+          'id, email, full_name, role, status, status_reason, verified, profile_completed, terms_accepted_at, privacy_accepted_at'
+        )
+        .ilike('email', email)
+        .maybeSingle();
+
+      if (existingByEmail && existingByEmail.id !== authUser.id) {
+        return jsonResponse(req, 409, {
+          ok: false,
+          code: 'account_exists',
+          error:
+            'An account with this email already exists. Please sign in using your email verification code.',
+        });
+      }
+
+      const { error: insertErr } = await supabaseAdmin.from('profiles').upsert(
+        {
+          id: authUser.id,
+          email,
+          full_name: metaName || (isAdminEmail ? 'Administrator' : ''),
+          role: isAdminEmail ? 'admin' : 'user',
+          verified: true,
+          admin_2fa_required: true,
+          profile_completed: isAdminEmail || metaName.length >= 2,
+          ...(termsAccepted
+            ? {
+                terms_accepted_at: nowIso,
+                terms_version: cfg.termsVersion,
+                privacy_accepted_at: nowIso,
+                privacy_version: cfg.privacyVersion,
+              }
+            : {}),
+        },
+        { onConflict: 'id' }
+      );
+
+      if (insertErr) {
+        return jsonResponse(req, 500, { ok: false, error: 'Could not initialize account profile.' });
+      }
+
+      const { data: createdRow } = await supabaseAdmin
+        .from('profiles')
+        .select(
+          'id, email, full_name, role, status, status_reason, verified, profile_completed, terms_accepted_at, privacy_accepted_at'
+        )
+        .eq('id', authUser.id)
+        .maybeSingle();
+      profileRow = createdRow ?? null;
+    } else {
+      if (profileRow.role !== 'admin' && profileRow.status === 'suspended') {
+        return jsonResponse(req, 403, {
+          ok: false,
+          code: 'suspended',
+          error: profileRow.status_reason
+            ? `Account suspended: ${profileRow.status_reason}`
+            : 'This account has been suspended.',
+        });
+      }
+
+      // Preserve existing user profile fields; only backfill empty name, verified flag, and missing consent.
+      const patch: Record<string, unknown> = {};
+      if (!profileRow.verified) patch.verified = true;
+      if (!String(profileRow.full_name ?? '').trim() && metaName) {
+        patch.full_name = metaName;
+      }
+      if (termsAccepted && !profileRow.terms_accepted_at) {
+        patch.terms_accepted_at = nowIso;
+        patch.terms_version = cfg.termsVersion;
+      }
+      if (termsAccepted && !profileRow.privacy_accepted_at) {
+        patch.privacy_accepted_at = nowIso;
+        patch.privacy_version = cfg.privacyVersion;
+      }
+      if (Object.keys(patch).length > 0) {
+        await supabaseAdmin.from('profiles').update(patch).eq('id', authUser.id);
+        if (typeof patch.full_name === 'string') {
+          profileRow.full_name = patch.full_name;
+        }
+      }
+    }
+
+    const isAdmin = profileRow?.role === 'admin' && isAdminEmail;
+    return jsonResponse(req, 200, {
+      ok: true,
+      email,
+      fullName: String(profileRow?.full_name ?? metaName),
+      isAdmin,
+      profileCompleted: isAdmin ? true : Boolean(profileRow?.profile_completed),
     });
   }
 

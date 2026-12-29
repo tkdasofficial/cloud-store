@@ -21,10 +21,8 @@ function calculateAgeFromIso(dateStr: string): number | null {
 }
 
 export const GettingStartedPage: React.FC = () => {
-  const { currentUser, storeConfig, completeUserProfile, navigate } = useStore();
-  const [fullName, setFullName] = useState(
-    currentUser?.profileCompleted ? currentUser.fullName : ''
-  );
+  const { currentUser, storeConfig, pendingOtpChallenge, completeUserProfile, navigate } = useStore();
+  const [fullName, setFullName] = useState(currentUser?.fullName ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(currentUser?.dateOfBirth ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +107,7 @@ export const GettingStartedPage: React.FC = () => {
     <AuthShell
       title="Complete your profile"
       subtitle="Add your name and date of birth."
-      backTo="/auth/verify"
+      backTo={pendingOtpChallenge ? '/auth/verify' : '/auth'}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
