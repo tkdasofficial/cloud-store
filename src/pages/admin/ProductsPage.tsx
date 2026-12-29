@@ -9,6 +9,7 @@ import {
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_SELECT_CLASS,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -38,6 +39,12 @@ export const ProductsPage: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    subCategoryFilter !== 'all' ||
+    searchQuery.trim().length > 0;
 
   const statusTabs = useMemo(
     () => [
@@ -131,6 +138,13 @@ export const ProductsPage: React.FC = () => {
     setDeleteTarget(null);
   };
 
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setTypeFilter('all');
+    setSubCategoryFilter('all');
+    setSearchQuery('');
+  };
+
   return (
     <div className="space-y-5">
       <AdminPageHeader
@@ -168,7 +182,7 @@ export const ProductsPage: React.FC = () => {
               setTypeFilter(e.target.value as 'all' | ProductCategory);
               setSubCategoryFilter('all');
             }}
-            className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+            className={ADMIN_SELECT_CLASS}
           >
             <option value="all">All Types</option>
             <option value="apps">Apps</option>
@@ -181,7 +195,7 @@ export const ProductsPage: React.FC = () => {
             aria-label="Filter by category"
             value={subCategoryFilter}
             onChange={(e) => setSubCategoryFilter(e.target.value)}
-            className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+            className={ADMIN_SELECT_CLASS}
           >
             <option value="all">All Categories</option>
             {subCategories.map((sub) => (
@@ -200,32 +214,39 @@ export const ProductsPage: React.FC = () => {
           title="No matching products"
           description="Try clearing search filters or create a new listing."
           action={
-            <button
-              type="button"
-              onClick={() => navigate('/admin/products/new')}
-              className={ADMIN_BTN_PRIMARY}
-            >
-              Create Product
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hasActiveFilters && (
+                <button type="button" onClick={clearFilters} className={ADMIN_BTN_SUBTLE}>
+                  Clear Filters
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/admin/products/new')}
+                className={ADMIN_BTN_PRIMARY}
+              >
+                Create Product
+              </button>
+            </div>
           }
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {filteredProducts.map((product) => {
               const busy = busyId === product.id;
               return (
                 <article
                   key={product.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
-                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#F2F2F2] dark:bg-[#1E1E1E]">
+                    <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                       <ProductArtwork product={product} aspect="square" className="h-full w-full" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {product.name}
                         </h2>
                         <AdminStatusBadge
@@ -233,15 +254,20 @@ export const ProductsPage: React.FC = () => {
                           emphasis={product.status === 'published' ? 'solid' : 'subtle'}
                         />
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                         <span className="capitalize">{product.category}</span> · {product.subCategory}{' '}
                         · <span className="font-mono-tabular">v{product.version}</span> ·{' '}
-                        <span className="font-mono-tabular font-semibold text-[#090909] dark:text-white">
+                        <span className="font-mono-tabular font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {formatPrice(product.priceCents)}
                         </span>
-                        {product.downloadAvailable
-                          ? ` · ${product.downloadSize}`
-                          : ' · Missing binary'}
+                        {product.downloadAvailable ? (
+                          ` · ${product.downloadSize}`
+                        ) : (
+                          <span className="font-medium text-[#DC2626] dark:text-[#FF6961]">
+                            {' '}
+                            · Missing binary
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -311,7 +337,7 @@ export const ProductsPage: React.FC = () => {
                       aria-label={`Delete ${product.name}`}
                       title="Delete"
                       onClick={() => setDeleteTarget(product)}
-                      className={ADMIN_ICON_BTN}
+                      className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -345,8 +371,8 @@ export const ProductsPage: React.FC = () => {
       >
         {previewProduct && (
           <div className="space-y-5">
-            <div className="flex items-center gap-4 border-b border-[#E5E5E5] pb-4 dark:border-[#242424]">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#F5F5F5] dark:bg-[#1E1E1E]">
+            <div className="flex items-center gap-4 border-b border-black/[0.06] pb-4 dark:border-white/[0.08]">
+              <div className="store-icon-shadow h-14 w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                 <ProductArtwork
                   product={previewProduct}
                   aspect="square"
@@ -356,60 +382,62 @@ export const ProductsPage: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <AdminStatusBadge label={previewProduct.status} emphasis="solid" />
-                  <span className="font-mono-tabular text-[12px] font-bold text-[#090909] dark:text-white">
+                  <span className="font-mono-tabular text-[12.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {formatPrice(previewProduct.priceCents)}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                <p className="mt-1 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                   {previewProduct.developerOrAuthor} · {previewProduct.publisherInfo}
                 </p>
               </div>
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
+              <p className="text-[11.5px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                 Summary
               </p>
-              <p className="mt-1 text-[13px] text-[#090909] dark:text-white">
+              <p className="mt-1 text-[13.5px] text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {previewProduct.shortDescription || '—'}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
+              <p className="text-[11.5px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                 About
               </p>
-              <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+              <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
                 {previewProduct.about || '—'}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 border-t border-[#E5E5E5] pt-4 text-[12px] dark:border-[#242424]">
+            <div className="grid grid-cols-2 gap-4 border-t border-black/[0.06] pt-4 text-[12.5px] dark:border-white/[0.08]">
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Formats</p>
-                <p className="mt-0.5 font-semibold">{previewProduct.formats.join(', ') || '—'}</p>
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Formats</p>
+                <p className="mt-0.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {previewProduct.formats.join(', ') || '—'}
+                </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Platforms</p>
-                <p className="mt-0.5 font-semibold">
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Platforms</p>
+                <p className="mt-0.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {normalizeSupportedPlatforms(previewProduct.platforms).join(', ') || '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Package</p>
-                <p className="font-mono-tabular mt-0.5 truncate font-semibold">
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Package</p>
+                <p className="font-mono-tabular mt-0.5 truncate font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {previewProduct.fileName || 'None uploaded'}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#737373] dark:text-[#8A8A8A]">Updated</p>
-                <p className="font-mono-tabular mt-0.5 font-semibold">
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Updated</p>
+                <p className="font-mono-tabular mt-0.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {formatShortDate(previewProduct.updatedAt)}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-[#E5E5E5] pt-4 dark:border-[#242424]">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => {
@@ -442,6 +470,7 @@ export const ProductsPage: React.FC = () => {
         title={`Delete "${deleteTarget?.name}"?`}
         description="This permanently removes the product from Supabase along with its Google Drive folder and artwork. This action cannot be undone."
         confirmLabel="Delete Product"
+        tone="danger"
         busy={busyId !== null}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}

@@ -8,6 +8,7 @@ import type { AdminOrderRecord, AdminUserDirectoryItem, ProductCategory } from '
 import { formatPrice, toFiniteNumber } from '../../utils/catalog';
 import {
   ADMIN_ICON_BTN,
+  ADMIN_SELECT_CLASS,
   AdminEmptyState,
   AdminErrorBanner,
   AdminLoadingState,
@@ -29,6 +30,13 @@ interface DownloadAnalyticsRow {
   downloaded_at: string;
 }
 
+const CATEGORY_BAR_COLOR: Record<ProductCategory, string> = {
+  apps: 'bg-[#0071E3] dark:bg-[#0A84FF]',
+  games: 'bg-[#FF6B4A] dark:bg-[#FF7B5C]',
+  books: 'bg-[#F59E0B] dark:bg-[#FFB340]',
+  assets: 'bg-[#BF5AF2] dark:bg-[#CA7BFF]',
+};
+
 export const AnalyticsPage: React.FC = () => {
   const { products } = useStore();
 
@@ -41,6 +49,9 @@ export const AnalyticsPage: React.FC = () => {
   const [downloads, setDownloads] = useState<DownloadAnalyticsRow[]>([]);
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [users, setUsers] = useState<AdminUserDirectoryItem[]>([]);
+  const [downloadsOk, setDownloadsOk] = useState(false);
+  const [ordersOk, setOrdersOk] = useState(false);
+  const [usersOk, setUsersOk] = useState(false);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -58,14 +69,35 @@ export const AnalyticsPage: React.FC = () => {
 
     setLoading(false);
 
+    const errors: string[] = [];
+
     if (dlRes.error) {
-      setError(dlRes.error.message);
-      return;
+      setDownloadsOk(false);
+      errors.push(`Downloads: ${dlRes.error.message}`);
+    } else {
+      setDownloads((dlRes.data ?? []) as DownloadAnalyticsRow[]);
+      setDownloadsOk(true);
     }
 
-    setDownloads((dlRes.data ?? []) as DownloadAnalyticsRow[]);
-    if (ordRes.ok && ordRes.data?.orders) setOrders(ordRes.data.orders);
-    if (usrRes.ok && usrRes.data?.users) setUsers(usrRes.data.users);
+    if (ordRes.ok && ordRes.data?.orders) {
+      setOrders(ordRes.data.orders);
+      setOrdersOk(true);
+    } else {
+      setOrdersOk(false);
+      errors.push(`Orders: ${ordRes.error || 'Unable to load orders.'}`);
+    }
+
+    if (usrRes.ok && usrRes.data?.users) {
+      setUsers(usrRes.data.users);
+      setUsersOk(true);
+    } else {
+      setUsersOk(false);
+      errors.push(`Users: ${usrRes.error || 'Unable to load user signups.'}`);
+    }
+
+    if (errors.length > 0) {
+      setError(errors.join(' · '));
+    }
   }, []);
 
   useEffect(() => {
@@ -195,6 +227,11 @@ export const AnalyticsPage: React.FC = () => {
     [categoryPerformance, metricAxis]
   );
 
+  const primaryBarFill =
+    metricAxis === 'revenue'
+      ? 'bg-[#0B8F5F] dark:bg-[#30D158]'
+      : 'bg-[#0071E3] dark:bg-[#0A84FF]';
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -241,7 +278,7 @@ export const AnalyticsPage: React.FC = () => {
             aria-label="Filter analytics by product type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
-            className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:focus:border-white"
+            className={ADMIN_SELECT_CLASS}
           >
             <option value="all">All Types</option>
             <option value="apps">Apps</option>
@@ -261,13 +298,26 @@ export const AnalyticsPage: React.FC = () => {
           <AdminStatStrip
             columns={4}
             items={[
-              { label: 'Completed Downloads', value: scopedDownloads.length },
-              { label: 'Paid Orders', value: scopedOrders.length },
+              {
+                label: 'Completed Downloads',
+                value: downloadsOk ? scopedDownloads.length : '—',
+                accent: 'blue',
+              },
+              {
+                label: 'Paid Orders',
+                value: ordersOk ? scopedOrders.length : '—',
+                accent: 'teal',
+              },
               {
                 label: 'Net Revenue',
-                value: revenueCents > 0 ? formatPrice(revenueCents) : '$0.00',
+                value: ordersOk ? (revenueCents > 0 ? formatPrice(revenueCents) : '$0.00') : '—',
+                accent: 'emerald',
               },
-              { label: 'User Signups', value: scopedSignups.length },
+              {
+                label: 'User Signups',
+                value: usersOk ? scopedSignups.length : '—',
+                accent: 'indigo',
+              },
             ]}
           />
 
@@ -275,10 +325,10 @@ export const AnalyticsPage: React.FC = () => {
             {/* Top Products */}
             <AdminSurface className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                <h2 className="font-display text-[15px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   Top Products
                 </h2>
-                <span className="text-[11px] font-medium capitalize text-[#737373] dark:text-[#8A8A8A]">
+                <span className="text-[11.5px] font-medium capitalize text-[#6E6E73] dark:text-[#98989D]">
                   By {metricAxis}
                 </span>
               </div>
@@ -294,25 +344,25 @@ export const AnalyticsPage: React.FC = () => {
                 <div className="mt-5 space-y-4">
                   {topProducts.map((item) => {
                     const val = metricAxis === 'revenue' ? item.revenue : item.downloads;
-                    const rawPct = val > 0 ? Math.round((val / maxProductValue) * 100) : 0;
-                    const pct = Number.isFinite(rawPct) ? rawPct : 0;
+                    const ratio = val > 0 ? Math.max(0.04, val / maxProductValue) : 0;
+                    const scale = Number.isFinite(ratio) ? Math.min(1, ratio) : 0;
                     return (
                       <div key={item.id}>
-                        <div className="flex items-center justify-between gap-3 text-[12px]">
-                          <span className="truncate font-semibold text-[#090909] dark:text-white">
+                        <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                          <span className="truncate font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                             {item.name}
                           </span>
-                          <span className="font-mono-tabular shrink-0 text-[#737373] dark:text-[#8A8A8A]">
+                          <span className="font-mono-tabular shrink-0 text-[#6E6E73] dark:text-[#98989D]">
                             {item.downloads} dl
                             {item.revenue > 0 ? ` · ${formatPrice(item.revenue)}` : ''}
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#222222]">
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.1]">
                           <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${val > 0 ? Math.max(4, pct) : 0}%` }}
-                            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                            className="h-full rounded-full bg-[#090909] dark:bg-white"
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: scale }}
+                            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                            className={`h-full w-full origin-left rounded-full ${primaryBarFill}`}
                           />
                         </div>
                       </div>
@@ -325,10 +375,10 @@ export const AnalyticsPage: React.FC = () => {
             {/* Category Breakdown */}
             <AdminSurface className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                <h2 className="font-display text-[15px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   Breakdown by Type
                 </h2>
-                <span className="text-[11px] font-medium capitalize text-[#737373] dark:text-[#8A8A8A]">
+                <span className="text-[11.5px] font-medium capitalize text-[#6E6E73] dark:text-[#98989D]">
                   By {metricAxis}
                 </span>
               </div>
@@ -336,28 +386,28 @@ export const AnalyticsPage: React.FC = () => {
               <div className="mt-5 space-y-4">
                 {categoryPerformance.map((row) => {
                   const val = metricAxis === 'revenue' ? row.revenue : row.downloads;
-                  const rawPct = val > 0 ? Math.round((val / maxCategoryValue) * 100) : 0;
-                  const pct = Number.isFinite(rawPct) ? rawPct : 0;
+                  const ratio = val > 0 ? Math.max(0.04, val / maxCategoryValue) : 0;
+                  const scale = Number.isFinite(ratio) ? Math.min(1, ratio) : 0;
                   return (
                     <div key={row.type}>
-                      <div className="flex items-center justify-between gap-3 text-[12px]">
-                        <span className="font-semibold capitalize text-[#090909] dark:text-white">
+                      <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                        <span className="font-semibold capitalize text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {row.type}{' '}
-                          <span className="font-mono-tabular font-normal text-[#737373] dark:text-[#8A8A8A]">
+                          <span className="font-mono-tabular font-normal text-[#6E6E73] dark:text-[#98989D]">
                             · {row.listings}
                           </span>
                         </span>
-                        <span className="font-mono-tabular text-[#737373] dark:text-[#8A8A8A]">
+                        <span className="font-mono-tabular text-[#6E6E73] dark:text-[#98989D]">
                           {row.downloads} dl
                           {row.revenue > 0 ? ` · ${formatPrice(row.revenue)}` : ''}
                         </span>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F2F2F2] dark:bg-[#222222]">
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.1]">
                         <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${val > 0 ? Math.max(4, pct) : 0}%` }}
-                          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                          className="h-full rounded-full bg-[#090909] dark:bg-white"
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: scale }}
+                          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                          className={`h-full w-full origin-left rounded-full ${CATEGORY_BAR_COLOR[row.type]}`}
                         />
                       </div>
                     </div>

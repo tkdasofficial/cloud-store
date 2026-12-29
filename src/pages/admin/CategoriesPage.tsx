@@ -8,6 +8,9 @@ import {
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_INPUT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
+  ADMIN_TOGGLE_CARD_CLASS,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -17,6 +20,7 @@ import {
   AdminPageHeader,
   AdminSegmentedTabs,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
 } from './AdminShared';
 
@@ -133,7 +137,7 @@ export const CategoriesPage: React.FC = () => {
         return;
       }
       if (formDescription.trim() || !formVisible || formOrder !== 0) {
-        await adminApi.updateCategory({
+        const updRes = await adminApi.updateCategory({
           categoryId: createRes.data.categoryId,
           name: createRes.data.normalizedName || formName.trim(),
           productType: formType,
@@ -141,6 +145,16 @@ export const CategoriesPage: React.FC = () => {
           displayOrder: formOrder,
           isVisible: formVisible,
         });
+        if (!updRes.ok) {
+          setSaving(false);
+          showToast(
+            updRes.error || 'Category created, but additional details could not be saved.'
+          );
+          setModalOpen(false);
+          await Promise.all([loadCategories(), refreshAdminLogs()]);
+          reloadCatalog();
+          return;
+        }
       }
       setSaving(false);
       showToast(`Created ${formType} category "${formName.trim()}" with Google Drive folder.`);
@@ -186,7 +200,7 @@ export const CategoriesPage: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleteTarget.productCount > 0) return;
     setDeleting(true);
     const res = await adminApi.deleteCategory(deleteTarget.id);
     setDeleting(false);
@@ -199,6 +213,8 @@ export const CategoriesPage: React.FC = () => {
     await Promise.all([loadCategories(), refreshAdminLogs()]);
     reloadCatalog();
   };
+
+  const deleteBlocked = Boolean(deleteTarget && deleteTarget.productCount > 0);
 
   return (
     <div className="space-y-5">
@@ -224,6 +240,7 @@ export const CategoriesPage: React.FC = () => {
         />
 
         <AdminFilterBar
+          className="sm:w-64 sm:shrink-0"
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search category..."
@@ -244,24 +261,24 @@ export const CategoriesPage: React.FC = () => {
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {filtered.map((item) => (
               <article
                 key={item.id}
-                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <AdminStudioBadge gradient="from-[#F59E0B] to-[#EA580C]" size="sm">
                     <FolderTree className="h-4 w-4" />
-                  </div>
+                  </AdminStudioBadge>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                      <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                         {item.name}
                       </h2>
                       {!item.is_visible && <AdminStatusBadge label="hidden" />}
                     </div>
-                    <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                    <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                       <span className="capitalize">{item.product_type}</span> · {item.productCount}{' '}
                       product{item.productCount === 1 ? '' : 's'}
                       {item.description ? ` · ${item.description}` : ''}
@@ -288,7 +305,7 @@ export const CategoriesPage: React.FC = () => {
                     onClick={() => setDeleteTarget(item)}
                     aria-label={`Delete ${item.name}`}
                     title="Delete"
-                    className={ADMIN_ICON_BTN}
+                    className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -311,16 +328,17 @@ export const CategoriesPage: React.FC = () => {
         open={modalOpen}
         title={editing ? `Edit ${editing.name}` : 'Create Category'}
         onClose={() => setModalOpen(false)}
+        closeDisabled={saving}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Product Type *
             </label>
             <select
               value={formType}
               onChange={(e) => setFormType(e.target.value as ProductCategory)}
-              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className={ADMIN_INPUT_CLASS}
             >
               <option value="apps">Apps</option>
               <option value="games">Games</option>
@@ -330,7 +348,7 @@ export const CategoriesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Category Name *
             </label>
             <input
@@ -339,12 +357,12 @@ export const CategoriesPage: React.FC = () => {
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               placeholder="e.g. Developer Tools"
-              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className={ADMIN_INPUT_CLASS}
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Description
             </label>
             <textarea
@@ -352,31 +370,33 @@ export const CategoriesPage: React.FC = () => {
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Optional description..."
-              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className={ADMIN_TEXTAREA_CLASS}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Display Order
               </label>
               <input
                 type="number"
                 value={formOrder}
                 onChange={(e) => setFormOrder(Number(e.target.value) || 0)}
-                className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
+                className={`${ADMIN_INPUT_CLASS} font-mono-tabular`}
               />
             </div>
 
             <div className="flex items-end">
-              <label className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
-                <span className="text-[12px] font-semibold">Visible</span>
+              <label className={`${ADMIN_TOGGLE_CARD_CLASS} min-h-[42px] w-full`}>
+                <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Visible
+                </span>
                 <input
                   type="checkbox"
                   checked={formVisible}
                   onChange={(e) => setFormVisible(e.target.checked)}
-                  className="h-4 w-4 accent-[#090909] dark:accent-white"
+                  className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                 />
               </label>
             </div>
@@ -385,6 +405,7 @@ export const CategoriesPage: React.FC = () => {
           <div className="flex justify-end gap-2 pt-3">
             <button
               type="button"
+              disabled={saving}
               onClick={() => setModalOpen(false)}
               className={ADMIN_BTN_SUBTLE}
             >
@@ -401,11 +422,13 @@ export const CategoriesPage: React.FC = () => {
         open={Boolean(deleteTarget)}
         title={`Delete "${deleteTarget?.name}"?`}
         description={
-          deleteTarget && deleteTarget.productCount > 0
-            ? `This category currently has ${deleteTarget.productCount} assigned product(s). Deletion is blocked until products are reassigned.`
+          deleteBlocked
+            ? `This category currently has ${deleteTarget?.productCount} assigned product(s). Deletion is blocked until products are reassigned.`
             : 'Remove this category from HEAVEN Cloud Store. Existing Drive folders remain untouched.'
         }
         confirmLabel="Delete Category"
+        confirmDisabled={deleteBlocked}
+        tone="danger"
         busy={deleting}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}

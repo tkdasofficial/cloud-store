@@ -21,11 +21,15 @@ import {
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_INPUT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
+  ADMIN_TOGGLE_CARD_CLASS,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
   AdminPageHeader,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
 } from './AdminShared';
 
@@ -48,6 +52,7 @@ export const CollectionsPage: React.FC = () => {
   const [previewCol, setPreviewCol] = useState<StoreCollection | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StoreCollection | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   const sortedCollections = useMemo(
     () =>
@@ -137,6 +142,7 @@ export const CollectionsPage: React.FC = () => {
       return;
     }
 
+    let createdNew = false;
     let targetCollectionId = editing?.id;
     if (!targetCollectionId) {
       if (!title.trim()) {
@@ -162,6 +168,7 @@ export const CollectionsPage: React.FC = () => {
         showToast(createRes.error || 'Could not initialize collection for artwork upload.');
         return;
       }
+      createdNew = true;
       targetCollectionId = createRes.data.collectionId;
       setEditing({
         id: targetCollectionId,
@@ -182,6 +189,9 @@ export const CollectionsPage: React.FC = () => {
     setUploadingHero(false);
 
     if (!uploadRes.ok || !uploadRes.data?.mediaUrl) {
+      if (createdNew) {
+        reloadCatalog();
+      }
       showToast(uploadRes.error || 'Hero artwork upload failed.');
       return;
     }
@@ -193,11 +203,17 @@ export const CollectionsPage: React.FC = () => {
 
   const handleMove = async (index: number, delta: -1 | 1) => {
     const nextIndex = index + delta;
-    if (nextIndex < 0 || nextIndex >= sortedCollections.length) return;
+    if (reordering || nextIndex < 0 || nextIndex >= sortedCollections.length) return;
     const reordered = [...sortedCollections];
     const [moved] = reordered.splice(index, 1);
     reordered.splice(nextIndex, 0, moved);
-    await adminApi.reorderCollections(reordered.map((c) => c.id));
+    setReordering(true);
+    const res = await adminApi.reorderCollections(reordered.map((c) => c.id));
+    setReordering(false);
+    if (!res.ok) {
+      showToast(res.error || 'Failed to update collection display order.');
+      return;
+    }
     showToast('Updated collection display order.');
     reloadCatalog();
   };
@@ -257,7 +273,7 @@ export const CollectionsPage: React.FC = () => {
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {sortedCollections.map((col, idx) => {
               const assignedCount = products.filter((p) => p.collectionIds.includes(col.id)).length;
               const visible = col.isVisible !== false;
@@ -265,10 +281,10 @@ export const CollectionsPage: React.FC = () => {
               return (
                 <article
                   key={col.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
-                    <div className="h-12 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[#F2F2F2] dark:bg-[#1E1E1E]">
+                    <div className="store-icon-shadow h-12 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                       {col.heroImageUrl ? (
                         <DriveMediaImage
                           src={col.heroImageUrl}
@@ -276,20 +292,22 @@ export const CollectionsPage: React.FC = () => {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="font-mono-tabular flex h-full w-full items-center justify-center text-[11px] font-bold text-[#737373] dark:text-[#808080]">
-                          #{idx + 1}
+                        <div className="flex h-full w-full items-center justify-center">
+                          <AdminStudioBadge gradient="from-[#BF5AF2] to-[#9333EA]" size="sm">
+                            <Layers className="h-4 w-4" />
+                          </AdminStudioBadge>
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {col.title}
                         </h2>
                         {col.featured && <AdminStatusBadge label="featured" emphasis="solid" />}
                         {!visible && <AdminStatusBadge label="hidden" />}
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                         {col.subtitle ? `${col.subtitle} · ` : ''}
                         <span className="capitalize">{col.category || 'all'}</span> · {assignedCount}{' '}
                         product{assignedCount === 1 ? '' : 's'}
@@ -300,7 +318,7 @@ export const CollectionsPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                     <button
                       type="button"
-                      disabled={idx === 0}
+                      disabled={idx === 0 || reordering}
                       aria-label={`Move ${col.title} up`}
                       title="Move up"
                       onClick={() => handleMove(idx, -1)}
@@ -310,7 +328,7 @@ export const CollectionsPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      disabled={idx === sortedCollections.length - 1}
+                      disabled={idx === sortedCollections.length - 1 || reordering}
                       aria-label={`Move ${col.title} down`}
                       title="Move down"
                       onClick={() => handleMove(idx, 1)}
@@ -343,7 +361,7 @@ export const CollectionsPage: React.FC = () => {
                       aria-label={`Delete ${col.title}`}
                       title="Delete"
                       onClick={() => setDeleteTarget(col)}
-                      className={ADMIN_ICON_BTN}
+                      className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -368,12 +386,13 @@ export const CollectionsPage: React.FC = () => {
         open={modalOpen}
         title={editing ? `Edit ${editing.title}` : 'New Collection'}
         onClose={() => setModalOpen(false)}
+        closeDisabled={uploadingHero || saving}
         maxWidthClass="sm:max-w-xl"
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Title *
               </label>
               <input
@@ -382,18 +401,18 @@ export const CollectionsPage: React.FC = () => {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Minimalist Essentials"
-                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+                className={ADMIN_INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Target Scope
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ProductCategory | 'all')}
-                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] dark:border-[#242424] dark:bg-[#090909]"
+                className={ADMIN_INPUT_CLASS}
               >
                 <option value="all">All Storefront</option>
                 <option value="apps">Apps</option>
@@ -405,7 +424,7 @@ export const CollectionsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Subtitle
             </label>
             <input
@@ -413,27 +432,29 @@ export const CollectionsPage: React.FC = () => {
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Curated tools for clean mobile workflows"
-              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className={ADMIN_INPUT_CLASS}
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Description
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+              className={ADMIN_TEXTAREA_CLASS}
             />
           </div>
 
           {/* Hero Banner Upload */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 dark:border-[#242424] dark:bg-[#191919]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-3.5 dark:border-white/[0.08] dark:bg-[#2C2C2E]">
             <div className="min-w-0">
-              <p className="text-[12px] font-bold">Hero Artwork (WebP / PNG / JPG)</p>
-              <p className="truncate text-[11px] text-[#737373] dark:text-[#808080]">
+              <p className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                Hero Artwork (WebP / PNG / JPG)
+              </p>
+              <p className="truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                 {heroImageUrl
                   ? 'Drive banner attached'
                   : 'Auto-converted to WebP & stored in Google Drive'}
@@ -453,42 +474,46 @@ export const CollectionsPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
-              <span className="text-[12px] font-semibold">Featured Shelf</span>
+            <label className={ADMIN_TOGGLE_CARD_CLASS}>
+              <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                Featured Shelf
+              </span>
               <input
                 type="checkbox"
                 checked={featured}
                 onChange={(e) => setFeatured(e.target.checked)}
-                className="h-4 w-4 accent-[#090909] dark:accent-white"
+                className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
               />
             </label>
-            <label className="flex min-h-[42px] cursor-pointer items-center justify-between rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
-              <span className="text-[12px] font-semibold">Visible Publicly</span>
+            <label className={ADMIN_TOGGLE_CARD_CLASS}>
+              <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                Visible Publicly
+              </span>
               <input
                 type="checkbox"
                 checked={isVisible}
                 onChange={(e) => setIsVisible(e.target.checked)}
-                className="h-4 w-4 accent-[#090909] dark:accent-white"
+                className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
               />
             </label>
           </div>
 
           {/* Product Picker */}
           <div>
-            <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <p className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Assigned Products ({selectedProductIds.length})
             </p>
-            <div className="mt-2 max-h-48 divide-y divide-[#F0F0F0] overflow-y-auto rounded-[18px] border border-[#E5E5E5] dark:divide-[#202020] dark:border-[#242424]">
+            <div className="mt-2 max-h-48 divide-y divide-black/[0.06] overflow-y-auto rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 dark:divide-white/[0.08] dark:border-white/[0.1] dark:bg-[#2C2C2E]/60">
               {products.map((p) => {
                 const checked = selectedProductIds.includes(p.id);
                 return (
                   <label
                     key={p.id}
-                    className="flex min-h-[40px] cursor-pointer items-center justify-between px-4 hover:bg-[#F5F5F5] dark:hover:bg-[#1E1E1E]"
+                    className="flex min-h-[42px] cursor-pointer items-center justify-between px-4 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
                   >
-                    <span className="truncate pr-2 text-[12px] font-medium">
+                    <span className="truncate pr-2 text-[12.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {p.name}{' '}
-                      <span className="font-normal text-[#737373] dark:text-[#808080]">
+                      <span className="font-normal capitalize text-[#6E6E73] dark:text-[#98989D]">
                         · {p.category}
                       </span>
                     </span>
@@ -496,7 +521,7 @@ export const CollectionsPage: React.FC = () => {
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleProductAssign(p.id)}
-                      className="h-4 w-4 shrink-0 accent-[#090909] dark:accent-white"
+                      className="h-4 w-4 shrink-0 accent-[#0071E3] dark:accent-[#0A84FF]"
                     />
                   </label>
                 );
@@ -507,12 +532,13 @@ export const CollectionsPage: React.FC = () => {
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={uploadingHero || saving}
               onClick={() => setModalOpen(false)}
               className={ADMIN_BTN_SUBTLE}
             >
               Cancel
             </button>
-            <button type="submit" disabled={saving} className={ADMIN_BTN_PRIMARY}>
+            <button type="submit" disabled={saving || uploadingHero} className={ADMIN_BTN_PRIMARY}>
               {saving ? 'Saving...' : 'Save Collection'}
             </button>
           </div>
@@ -529,7 +555,7 @@ export const CollectionsPage: React.FC = () => {
         {previewCol && (
           <div className="space-y-4">
             {previewCol.heroImageUrl && (
-              <div className="aspect-[16/9] overflow-hidden rounded-[18px] bg-[#1E1E1E]">
+              <div className="aspect-[16/9] overflow-hidden rounded-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                 <DriveMediaImage
                   src={previewCol.heroImageUrl}
                   alt={previewCol.title}
@@ -537,16 +563,16 @@ export const CollectionsPage: React.FC = () => {
                 />
               </div>
             )}
-            <p className="text-[13px] leading-relaxed text-[#525252] dark:text-[#B3B3B3]">
+            <p className="text-[13.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
               {previewCol.description || 'No editorial description added.'}
             </p>
-            <div className="border-t border-[#E5E5E5] pt-4 dark:border-[#242424]">
-              <p className="text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
+            <div className="border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
+              <p className="text-[11.5px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                 Products in Collection
               </p>
-              <div className="mt-2 divide-y divide-[#F0F0F0] rounded-[18px] border border-[#E5E5E5] dark:divide-[#202020] dark:border-[#242424]">
+              <div className="mt-2 divide-y divide-black/[0.06] rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/50 dark:divide-white/[0.08] dark:border-white/[0.1] dark:bg-[#2C2C2E]/50">
                 {products.filter((p) => p.collectionIds.includes(previewCol.id)).length === 0 ? (
-                  <p className="px-4 py-4 text-[12px] text-[#737373] dark:text-[#808080]">
+                  <p className="px-4 py-4 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                     No products assigned yet.
                   </p>
                 ) : (
@@ -555,10 +581,12 @@ export const CollectionsPage: React.FC = () => {
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between px-4 py-2.5 text-[12px]"
+                        className="flex items-center justify-between px-4 py-2.5 text-[12.5px]"
                       >
-                        <span className="font-semibold">{p.name}</span>
-                        <span className="text-[#737373] capitalize dark:text-[#808080]">
+                        <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          {p.name}
+                        </span>
+                        <span className="capitalize text-[#6E6E73] dark:text-[#98989D]">
                           {p.category}
                         </span>
                       </div>
@@ -575,6 +603,7 @@ export const CollectionsPage: React.FC = () => {
         title={`Delete "${deleteTarget?.title}"?`}
         description="Removes this collection shelf and unlinks it from assigned products."
         confirmLabel="Delete Collection"
+        tone="danger"
         busy={busyId !== null}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}

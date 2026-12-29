@@ -1,6 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Cloud, Plus, RefreshCw, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Cloud,
+  FileWarning,
+  Flag,
+  Layers,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { adminApi } from '../../services/adminApi';
 import type { AdminOrderRecord, DriveReconcileReport, ProductReportItem } from '../../types/store';
@@ -9,9 +18,11 @@ import {
   ADMIN_BTN_PRIMARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  AdminErrorBanner,
   AdminPageHeader,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
@@ -37,38 +48,60 @@ export const DashboardPage: React.FC = () => {
   const [reconcileReport, setReconcileReport] = useState<DriveReconcileReport | null>(null);
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [reports, setReports] = useState<ProductReportItem[]>([]);
-  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const [ordersState, setOrdersState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reportsState, setReportsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadDashboardData = useCallback(async () => {
+    setFetchError(null);
+    setOrdersState('loading');
+    setReportsState('loading');
+
+    const [driveRes, ordersRes, modRes] = await Promise.all([
+      verifyDriveConnection(),
+      adminApi.listOrders(),
+      adminApi.listModerationData(),
+    ]);
+
+    setDriveStatus({
+      checked: true,
+      connected: driveRes.ok,
+      accountEmail: driveRes.accountEmail ?? null,
+    });
+
+    const errors: string[] = [];
+
+    if (ordersRes.ok && ordersRes.data?.orders) {
+      setOrders(ordersRes.data.orders);
+      setOrdersState('ready');
+    } else {
+      setOrdersState('error');
+      errors.push(ordersRes.error || 'Could not load order totals.');
+    }
+
+    if (modRes.ok && modRes.data?.reports) {
+      setReports(modRes.data.reports);
+      setReportsState('ready');
+    } else {
+      setReportsState('error');
+      errors.push(modRes.error || 'Could not load moderation reports.');
+    }
+
+    if (errors.length > 0) {
+      setFetchError(errors.join(' '));
+    }
+  }, [verifyDriveConnection]);
 
   useEffect(() => {
     let active = true;
-    verifyDriveConnection().then((res) => {
+    (async () => {
       if (!active) return;
-      setDriveStatus({
-        checked: true,
-        connected: res.ok,
-        accountEmail: res.accountEmail ?? null,
-      });
-    });
-
-    adminApi.listOrders().then((res) => {
-      if (!active) return;
-      if (res.ok && res.data?.orders) {
-        setOrders(res.data.orders);
-      }
-      setOrdersLoaded(true);
-    });
-
-    adminApi.listModerationData().then((res) => {
-      if (!active) return;
-      if (res.ok && res.data?.reports) {
-        setReports(res.data.reports);
-      }
-    });
-
+      await loadDashboardData();
+    })();
     return () => {
       active = false;
     };
-  }, [verifyDriveConnection]);
+  }, [loadDashboardData]);
 
   const metrics = useMemo(() => {
     const published = products.filter((p) => p.status === 'published').length;
@@ -82,7 +115,9 @@ export const DashboardPage: React.FC = () => {
       (acc, o) => acc + Math.max(0, toFiniteNumber(o.priceCents, 0)),
       0
     );
-    const openReports = reports.filter((r) => r.status === 'open' || r.status === 'reviewing').length;
+    const openReports = reports.filter(
+      (r) => r.status === 'open' || r.status === 'reviewing'
+    ).length;
 
     return {
       total: products.length,
@@ -93,10 +128,17 @@ export const DashboardPage: React.FC = () => {
       users: users.length,
       downloads: downloads.length,
       paidOrdersCount: paidOrders.length,
-      revenueLabel: ordersLoaded ? (revenueCents > 0 ? formatPrice(revenueCents) : '$0.00') : '—',
-      openReports,
+      revenueLabel:
+        ordersState === 'ready' ? (revenueCents > 0 ? formatPrice(revenueCents) : '$0.00') : '—',
+      revenueHint:
+        ordersState === 'ready'
+          ? `${paidOrders.length} paid`
+          : ordersState === 'error'
+          ? 'Unavailable'
+          : 'Loading...',
+      openReportsLabel: reportsState === 'ready' ? String(openReports) : '—',
     };
-  }, [downloads.length, orders, ordersLoaded, products, reports, users.length]);
+  }, [downloads.length, orders, ordersState, products, reports, reportsState, users.length]);
 
   const handleSyncDrive = async () => {
     setReconciling(true);
@@ -127,18 +169,45 @@ export const DashboardPage: React.FC = () => {
         }
       />
 
+      {fetchError && <AdminErrorBanner message={fetchError} onRetry={loadDashboardData} />}
+
       <AdminStatStrip
         columns={6}
         items={[
-          { label: 'Catalog', value: metrics.total, onClick: () => navigate('/admin/products') },
-          { label: 'Published', value: metrics.published, onClick: () => navigate('/admin/products') },
-          { label: 'In Review', value: metrics.drafts, onClick: () => navigate('/admin/products') },
-          { label: 'Archived', value: metrics.unpublished, onClick: () => navigate('/admin/products') },
-          { label: 'Accounts', value: metrics.users, onClick: () => navigate('/admin/users') },
+          {
+            label: 'Catalog',
+            value: metrics.total,
+            accent: 'blue',
+            onClick: () => navigate('/admin/products'),
+          },
+          {
+            label: 'Published',
+            value: metrics.published,
+            accent: 'emerald',
+            onClick: () => navigate('/admin/products'),
+          },
+          {
+            label: 'In Review',
+            value: metrics.drafts,
+            accent: 'amber',
+            onClick: () => navigate('/admin/products'),
+          },
+          {
+            label: 'Archived',
+            value: metrics.unpublished,
+            onClick: () => navigate('/admin/products'),
+          },
+          {
+            label: 'Accounts',
+            value: metrics.users,
+            accent: 'indigo',
+            onClick: () => navigate('/admin/users'),
+          },
           {
             label: 'Revenue',
             value: metrics.revenueLabel,
-            hint: `${metrics.paidOrdersCount} paid`,
+            hint: metrics.revenueHint,
+            accent: 'emerald',
             onClick: () => navigate('/admin/orders'),
           },
         ]}
@@ -148,14 +217,14 @@ export const DashboardPage: React.FC = () => {
         {/* Left Column: Storage & Attention Queues */}
         <div className="space-y-4 lg:col-span-7">
           <AdminSurface>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4 dark:border-[#222222]">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <AdminStudioBadge gradient="from-[#06B6D4] to-[#0284C7]">
                   <Cloud className="h-4 w-4" />
-                </div>
+                </AdminStudioBadge>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
-                    <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                    <h2 className="font-display text-[15px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                       Google Drive Storage
                     </h2>
                     <AdminStatusBadge
@@ -169,7 +238,7 @@ export const DashboardPage: React.FC = () => {
                       emphasis="solid"
                     />
                   </div>
-                  <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                  <p className="mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                     {driveStatus.accountEmail
                       ? `${driveStatus.accountEmail} · ${metrics.downloads} downloads`
                       : `${metrics.downloads} recorded downloads`}
@@ -191,13 +260,14 @@ export const DashboardPage: React.FC = () => {
             <AnimatePresence>
               {reconcileReport && (
                 <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden border-b border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#222222] dark:bg-[#181818]"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="border-b border-black/[0.06] bg-[#0071E3]/[0.05] dark:border-white/[0.08] dark:bg-[#0A84FF]/[0.1]"
                 >
                   <div className="flex items-center justify-between gap-3 px-5 py-3 text-[12px]">
-                    <span className="font-mono-tabular text-[#090909] dark:text-white">
+                    <span className="font-mono-tabular text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {reconcileReport.totalProducts} checked ·{' '}
                       {reconcileReport.repairedProductFoldersOrJson.length} repaired ·{' '}
                       {reconcileReport.missingDriveBinaries.length} missing binaries ·{' '}
@@ -217,78 +287,90 @@ export const DashboardPage: React.FC = () => {
             </AnimatePresence>
 
             {/* Attention Queue Rows */}
-            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1E1E1E]">
-              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
-                    Drafts &amp; Pending Review
-                  </p>
-                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
-                    Listings awaiting completion or publication approval
-                  </p>
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/products')}
+                className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <AdminStudioBadge gradient="from-[#F59E0B] to-[#EA580C]" size="sm">
+                    <Layers className="h-4 w-4" />
+                  </AdminStudioBadge>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      Drafts &amp; Pending Review
+                    </p>
+                    <p className="truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
+                      Listings awaiting completion or publication approval
+                    </p>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {metrics.drafts}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Open drafts queue"
-                    onClick={() => navigate('/admin/products')}
-                    className={ADMIN_ICON_BTN}
-                  >
+                  <span className={ADMIN_ICON_BTN}>
                     <ArrowUpRight className="h-4 w-4" />
-                  </button>
+                  </span>
                 </div>
-              </div>
+              </button>
 
-              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
-                    Missing Release Packages
-                  </p>
-                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
-                    Products without an active downloadable build
-                  </p>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/files')}
+                className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <AdminStudioBadge gradient="from-[#FF6B4A] to-[#EF4444]" size="sm">
+                    <FileWarning className="h-4 w-4" />
+                  </AdminStudioBadge>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      Missing Release Packages
+                    </p>
+                    <p className="truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
+                      Products without an active downloadable build
+                    </p>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {metrics.missingBinaries}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Inspect missing packages"
-                    onClick={() => navigate('/admin/files')}
-                    className={ADMIN_ICON_BTN}
-                  >
+                  <span className={ADMIN_ICON_BTN}>
                     <ArrowUpRight className="h-4 w-4" />
-                  </button>
+                  </span>
                 </div>
-              </div>
+              </button>
 
-              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-[#090909] dark:text-white">
-                    Open Moderation Reports
-                  </p>
-                  <p className="text-[12px] text-[#737373] dark:text-[#8A8A8A]">
-                    Submitted listing issues and review flags
-                  </p>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/reports')}
+                className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <AdminStudioBadge gradient="from-[#F43F5E] to-[#E11D48]" size="sm">
+                    <Flag className="h-4 w-4" />
+                  </AdminStudioBadge>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      Open Moderation Reports
+                    </p>
+                    <p className="truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
+                      Submitted listing issues and review flags
+                    </p>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="font-mono-tabular text-[15px] font-bold text-[#090909] dark:text-white">
-                    {metrics.openReports}
+                  <span className="font-mono-tabular text-[15px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {metrics.openReportsLabel}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Open moderation queue"
-                    onClick={() => navigate('/admin/reports')}
-                    className={ADMIN_ICON_BTN}
-                  >
+                  <span className={ADMIN_ICON_BTN}>
                     <ArrowUpRight className="h-4 w-4" />
-                  </button>
+                  </span>
                 </div>
-              </div>
+              </button>
             </div>
           </AdminSurface>
         </div>
@@ -296,35 +378,35 @@ export const DashboardPage: React.FC = () => {
         {/* Right Column: Recent Activity */}
         <div className="lg:col-span-5">
           <AdminSurface>
-            <div className="flex items-center justify-between border-b border-[#E5E5E5] px-5 py-4 dark:border-[#222222]">
-              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+            <div className="flex items-center justify-between border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
+              <h2 className="font-display text-[15px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Recent Activity
               </h2>
-              <span className="font-mono-tabular text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <span className="font-mono-tabular text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                 {adminLogs.length} events
               </span>
             </div>
 
             {adminLogs.length === 0 ? (
-              <p className="px-5 py-10 text-center text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <p className="px-5 py-10 text-center text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                 No administrative actions recorded yet.
               </p>
             ) : (
-              <div className="divide-y divide-[#F0F0F0] dark:divide-[#1E1E1E]">
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                 {adminLogs.slice(0, 8).map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717]"
+                    className="flex items-start justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-semibold text-[#090909] dark:text-white">
+                      <p className="truncate text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                         {log.action} · {log.targetName}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="mt-0.5 truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                         {log.actorEmail}
                       </p>
                     </div>
-                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                    <span className="font-mono-tabular shrink-0 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                       {formatShortDateTime(log.timestamp)}
                     </span>
                   </div>

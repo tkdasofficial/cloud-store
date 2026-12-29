@@ -41,15 +41,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   };
 
   const renderNavSections = (layoutSuffix: string) => (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {ADMIN_NAV_GROUPS.map((group) => {
         const groupItems = ADMIN_NAV_ITEMS.filter((item) => item.group === group);
         return (
           <div key={group}>
-            <p className="px-3.5 text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73] dark:text-[#8E8E93]">
               {group}
             </p>
-            <div className="mt-1.5 space-y-1">
+            <div className="mt-1.5 space-y-0.5">
               {groupItems.map((item) => {
                 const Icon = item.icon;
                 const active = isAdminNavActive(item, pathname);
@@ -59,23 +59,26 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     type="button"
                     onClick={() => handleSelectNav(item.path)}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative flex min-h-[40px] w-full items-center gap-2.5 rounded-full px-3.5 text-left text-[13px] font-semibold transition-colors ${
+                    className={`relative flex min-h-[40px] w-full items-center gap-2.5 rounded-[12px] px-2.5 text-left text-[13px] font-semibold transition-colors ${
                       active
-                        ? 'text-white dark:text-[#090909]'
-                        : 'text-[#525252] hover:bg-[#F5F5F5] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:bg-[#1E1E1E] dark:hover:text-white'
+                        ? 'text-[#0071E3] dark:text-[#0A84FF]'
+                        : 'text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:bg-white/[0.06] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId={`admin-nav-${layoutSuffix}`}
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                        className="absolute inset-0 rounded-full bg-[#090909] dark:bg-white"
+                        className="absolute inset-0 rounded-[12px] bg-[#0071E3]/[0.1] dark:bg-[#0A84FF]/[0.16]"
                       />
                     )}
-                    <Icon
-                      className="relative z-10 h-4 w-4 shrink-0"
-                      strokeWidth={active ? 2.2 : 1.85}
-                    />
+                    <span
+                      className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-gradient-to-br text-white shadow-xs transition-opacity ${
+                        item.iconGradient
+                      } ${active ? 'opacity-100' : 'opacity-90'}`}
+                    >
+                      <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    </span>
                     <span className="relative z-10 truncate whitespace-nowrap">{item.label}</span>
                   </button>
                 );
@@ -88,55 +91,58 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#090909] dark:bg-[#090909] dark:text-white">
+    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       <div className="flex min-h-screen w-full">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-[#E5E5E5] lg:bg-white dark:lg:border-[#202020] dark:lg:bg-[#0E0E0E]">
-          <div className="flex h-16 items-center px-4">
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-black/[0.07] lg:bg-white/95 dark:lg:border-white/[0.08] dark:lg:bg-[#1C1C1E]">
+          <div className="flex h-16 items-center px-5">
             <button
               type="button"
               onClick={() => navigate('/admin/dashboard')}
-              className="inline-flex min-h-[38px] items-center gap-2 rounded-full px-3 text-left transition-colors hover:bg-[#F5F5F5] dark:hover:bg-[#1B1B1B]"
+              className="inline-flex min-h-[38px] items-center rounded-lg text-left transition-opacity hover:opacity-80"
             >
-              <span className="font-display text-[15px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white">
+              <span className="font-display text-[17px] font-bold tracking-[-0.03em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Cloud Store
               </span>
             </button>
           </div>
 
-          <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto px-3 py-2">
+          <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto px-3 py-2 no-scrollbar">
             {renderNavSections('desktop')}
           </nav>
 
-          <div className="border-t border-[#E5E5E5] px-5 py-3.5 dark:border-[#202020]">
-            <p className="truncate text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-              {currentUser?.email}
+          <div className="border-t border-black/[0.06] px-5 py-3.5 dark:border-white/[0.08]">
+            <p className="truncate text-[12px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+              {currentUser?.email || 'Administrator'}
             </p>
           </div>
         </aside>
 
         {/* Main Workspace */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Single-Row Top Bar */}
-          <header className="sticky top-0 z-30 border-b border-[#E5E5E5] bg-[#FAFAFA]/90 backdrop-blur-md dark:border-[#202020] dark:bg-[#090909]/90 pt-safe">
+          {/* Clean Single-Row Frosted Top Bar */}
+          <header className="store-glass sticky top-0 z-30 border-b border-black/[0.07] dark:border-white/[0.08] pt-safe">
             <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
               <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
                   aria-label="Open Admin menu"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#090909] ring-1 ring-[#E5E5E5] hover:bg-[#F5F5F5] dark:bg-[#161616] dark:text-white dark:ring-[#262626] dark:hover:bg-[#222222] lg:hidden"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#1D1D1F] transition-colors hover:bg-black/[0.09] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16] lg:hidden"
                 >
                   <Menu className="h-4 w-4" />
                 </button>
-                <div className="flex min-w-0 items-center gap-2 text-[13px]">
-                  <span className="hidden text-[#737373] dark:text-[#808080] sm:inline">
+                <div className="flex min-w-0 items-center gap-2 text-[13.5px]">
+                  <span className="hidden whitespace-nowrap text-[#6E6E73] dark:text-[#98989D] sm:inline">
                     {activeGroup}
                   </span>
-                  <span aria-hidden="true" className="hidden text-[#A3A3A3] dark:text-[#525252] sm:inline">
+                  <span
+                    aria-hidden="true"
+                    className="hidden text-[#C7C7CC] dark:text-[#48484A] sm:inline"
+                  >
                     /
                   </span>
-                  <span className="font-display truncate font-bold text-[#090909] dark:text-white">
+                  <span className="font-display truncate whitespace-nowrap font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {pageTitle}
                   </span>
                 </div>
@@ -146,7 +152,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                 <button
                   type="button"
                   onClick={() => navigate('/apps')}
-                  className={`${ADMIN_BTN_PRIMARY} min-h-[38px] px-4`}
+                  className={`${ADMIN_BTN_PRIMARY} min-h-[36px] px-4`}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Storefront</span>
@@ -155,7 +161,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                   type="button"
                   onClick={signOut}
                   aria-label="Sign Out"
-                  className={`${ADMIN_BTN_SUBTLE} min-h-[38px] px-4`}
+                  className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-4`}
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Sign Out</span>
@@ -163,33 +169,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               </div>
             </div>
           </header>
-
-          {/* Compact Mobile Navigation Strip */}
-          <div className="border-b border-[#E5E5E5] bg-white dark:border-[#202020] dark:bg-[#0E0E0E] lg:hidden">
-            <nav
-              aria-label="Quick admin sections"
-              className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 no-scrollbar sm:px-8"
-            >
-              {ADMIN_NAV_ITEMS.map((item) => {
-                const active = isAdminNavActive(item, pathname);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.path)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                        : 'bg-[#F5F5F5] text-[#525252] hover:bg-[#EBEBEB] dark:bg-[#191919] dark:text-[#A3A3A3]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
             <motion.div
@@ -219,36 +198,36 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }}
               onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+              className="fixed inset-0 bg-black/45 backdrop-blur-[3px]"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E5E5E5] bg-white dark:border-[#242424] dark:bg-[#0E0E0E]"
+              className="relative z-10 flex h-full w-72 max-w-[84vw] flex-col border-r border-black/[0.08] bg-white dark:border-white/[0.08] dark:bg-[#1C1C1E]"
             >
-              <div className="flex h-16 items-center justify-between border-b border-[#E5E5E5] px-4 dark:border-[#202020]">
-                <div className="flex items-center gap-2 px-2">
-                  <span className="font-display text-[15px] font-bold tracking-[-0.025em] text-[#090909] dark:text-white">
-                    Cloud Store
-                  </span>
-                </div>
+              <div className="flex h-16 items-center justify-between border-b border-black/[0.06] px-5 dark:border-white/[0.08]">
+                <span className="font-display text-[17px] font-bold tracking-[-0.03em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Cloud Store
+                </span>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Close Admin menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F2] text-[#090909] hover:bg-[#E5E5E5] dark:bg-[#222222] dark:text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] text-[#515154] transition-colors hover:bg-black/[0.1] dark:bg-white/[0.12] dark:text-[#A1A1A6]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <nav className="flex-1 overflow-y-auto px-3 py-4">{renderNavSections('mobile')}</nav>
+              <nav className="flex-1 overflow-y-auto px-3 py-4 no-scrollbar">
+                {renderNavSections('mobile')}
+              </nav>
 
-              <div className="border-t border-[#E5E5E5] px-5 py-3.5 dark:border-[#202020]">
-                <p className="truncate text-[11px] font-medium text-[#737373] dark:text-[#808080]">
-                  {currentUser?.email}
+              <div className="border-t border-black/[0.06] px-5 py-3.5 dark:border-white/[0.08]">
+                <p className="truncate text-[12px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                  {currentUser?.email || 'Administrator'}
                 </p>
               </div>
             </motion.aside>

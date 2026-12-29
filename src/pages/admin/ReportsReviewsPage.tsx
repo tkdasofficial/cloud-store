@@ -8,6 +8,9 @@ import {
   ADMIN_BTN_PRIMARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_INPUT_CLASS,
+  ADMIN_SELECT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
   AdminConfirmDialog,
   AdminDrawerModal,
   AdminEmptyState,
@@ -18,6 +21,7 @@ import {
   AdminSegmentedTabs,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
@@ -174,10 +178,18 @@ export const ReportsReviewsPage: React.FC = () => {
       <AdminStatStrip
         columns={4}
         items={[
-          { label: 'Total Reports', value: reports.length },
-          { label: 'Open / Reviewing', value: openCount },
-          { label: 'Total Reviews', value: reviews.length },
-          { label: 'Hidden / Flagged', value: flaggedReviews },
+          { label: 'Total Reports', value: reports.length, accent: 'blue' },
+          {
+            label: 'Open / Reviewing',
+            value: openCount,
+            accent: openCount > 0 ? 'rose' : 'emerald',
+          },
+          { label: 'Total Reviews', value: reviews.length, accent: 'indigo' },
+          {
+            label: 'Hidden / Flagged',
+            value: flaggedReviews,
+            accent: flaggedReviews > 0 ? 'amber' : undefined,
+          },
         ]}
       />
 
@@ -195,6 +207,7 @@ export const ReportsReviewsPage: React.FC = () => {
         />
 
         <AdminFilterBar
+          className="flex-1 sm:justify-end"
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search product, reporter, details..."
@@ -208,7 +221,7 @@ export const ReportsReviewsPage: React.FC = () => {
                   e.target.value as 'all' | 'open' | 'reviewing' | 'resolved' | 'dismissed'
                 )
               }
-              className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+              className={ADMIN_SELECT_CLASS}
             >
               <option value="all">All Reports</option>
               <option value="open">Open</option>
@@ -223,7 +236,7 @@ export const ReportsReviewsPage: React.FC = () => {
               onChange={(e) =>
                 setReviewStatusFilter(e.target.value as 'all' | 'published' | 'hidden' | 'flagged')
               }
-              className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+              className={ADMIN_SELECT_CLASS}
             >
               <option value="all">All Reviews</option>
               <option value="published">Published</option>
@@ -244,19 +257,19 @@ export const ReportsReviewsPage: React.FC = () => {
           />
         ) : (
           <AdminSurface>
-            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {filteredReports.map((r) => (
                 <article
                   key={r.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <AdminStudioBadge gradient="from-[#F43F5E] to-[#E11D48]" size="sm">
                       <Flag className="h-4 w-4" />
-                    </div>
+                    </AdminStudioBadge>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {r.productName}
                         </h2>
                         <AdminStatusBadge
@@ -264,10 +277,10 @@ export const ReportsReviewsPage: React.FC = () => {
                           emphasis={r.status === 'open' ? 'solid' : 'subtle'}
                         />
                       </div>
-                      <p className="mt-0.5 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                      <p className="mt-0.5 line-clamp-1 text-[12.5px] text-[#515154] dark:text-[#A1A1A6]">
                         {r.details}
                       </p>
-                      <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="font-mono-tabular mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                         By {r.reporter_email} · {formatShortDateTime(r.created_at)}
                       </p>
                     </div>
@@ -292,22 +305,22 @@ export const ReportsReviewsPage: React.FC = () => {
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {filteredReviews.map((rv) => (
               <article
                 key={rv.id}
-                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <AdminStudioBadge gradient="from-[#F59E0B] to-[#EA580C]" size="sm">
                     <Star className="h-4 w-4 fill-current" />
-                  </div>
+                  </AdminStudioBadge>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                      <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                         {rv.productName}
                       </h2>
-                      <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                      <span className="font-mono-tabular text-[12px] font-semibold text-[#C25E00] dark:text-[#FFB340]">
                         {toFiniteNumber(rv.rating, 0)}/5
                       </span>
                       <AdminStatusBadge
@@ -315,11 +328,11 @@ export const ReportsReviewsPage: React.FC = () => {
                         emphasis={rv.status === 'flagged' ? 'solid' : 'subtle'}
                       />
                     </div>
-                    <p className="mt-0.5 line-clamp-1 text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                    <p className="mt-0.5 line-clamp-1 text-[12.5px] text-[#515154] dark:text-[#A1A1A6]">
                       {rv.title ? `${rv.title} — ` : ''}
                       {rv.body}
                     </p>
-                    <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                    <p className="font-mono-tabular mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                       {rv.user_name} ({rv.user_email}) · {formatShortDateTime(rv.created_at)}
                     </p>
                   </div>
@@ -338,7 +351,7 @@ export const ReportsReviewsPage: React.FC = () => {
                     aria-label="Delete review"
                     title="Delete review"
                     onClick={() => setDeleteReviewTarget(rv)}
-                    className={ADMIN_ICON_BTN}
+                    className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -355,15 +368,16 @@ export const ReportsReviewsPage: React.FC = () => {
         title={selectedReport?.productName || 'Report'}
         subtitle={selectedReport ? `Reported by ${selectedReport.reporter_email}` : ''}
         onClose={() => setSelectedReport(null)}
+        closeDisabled={savingModeration}
       >
         {selectedReport && (
           <form onSubmit={handleSaveReport} className="space-y-4">
-            <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 text-[13px] leading-relaxed text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
+            <div className="rounded-2xl bg-[#F5F5F7] p-4 text-[13.5px] leading-relaxed text-[#1D1D1F] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]">
               {selectedReport.details}
             </div>
 
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Resolution Status
               </label>
               <select
@@ -373,7 +387,7 @@ export const ReportsReviewsPage: React.FC = () => {
                     e.target.value as 'open' | 'reviewing' | 'resolved' | 'dismissed'
                   )
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className={ADMIN_INPUT_CLASS}
               >
                 <option value="open">Open</option>
                 <option value="reviewing">Reviewing</option>
@@ -383,7 +397,7 @@ export const ReportsReviewsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Admin Resolution Note
               </label>
               <textarea
@@ -391,13 +405,14 @@ export const ReportsReviewsPage: React.FC = () => {
                 value={reportNoteInput}
                 onChange={(e) => setReportNoteInput(e.target.value)}
                 placeholder="Document findings or action taken..."
-                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className={ADMIN_TEXTAREA_CLASS}
               />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={savingModeration}
                 onClick={() => setSelectedReport(null)}
                 className={ADMIN_BTN_SUBTLE}
               >
@@ -421,16 +436,17 @@ export const ReportsReviewsPage: React.FC = () => {
             : ''
         }
         onClose={() => setSelectedReview(null)}
+        closeDisabled={savingModeration}
       >
         {selectedReview && (
           <form onSubmit={handleSaveReview} className="space-y-4">
-            <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 text-[13px] leading-relaxed text-[#090909] dark:border-[#262626] dark:bg-[#181818] dark:text-white">
+            <div className="rounded-2xl bg-[#F5F5F7] p-4 text-[13.5px] leading-relaxed text-[#1D1D1F] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]">
               {selectedReview.title && <p className="font-bold">{selectedReview.title}</p>}
               <p className="mt-1">{selectedReview.body}</p>
             </div>
 
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Visibility Status
               </label>
               <select
@@ -438,7 +454,7 @@ export const ReportsReviewsPage: React.FC = () => {
                 onChange={(e) =>
                   setReviewStatusInput(e.target.value as 'published' | 'hidden' | 'flagged')
                 }
-                className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className={ADMIN_INPUT_CLASS}
               >
                 <option value="published">Published</option>
                 <option value="hidden">Hidden</option>
@@ -447,20 +463,21 @@ export const ReportsReviewsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 Moderation Note
               </label>
               <textarea
                 rows={2}
                 value={reviewNoteInput}
                 onChange={(e) => setReviewNoteInput(e.target.value)}
-                className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+                className={ADMIN_TEXTAREA_CLASS}
               />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={savingModeration}
                 onClick={() => setSelectedReview(null)}
                 className={ADMIN_BTN_SUBTLE}
               >
@@ -479,6 +496,7 @@ export const ReportsReviewsPage: React.FC = () => {
         title="Delete customer review?"
         description="Permanently removes this review from the product page and moderation queue."
         confirmLabel="Delete Review"
+        tone="danger"
         busy={savingModeration}
         onCancel={() => setDeleteReviewTarget(null)}
         onConfirm={handleConfirmDeleteReview}

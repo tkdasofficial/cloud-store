@@ -23,6 +23,7 @@ import {
   AdminSegmentedTabs,
   AdminStatStrip,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
@@ -161,6 +162,10 @@ export const FilesMediaPage: React.FC = () => {
   };
 
   const latestAudit = audits[0];
+  const latestMissingCount = latestAudit
+    ? toFiniteNumber(latestAudit.missing_binaries_count, 0) +
+      toFiniteNumber(latestAudit.missing_media_count, 0)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -183,15 +188,13 @@ export const FilesMediaPage: React.FC = () => {
       <AdminStatStrip
         columns={4}
         items={[
-          { label: 'Public Artwork', value: media.length },
-          { label: 'Release Binaries', value: versions.length },
-          { label: 'Tracked Storage', value: formatBytesReadable(totalBytes) },
+          { label: 'Public Artwork', value: media.length, accent: 'blue' },
+          { label: 'Release Binaries', value: versions.length, accent: 'teal' },
+          { label: 'Tracked Storage', value: formatBytesReadable(totalBytes), accent: 'indigo' },
           {
             label: 'Missing Files',
-            value: latestAudit
-              ? toFiniteNumber(latestAudit.missing_binaries_count, 0) +
-                toFiniteNumber(latestAudit.missing_media_count, 0)
-              : '—',
+            value: latestMissingCount !== null ? latestMissingCount : '—',
+            accent: latestMissingCount && latestMissingCount > 0 ? 'rose' : 'emerald',
           },
         ]}
       />
@@ -212,6 +215,7 @@ export const FilesMediaPage: React.FC = () => {
 
         {tab !== 'audits' && (
           <AdminFilterBar
+            className="sm:w-64 sm:shrink-0"
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Filter filename, product, ID..."
@@ -229,7 +233,7 @@ export const FilesMediaPage: React.FC = () => {
           />
         ) : (
           <AdminSurface>
-            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {filteredMedia.map((m) => {
                 const check = verifiedResults[m.id];
                 const linkedName = m.productId
@@ -240,10 +244,10 @@ export const FilesMediaPage: React.FC = () => {
                 return (
                   <article
                     key={m.id}
-                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#F2F2F2] dark:bg-[#1E1E1E]">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                         <DriveMediaImage
                           src={m.url}
                           alt={m.fileName}
@@ -252,7 +256,7 @@ export const FilesMediaPage: React.FC = () => {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">
+                          <p className="truncate text-[13.5px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                             {m.fileName}
                           </p>
                           {check && (
@@ -262,7 +266,7 @@ export const FilesMediaPage: React.FC = () => {
                             />
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                        <p className="mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                           {linkedName} · <span className="capitalize">{m.mediaType}</span> ·{' '}
                           <span className="font-mono-tabular">
                             {formatBytesReadable(m.fileSizeBytes)}
@@ -285,7 +289,7 @@ export const FilesMediaPage: React.FC = () => {
                         onClick={() => setDeleteMediaTarget(m)}
                         aria-label={`Delete ${m.fileName}`}
                         title="Delete"
-                        className={ADMIN_ICON_BTN}
+                        className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -304,22 +308,22 @@ export const FilesMediaPage: React.FC = () => {
           />
         ) : (
           <AdminSurface>
-            <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {filteredBinaries.map((v) => {
                 const check = verifiedResults[v.id];
                 const prodName = productNameMap.get(v.product_id) || v.product_id;
                 return (
                   <article
                     key={v.id}
-                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <AdminStudioBadge gradient="from-[#06B6D4] to-[#0284C7]" size="sm">
                         <HardDrive className="h-4 w-4" />
-                      </div>
+                      </AdminStudioBadge>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <p className="truncate text-[13px] font-bold text-[#090909] dark:text-white">
+                          <p className="truncate text-[13.5px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                             {v.file_name}
                           </p>
                           <AdminStatusBadge
@@ -333,7 +337,7 @@ export const FilesMediaPage: React.FC = () => {
                             />
                           )}
                         </div>
-                        <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                        <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                           {prodName} · v{v.version} · {v.file_format} · {v.file_size_label} ·{' '}
                           {v.status}
                         </p>
@@ -361,7 +365,7 @@ export const FilesMediaPage: React.FC = () => {
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {audits.map((a) => {
               const missingBinaries = toFiniteNumber(a.missing_binaries_count, 0);
               const missingMedia = toFiniteNumber(a.missing_media_count, 0);
@@ -371,25 +375,25 @@ export const FilesMediaPage: React.FC = () => {
               return (
                 <article key={a.id} className="px-5 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-[13px] font-bold text-[#090909] dark:text-white">
+                    <div className="flex items-center gap-2.5 text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {missingCount > 0 ? (
-                        <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626] dark:text-[#EF4444]" />
+                        <ShieldAlert className="h-4 w-4 shrink-0 text-[#DC2626] dark:text-[#FF6961]" />
                       ) : (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A] dark:text-[#22C55E]" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0B8F5F] dark:text-[#30D158]" />
                       )}
                       <span className="font-mono-tabular">
                         {totalProducts} products · {repairedCount} repaired · {missingBinaries}{' '}
                         missing binaries · {missingMedia} missing media
                       </span>
                     </div>
-                    <span className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                    <span className="font-mono-tabular text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                       {formatShortDateTime(a.created_at)}
                     </span>
                   </div>
 
                   {(a.report.missingDriveBinaries.length > 0 ||
                     a.report.missingDriveMedia.length > 0) && (
-                    <div className="mt-2.5 space-y-1 border-t border-[#F0F0F0] pt-2.5 text-[12px] font-medium text-[#525252] dark:border-[#1F1F1F] dark:text-[#B3B3B3]">
+                    <div className="mt-3 space-y-1 border-t border-black/[0.06] pt-2.5 text-[12px] font-medium text-[#515154] dark:border-white/[0.08] dark:text-[#A1A1A6]">
                       {a.report.missingDriveBinaries.map((mb, i) => (
                         <p key={`mb-${i}`}>
                           Missing binary: {mb.fileName} (v{mb.version})
@@ -412,6 +416,7 @@ export const FilesMediaPage: React.FC = () => {
         title={`Remove "${deleteMediaTarget?.fileName}"?`}
         description="Deletes this artwork from Google Drive and updates the product listing."
         confirmLabel="Remove File"
+        tone="danger"
         busy={deleting}
         onCancel={() => setDeleteMediaTarget(null)}
         onConfirm={handleConfirmDeleteMedia}

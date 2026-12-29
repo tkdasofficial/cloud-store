@@ -14,7 +14,7 @@ import { AnalyticsPage } from './AnalyticsPage';
 import { ReportsReviewsPage } from './ReportsReviewsPage';
 import { AdminSecurityPage } from './AdminSecurityPage';
 import { StoreSettingsPage } from './StoreSettingsPage';
-import { AdminEmptyState } from './AdminShared';
+import { ADMIN_BTN_PRIMARY, AdminEmptyState } from './AdminShared';
 
 export const AdminRouter: React.FC<{ pathname: string }> = ({ pathname }) => {
   const { navigate } = useStore();
@@ -72,7 +72,7 @@ export const AdminRouter: React.FC<{ pathname: string }> = ({ pathname }) => {
           <button
             type="button"
             onClick={() => navigate('/admin/dashboard')}
-            className="min-h-[40px] rounded-full bg-[#090909] px-5 text-[12px] font-semibold text-white hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
+            className={ADMIN_BTN_PRIMARY}
           >
             Return to Dashboard
           </button>

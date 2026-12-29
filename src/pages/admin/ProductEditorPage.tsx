@@ -52,6 +52,10 @@ import {
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_INPUT_CLASS,
+  ADMIN_SELECT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
+  ADMIN_TOGGLE_CARD_CLASS,
   AdminSegmentedTabs,
   AdminStatusBadge,
   AdminSurface,
@@ -165,6 +169,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
   const [guidelinesConfirmed, setGuidelinesConfirmed] = useState<boolean>(
     () => existingProduct?.status === 'published'
   );
+  const [priceText, setPriceText] = useState<string>(() => {
+    const cents = Math.max(0, toFiniteNumber(existingProduct?.priceCents, 0));
+    return cents === 0 ? '0' : (cents / 100).toFixed(2);
+  });
   const hydratedProductIdRef = useRef<string | null>(existingProduct?.id ?? null);
 
   useEffect(() => {
@@ -193,6 +201,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         formats: detectedFormats,
         platforms: detectedPlatforms,
       });
+      const hydratedCents = Math.max(0, toFiniteNumber(existingProduct.priceCents, 0));
+      setPriceText(hydratedCents === 0 ? '0' : (hydratedCents / 100).toFixed(2));
       if (existingProduct.downloadAvailable && existingProduct.fileName) {
         setAutoVersionNote(
           `Detected .${ext.toLowerCase() || 'bin'} (${(detectedPlatforms ?? []).join(', ')}) · v${existingProduct.version} (Code ${vCode})`
@@ -393,7 +403,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         setFormErrors(check.errors);
         return;
       }
-      if (!candidate.downloadAvailable && !activeProductId) {
+      if (!candidate.downloadAvailable) {
         setFormErrors(['Upload a build file in Step 2 (Build & Version) before publishing.']);
         setStep(2);
         return;
@@ -707,13 +717,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     4: canPublish && form.status === 'published',
   };
 
-  const inputCls =
-    'mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:text-white dark:focus:border-white';
+  const inputCls = ADMIN_INPUT_CLASS;
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-24">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] pb-4 dark:border-[#222222]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] pb-4 dark:border-white/[0.08]">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -725,12 +734,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <h1 className="font-display truncate text-[20px] font-bold tracking-[-0.02em] text-[#090909] dark:text-white">
+              <h1 className="font-display truncate text-[20px] font-bold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {activeProductId ? form.name || 'Edit Product' : 'New Product'}
               </h1>
               <AdminStatusBadge label={form.status || 'draft'} emphasis="solid" />
             </div>
-            <p className="font-mono-tabular truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+            <p className="font-mono-tabular truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
               Step {step} of 4 · {EDITOR_STEPS[step - 1].title}
               {activeProductId ? ` · ${activeProductId.slice(0, 12)}` : ''}
             </p>
@@ -753,7 +762,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       {/* Capsule Stepper */}
       <nav
         aria-label="Editor steps"
-        className="flex items-center gap-1.5 overflow-x-auto rounded-full border border-[#E5E5E5] bg-[#F5F5F5] p-1 no-scrollbar dark:border-[#242424] dark:bg-[#141414]"
+        className="flex items-center gap-1.5 overflow-x-auto rounded-full bg-black/[0.05] p-1 no-scrollbar dark:bg-white/[0.08]"
       >
         {EDITOR_STEPS.map((item) => {
           const active = step === item.number;
@@ -763,26 +772,26 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               key={item.number}
               type="button"
               onClick={() => setStep(item.number)}
-              className={`relative flex min-h-[38px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[12px] font-semibold transition-colors ${
+              className={`relative flex min-h-[38px] flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition-colors ${
                 active
-                  ? 'text-white dark:text-[#090909]'
-                  : 'text-[#525252] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:text-white'
+                  ? 'text-[#1D1D1F] dark:text-[#F5F5F7]'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="editor-step-pill"
                   transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                  className="absolute inset-0 rounded-full bg-[#090909] dark:bg-white"
+                  className="absolute inset-0 rounded-full bg-white shadow-sm dark:bg-[#2C2C2E]"
                 />
               )}
               <span
                 className={`font-mono-tabular relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
                   active
-                    ? 'bg-white/20 text-white dark:bg-[#090909]/15 dark:text-[#090909]'
+                    ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
                     : completed
-                    ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                    : 'bg-[#E5E5E5] text-[#525252] dark:bg-[#242424] dark:text-[#A3A3A3]'
+                    ? 'bg-[#0B8F5F] text-white dark:bg-[#30D158] dark:text-[#04210F]'
+                    : 'bg-black/[0.08] text-[#515154] dark:bg-white/[0.12] dark:text-[#A1A1A6]'
                 }`}
               >
                 {completed ? <Check className="h-3 w-3" /> : item.number}
@@ -796,7 +805,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       {formErrors.length > 0 && (
         <div
           role="alert"
-          className="rounded-[18px] border border-[#DC2626]/30 bg-[#FEF2F2] p-4 text-[12px] font-medium text-[#991B1B] dark:border-[#EF4444]/30 dark:bg-[#2A1414] dark:text-[#FCA5A5]"
+          className="rounded-[18px] bg-[#EF4444]/10 p-4 text-[12.5px] font-medium text-[#B91C1C] dark:bg-[#EF4444]/18 dark:text-[#FCA5A5]"
         >
           <ul className="list-disc space-y-1 pl-4">
             {formErrors.map((err) => (
@@ -817,15 +826,17 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           {/* STEP 1: BASIC INFO */}
           {step === 1 && (
             <div className="space-y-5">
-              <div className="border-b border-[#F0F0F0] pb-3 dark:border-[#1F1F1F]">
-                <h2 className="font-display text-[17px] font-bold">1. Basic Info</h2>
-                <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <div className="border-b border-black/[0.06] pb-3 dark:border-white/[0.08]">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  1. Basic Info
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                   Listing title, type classification, and storefront summary.
                 </p>
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                   App or Game Name *
                 </label>
                 <input
@@ -839,7 +850,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Category *
                   </label>
                   <AdminSegmentedTabs
@@ -851,7 +862,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Subcategory *
                   </label>
                   <select
@@ -870,7 +881,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                   New Subcategory Folder (Optional)
                 </label>
                 <div className="mt-1.5 flex gap-2">
@@ -879,7 +890,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     value={inlineCategoryName}
                     onChange={(e) => setInlineCategoryName(e.target.value)}
                     placeholder={`Create new ${activeCategoryType} folder...`}
-                    className="min-h-[42px] min-w-0 flex-1 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:focus:border-white"
+                    className={`${ADMIN_INPUT_CLASS} mt-0 min-w-0 flex-1`}
                   />
                   <button
                     type="button"
@@ -894,7 +905,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                   Short Summary *
                 </label>
                 <input
@@ -907,7 +918,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                   Description *
                 </label>
                 <textarea
@@ -915,7 +926,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   value={form.about ?? ''}
                   onChange={(e) => setForm((p) => ({ ...p, about: e.target.value }))}
                   placeholder="Describe key features, gameplay or capabilities, and how it works..."
-                  className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-4 text-[13px] text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#090909] dark:text-white dark:focus:border-white"
+                  className={ADMIN_TEXTAREA_CLASS}
                 />
               </div>
             </div>
@@ -924,9 +935,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           {/* STEP 2: BUILD & VERSION */}
           {step === 2 && (
             <div className="space-y-5">
-              <div className="border-b border-[#F0F0F0] pb-3 dark:border-[#1F1F1F]">
-                <h2 className="font-display text-[17px] font-bold">2. Build &amp; Version</h2>
-                <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <div className="border-b border-black/[0.06] pb-3 dark:border-white/[0.08]">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  2. Build &amp; Version
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                   {(activeCategoryType === 'apps' || activeCategoryType === 'games')
                     ? 'Select a target platform to preview its formats, then upload a build for automatic detection.'
                     : 'Upload one file — format and version metadata detect automatically and sync to Google Drive.'}
@@ -937,7 +950,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               <div className="space-y-2.5">
                 {(activeCategoryType === 'apps' || activeCategoryType === 'games') && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                    <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                       Target Platform
                     </label>
                     <div className="flex flex-wrap gap-1.5">
@@ -952,8 +965,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                             onClick={() => togglePlatform(platform)}
                             className={`min-h-[34px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
                               selected
-                                ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#191919] dark:text-[#B3B3B3]'
+                                ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                                : 'bg-black/[0.05] text-[#515154] hover:bg-black/[0.09] dark:bg-white/[0.09] dark:text-[#A1A1A6] dark:hover:bg-white/[0.14]'
                             }`}
                           >
                             {platform}
@@ -964,8 +977,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 rounded-full border border-[#E5E5E5] bg-[#FAFAFA] px-3.5 py-1.5 dark:border-[#242424] dark:bg-[#181818]">
-                  <span className="shrink-0 text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
+                <div className="flex items-center gap-2 rounded-full bg-[#F5F5F7] px-3.5 py-2 dark:bg-[#2C2C2E]">
+                  <span className="shrink-0 text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                     Formats
                   </span>
                   <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar">
@@ -978,8 +991,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                           key={fmt}
                           className={`font-mono-tabular inline-flex min-h-[24px] shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold ${
                             detectedMatch
-                              ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                              : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#262626] dark:bg-[#121212] dark:text-[#A3A3A3]'
+                              ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                              : 'bg-white text-[#515154] dark:bg-[#1C1C1E] dark:text-[#A1A1A6]'
                           }`}
                         >
                           .{fmt.toLowerCase()}
@@ -991,11 +1004,11 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               {/* 2. Build Upload Bar */}
-              <div className="space-y-3 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#181818]">
+              <div className="space-y-3 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-4 dark:border-white/[0.08] dark:bg-[#2C2C2E]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[13px] font-bold">
+                      <p className="text-[13.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                         {form.fileName
                           ? `${form.fileName}${form.downloadSize && form.downloadSize !== 'Pending upload' ? ` (${form.downloadSize})` : ''}`
                           : 'No build file uploaded yet'}
@@ -1007,7 +1020,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         />
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                    <p className="mt-0.5 text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                       {form.downloadAvailable || form.fileName
                         ? 'Format & platform auto-detected and stored in Google Drive.'
                         : 'Select any supported file; system auto-detects format, version & platform.'}
@@ -1038,22 +1051,24 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 {autoVersionNote && (
-                  <p className="font-mono-tabular text-[11px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <p className="font-mono-tabular text-[11.5px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     {autoVersionNote}
                   </p>
                 )}
 
                 {packageProgress !== null && Number.isFinite(packageProgress) && (
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#262626]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
                     <div
-                      className="h-full rounded-full bg-[#090909] transition-all duration-150 dark:bg-white"
-                      style={{ width: `${Math.min(100, Math.max(0, packageProgress))}%` }}
+                      className="h-full w-full origin-left rounded-full bg-[#0071E3] transition-transform duration-150 dark:bg-[#0A84FF]"
+                      style={{
+                        transform: `scaleX(${Math.min(1, Math.max(0, packageProgress / 100))})`,
+                      }}
                     />
                   </div>
                 )}
 
                 {packageError && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E5E5] pt-2.5 text-[12px] font-medium text-[#DC2626] dark:border-[#262626] dark:text-[#FCA5A5]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-[12px] font-medium text-[#DC2626] dark:border-white/[0.08] dark:text-[#FF6961]">
                     <span>{packageError}</span>
                     {lastPackageFile && (
                       <button
@@ -1072,7 +1087,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               {/* 3. Version Name & Version Code */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Version Name *
                   </label>
                   <input
@@ -1092,7 +1107,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Version Code *
                   </label>
                   <input
@@ -1118,7 +1133,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               <div>
-                <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                   Release Notes
                 </label>
                 <input
@@ -1135,16 +1150,18 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           {/* STEP 3: STORE LISTING */}
           {step === 3 && (
             <div className="space-y-5">
-              <div className="border-b border-[#F0F0F0] pb-3 dark:border-[#1F1F1F]">
-                <h2 className="font-display text-[17px] font-bold">3. Store Listing</h2>
-                <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <div className="border-b border-black/[0.06] pb-3 dark:border-white/[0.08]">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  3. Store Listing
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                   Artwork, screenshots, pricing, and storefront placement.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Developer / Studio Name *
                   </label>
                   <input
@@ -1159,7 +1176,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Publisher Name
                   </label>
                   <input
@@ -1173,8 +1190,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               {/* App Icon Upload */}
-              <div className="flex flex-wrap items-center gap-4 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#181818]">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[16px] bg-white dark:bg-[#121212]">
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-4 dark:border-white/[0.08] dark:bg-[#2C2C2E]">
+                <div className="store-icon-shadow h-16 w-16 shrink-0 overflow-hidden rounded-[16px] bg-white dark:bg-[#1C1C1E]">
                   <ProductArtwork
                     product={previewProductModel}
                     aspect="square"
@@ -1183,7 +1200,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <p className="text-[13px] font-semibold">
+                  <p className="text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {form.artworkUrl ? 'App icon uploaded' : 'App Icon (.png, .webp, .jpg, .svg)'}
                   </p>
                   <label className={`${ADMIN_BTN_PRIMARY} min-h-[38px] cursor-pointer px-4`}>
@@ -1204,10 +1221,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                    <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                       Screenshots &amp; Visual Media
                     </label>
-                    <p className="text-[11px] text-[#737373] dark:text-[#808080]">
+                    <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                       Screenshot &amp; Preview images appear in the horizontal scrolling gallery. Supports WebP, PNG &amp; JPG.
                     </p>
                   </div>
@@ -1218,7 +1235,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                       onChange={(e) =>
                         setGalleryType(e.target.value as 'screenshot' | 'preview' | 'promotional')
                       }
-                      className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[12px] font-semibold dark:border-[#242424] dark:bg-[#090909]"
+                      className={ADMIN_SELECT_CLASS}
                     >
                       <option value="screenshot">Screenshot</option>
                       <option value="preview">Preview</option>
@@ -1243,7 +1260,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
 
                 {mediaItems.length === 0 ? (
-                  <p className="rounded-[18px] border border-dashed border-[#E5E5E5] px-4 py-6 text-center text-[12px] text-[#737373] dark:border-[#242424] dark:text-[#808080]">
+                  <p className="rounded-2xl border border-dashed border-black/[0.12] px-4 py-6 text-center text-[12.5px] text-[#6E6E73] dark:border-white/[0.14] dark:text-[#98989D]">
                     No screenshots uploaded yet.
                   </p>
                 ) : (
@@ -1251,9 +1268,9 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     {mediaItems.map((item) => (
                       <div
                         key={item.id}
-                        className="w-[260px] shrink-0 snap-start overflow-hidden rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] dark:border-[#242424] dark:bg-[#181818]"
+                        className="w-[260px] shrink-0 snap-start overflow-hidden rounded-2xl border border-black/[0.07] bg-[#F5F5F7] dark:border-white/[0.08] dark:bg-[#2C2C2E]"
                       >
-                        <div className="aspect-[16/9] bg-[#1E1E1E]">
+                        <div className="aspect-[16/9] bg-black/[0.08] dark:bg-black/40">
                           <DriveMediaImage
                             src={item.url}
                             alt={item.fileName}
@@ -1262,8 +1279,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                         </div>
                         <div className="flex items-center justify-between gap-2 p-3">
                           <div className="min-w-0">
-                            <p className="truncate text-[12px] font-semibold">{item.fileName}</p>
-                            <p className="font-mono-tabular text-[11px] capitalize text-[#737373] dark:text-[#808080]">
+                            <p className="truncate text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                              {item.fileName}
+                            </p>
+                            <p className="font-mono-tabular text-[11px] capitalize text-[#6E6E73] dark:text-[#98989D]">
                               {item.mediaType} · {formatBytesReadable(item.fileSizeBytes)}
                             </p>
                           </div>
@@ -1272,7 +1291,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                             disabled={mediaUploading === item.id}
                             onClick={() => handleDeleteMedia(item)}
                             aria-label={`Remove ${item.fileName}`}
-                            className={ADMIN_ICON_BTN}
+                            className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1284,26 +1303,34 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
               </div>
 
               {/* Pricing & Placement */}
-              <div className="grid grid-cols-1 gap-4 border-t border-[#F0F0F0] pt-4 dark:border-[#1F1F1F] sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 border-t border-black/[0.06] pt-4 dark:border-white/[0.08] sm:grid-cols-2">
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Price (USD, 0 = Free)
                   </label>
                   <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={(Math.max(0, toFiniteNumber(form.priceCents, 0)) / 100).toFixed(2)}
+                    type="text"
+                    inputMode="decimal"
+                    value={priceText}
                     onChange={(e) => {
-                      const usd = Math.max(0, toFiniteNumber(e.target.value, 0));
-                      setForm((p) => ({ ...p, priceCents: Math.round(usd * 100) }));
+                      const raw = e.target.value;
+                      if (!/^\d*\.?\d{0,2}$/.test(raw)) return;
+                      setPriceText(raw);
+                      const parsed = raw === '' || raw === '.' ? 0 : Number.parseFloat(raw);
+                      const safeUsd = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+                      setForm((p) => ({ ...p, priceCents: Math.round(safeUsd * 100) }));
                     }}
+                    onBlur={() => {
+                      const cents = Math.max(0, toFiniteNumber(form.priceCents, 0));
+                      setPriceText(cents === 0 ? '0' : (cents / 100).toFixed(2));
+                    }}
+                    placeholder="0.00"
                     className={`font-mono-tabular ${inputCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Search Keywords (comma-separated)
                   </label>
                   <input
@@ -1323,30 +1350,34 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-2 sm:col-span-2">
-                  <label className="flex min-h-[42px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
-                    <span className="text-[12px] font-semibold">Featured Listing</span>
+                <div className="flex flex-wrap gap-2.5 sm:col-span-2">
+                  <label className={`${ADMIN_TOGGLE_CARD_CLASS} flex-1`}>
+                    <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      Featured Listing
+                    </span>
                     <input
                       type="checkbox"
                       checked={Boolean(form.featured)}
                       onChange={(e) => setForm((p) => ({ ...p, featured: e.target.checked }))}
-                      className="h-4 w-4 accent-[#090909] dark:accent-white"
+                      className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                     />
                   </label>
-                  <label className="flex min-h-[42px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 dark:border-[#242424] dark:bg-[#090909]">
-                    <span className="text-[12px] font-semibold">Popular / Highlighted</span>
+                  <label className={`${ADMIN_TOGGLE_CARD_CLASS} flex-1`}>
+                    <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      Popular / Highlighted
+                    </span>
                     <input
                       type="checkbox"
                       checked={Boolean(form.popular)}
                       onChange={(e) => setForm((p) => ({ ...p, popular: e.target.checked }))}
-                      className="h-4 w-4 accent-[#090909] dark:accent-white"
+                      className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                     />
                   </label>
                 </div>
 
                 {collections.length > 0 && (
                   <div className="sm:col-span-2">
-                    <p className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                    <p className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                       Collections
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1359,8 +1390,8 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                             onClick={() => toggleCollection(col.id)}
                             className={`min-h-[34px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
                               checked
-                                ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                                : 'border border-[#E5E5E5] bg-white text-[#525252] hover:bg-[#F5F5F5] dark:border-[#242424] dark:bg-[#191919] dark:text-[#B3B3B3]'
+                                ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                                : 'bg-black/[0.05] text-[#515154] hover:bg-black/[0.09] dark:bg-white/[0.09] dark:text-[#A1A1A6] dark:hover:bg-white/[0.14]'
                             }`}
                           >
                             {col.title}
@@ -1377,15 +1408,17 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
           {/* STEP 4: REVIEW & PUBLISH */}
           {step === 4 && (
             <div className="space-y-5">
-              <div className="border-b border-[#F0F0F0] pb-3 dark:border-[#1F1F1F]">
-                <h2 className="font-display text-[17px] font-bold">4. Review &amp; Publish</h2>
-                <p className="mt-0.5 text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+              <div className="border-b border-black/[0.06] pb-3 dark:border-white/[0.08]">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  4. Review &amp; Publish
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
                   Verify release readiness, confirm distribution guidelines, and publish live.
                 </p>
               </div>
 
-              <div className="flex items-center gap-4 border-b border-[#F0F0F0] pb-4 dark:border-[#1F1F1F]">
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#F5F5F5] dark:bg-[#1E1E1E]">
+              <div className="flex items-center gap-4 border-b border-black/[0.06] pb-4 dark:border-white/[0.08]">
+                <div className="store-icon-shadow h-14 w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#F5F5F7] dark:bg-[#2C2C2E]">
                   <ProductArtwork
                     product={previewProductModel}
                     aspect="square"
@@ -1393,16 +1426,18 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-bold">{previewProductModel.name}</p>
-                  <p className="truncate text-[12px] text-[#525252] dark:text-[#B3B3B3]">
+                  <p className="truncate text-[15px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {previewProductModel.name}
+                  </p>
+                  <p className="truncate text-[12.5px] text-[#515154] dark:text-[#A1A1A6]">
                     {previewProductModel.developerOrAuthor} ·{' '}
                     <span className="capitalize">{previewProductModel.category}</span> ·{' '}
                     {previewProductModel.subCategory} ·{' '}
-                    <span className="font-semibold text-[#090909] dark:text-white">
+                    <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {formatPrice(previewProductModel.priceCents)}
                     </span>
                   </p>
-                  <p className="font-mono-tabular mt-0.5 text-[11px] text-[#737373] dark:text-[#808080]">
+                  <p className="font-mono-tabular mt-0.5 text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                     v{previewProductModel.version} · Code {previewProductModel.versionCode} ·{' '}
                     {previewProductModel.downloadSize}
                   </p>
@@ -1411,13 +1446,15 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
               {/* Readiness Checks */}
               <div className="space-y-2.5">
-                <p className="text-[12px] font-bold">Release Checklist</p>
-                <div className="flex items-center gap-2 text-[12px]">
+                <p className="text-[12.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Release Checklist
+                </p>
+                <div className="flex items-center gap-2.5 text-[12.5px] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   <CheckCircle2
                     className={`h-4 w-4 shrink-0 ${
                       publishChecklist.ready
-                        ? 'text-[#16A34A] dark:text-[#22C55E]'
-                        : 'text-[#A3A3A3] dark:text-[#666666]'
+                        ? 'text-[#0B8F5F] dark:text-[#30D158]'
+                        : 'text-[#8E8E93]'
                     }`}
                   />
                   <span>
@@ -1426,12 +1463,10 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                       : publishChecklist.errors[0]}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-[12px]">
+                <div className="flex items-center gap-2.5 text-[12.5px] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   <CheckCircle2
                     className={`h-4 w-4 shrink-0 ${
-                      hasBinary
-                        ? 'text-[#16A34A] dark:text-[#22C55E]'
-                        : 'text-[#A3A3A3] dark:text-[#666666]'
+                      hasBinary ? 'text-[#0B8F5F] dark:text-[#30D158]' : 'text-[#8E8E93]'
                     }`}
                   />
                   <span>
@@ -1440,12 +1475,12 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                       : 'Build file upload required in Step 2'}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-[12px]">
+                <div className="flex items-center gap-2.5 text-[12.5px] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   <CheckCircle2
                     className={`h-4 w-4 shrink-0 ${
                       guidelinesConfirmed
-                        ? 'text-[#16A34A] dark:text-[#22C55E]'
-                        : 'text-[#A3A3A3] dark:text-[#666666]'
+                        ? 'text-[#0B8F5F] dark:text-[#30D158]'
+                        : 'text-[#8E8E93]'
                     }`}
                   />
                   <span>
@@ -1456,19 +1491,19 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 transition-colors hover:border-[#090909]/40 dark:border-[#242424] dark:bg-[#181818] dark:hover:border-white/40">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-4 transition-colors hover:border-[#0071E3]/40 dark:border-white/[0.08] dark:bg-[#2C2C2E] dark:hover:border-[#0A84FF]/40">
                 <input
                   type="checkbox"
                   checked={guidelinesConfirmed}
                   onChange={(e) => setGuidelinesConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#090909] dark:accent-white"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#0071E3] dark:accent-[#0A84FF]"
                 />
                 <div className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#090909] dark:text-white">
-                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-[#0071E3] dark:text-[#0A84FF]" />
                     <span>Confirm Privacy &amp; Content Guidelines</span>
                   </span>
-                  <span className="mt-0.5 block text-[12px] text-[#737373] dark:text-[#808080]">
+                  <span className="mt-0.5 block text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                     I confirm this product complies with HEAVEN privacy, malware-free distribution, and content guidelines.
                   </span>
                 </div>
@@ -1517,7 +1552,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
       </AdminSurface>
 
       {/* Bottom Capsule Stepper Footer */}
-      <div className="flex items-center justify-between gap-2 rounded-full border border-[#E5E5E5] bg-white px-3 py-2 shadow-sm dark:border-[#242424] dark:bg-[#121212]">
+      <div className="store-glass store-card-shadow sticky bottom-3 z-20 flex items-center justify-between gap-2 rounded-full border border-black/[0.06] px-3 py-2 dark:border-white/[0.1]">
         <button
           type="button"
           disabled={step <= 1}

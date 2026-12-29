@@ -15,6 +15,9 @@ import {
   ADMIN_BTN_PRIMARY,
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
+  ADMIN_INPUT_CLASS,
+  ADMIN_SELECT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
   AdminDrawerModal,
   AdminEmptyState,
   AdminErrorBanner,
@@ -22,6 +25,7 @@ import {
   AdminLoadingState,
   AdminPageHeader,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
 } from './AdminShared';
 
@@ -36,6 +40,7 @@ export const VersionsReleasesPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'archived'>(
     'all'
   );
+  const [settingCurrentId, setSettingCurrentId] = useState<string | null>(null);
 
   // Upload New Release Modal
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -204,11 +209,14 @@ export const VersionsReleasesPage: React.FC = () => {
   };
 
   const handleSetCurrent = async (v: ProductVersionRecord) => {
+    if (settingCurrentId) return;
+    setSettingCurrentId(v.id);
     const res = await adminApi.updateVersion({
       versionId: v.id,
       isCurrent: true,
       status: 'published',
     });
+    setSettingCurrentId(null);
     if (!res.ok) {
       showToast(res.error || 'Could not switch active version.');
       return;
@@ -247,7 +255,7 @@ export const VersionsReleasesPage: React.FC = () => {
           aria-label="Filter by product type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | ProductCategory)}
-          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+          className={ADMIN_SELECT_CLASS}
         >
           <option value="all">All Types</option>
           <option value="apps">Apps</option>
@@ -261,7 +269,7 @@ export const VersionsReleasesPage: React.FC = () => {
           onChange={(e) =>
             setStatusFilter(e.target.value as 'all' | 'published' | 'unpublished' | 'archived')
           }
-          className="min-h-[38px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-semibold text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+          className={ADMIN_SELECT_CLASS}
         >
           <option value="all">All Status</option>
           <option value="published">Published</option>
@@ -279,24 +287,25 @@ export const VersionsReleasesPage: React.FC = () => {
         />
       ) : (
         <AdminSurface>
-          <div className="divide-y divide-[#F0F0F0] dark:divide-[#1F1F1F]">
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {filtered.map((v) => {
               const prod = productMap.get(v.product_id);
+              const isSettingCurrent = settingCurrentId === v.id;
               return (
                 <article
                   key={v.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA] dark:hover:bg-[#171717] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#1E1E1E] dark:text-white">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <AdminStudioBadge gradient="from-[#14B8A6] to-[#0D9488]" size="sm">
                       <GitBranch className="h-4 w-4" />
-                    </div>
+                    </AdminStudioBadge>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <p className="truncate text-[14px] font-bold text-[#090909] dark:text-white">
+                        <p className="truncate text-[14px] font-bold tracking-[-0.01em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                           {prod?.name || v.product_id}
                         </p>
-                        <span className="font-mono-tabular text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+                        <span className="font-mono-tabular text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                           v{v.version}
                         </span>
                         <AdminStatusBadge
@@ -304,7 +313,7 @@ export const VersionsReleasesPage: React.FC = () => {
                           emphasis={v.is_current ? 'solid' : 'subtle'}
                         />
                       </div>
-                      <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="font-mono-tabular mt-0.5 truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
                         {v.file_name} · {v.file_size_label} · {v.release_date}
                         {v.release_notes ? ` · ${v.release_notes}` : ''}
                       </p>
@@ -315,11 +324,12 @@ export const VersionsReleasesPage: React.FC = () => {
                     {!v.is_current && (
                       <button
                         type="button"
+                        disabled={settingCurrentId !== null}
                         onClick={() => handleSetCurrent(v)}
                         className={`${ADMIN_BTN_PRIMARY} min-h-[36px] px-4`}
                       >
                         <Check className="h-3.5 w-3.5" />
-                        <span>Set Current</span>
+                        <span>{isSettingCurrent ? 'Switching...' : 'Set Current'}</span>
                       </button>
                     )}
                     <button
@@ -343,10 +353,11 @@ export const VersionsReleasesPage: React.FC = () => {
         open={uploadOpen}
         title="Upload Release"
         onClose={() => setUploadOpen(false)}
+        closeDisabled={uploadPct !== null}
       >
         <form onSubmit={handleUploadRelease} className="space-y-4">
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Product *
             </label>
             <select
@@ -357,7 +368,7 @@ export const VersionsReleasesPage: React.FC = () => {
                 setNewFile(null);
                 setDetectedSummary(null);
               }}
-              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={ADMIN_INPUT_CLASS}
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -368,7 +379,7 @@ export const VersionsReleasesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               New Version Number *
             </label>
             <input
@@ -377,12 +388,12 @@ export const VersionsReleasesPage: React.FC = () => {
               value={newVersion}
               onChange={(e) => setNewVersion(e.target.value)}
               placeholder="Auto-fills on upload or enter e.g. 1.2.0"
-              className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={`${ADMIN_INPUT_CLASS} font-mono-tabular`}
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Release Notes
             </label>
             <textarea
@@ -390,11 +401,11 @@ export const VersionsReleasesPage: React.FC = () => {
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               placeholder="What changed in this release..."
-              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={ADMIN_TEXTAREA_CLASS}
             />
           </div>
 
-          <div className="space-y-3 rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#181818]">
+          <div className="space-y-3 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-4 dark:border-white/[0.08] dark:bg-[#2C2C2E]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className={`${ADMIN_BTN_PRIMARY} cursor-pointer`}>
                 <Upload className="h-3.5 w-3.5" />
@@ -409,19 +420,20 @@ export const VersionsReleasesPage: React.FC = () => {
                         )
                       : undefined
                   }
+                  disabled={uploadPct !== null}
                   onChange={(e) => void handleSelectReleaseFile(e.target.files?.[0] ?? null)}
                   className="sr-only"
                 />
               </label>
 
-              <span className="text-[11px] font-medium text-[#737373] dark:text-[#8A8A8A]">
+              <span className="text-[11.5px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                 Auto-detects format &amp; version
               </span>
             </div>
 
             {supportedFormats.length > 0 && (
-              <div className="flex items-center gap-2 border-t border-[#E5E5E5] pt-2.5 dark:border-[#242424]">
-                <span className="shrink-0 text-[11px] font-semibold text-[#737373] dark:text-[#808080]">
+              <div className="flex items-center gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+                <span className="shrink-0 text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                   Supported
                 </span>
                 <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar">
@@ -430,10 +442,10 @@ export const VersionsReleasesPage: React.FC = () => {
                     return (
                       <span
                         key={fmt}
-                        className={`font-mono-tabular inline-flex min-h-[24px] shrink-0 items-center rounded-full px-2 text-[10px] font-semibold ${
+                        className={`font-mono-tabular inline-flex min-h-[24px] shrink-0 items-center rounded-full px-2.5 text-[10.5px] font-semibold ${
                           matched
-                            ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                            : 'border border-[#E5E5E5] bg-white text-[#525252] dark:border-[#262626] dark:bg-[#121212] dark:text-[#A3A3A3]'
+                            ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                            : 'bg-white text-[#515154] dark:bg-[#1C1C1E] dark:text-[#A1A1A6]'
                         }`}
                       >
                         .{fmt.toLowerCase()}
@@ -445,21 +457,21 @@ export const VersionsReleasesPage: React.FC = () => {
             )}
 
             {detectedSummary && (
-              <p className="font-mono-tabular text-[11px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+              <p className="font-mono-tabular text-[11.5px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                 {detectedSummary}
               </p>
             )}
 
             {uploadPct !== null && (
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E5E5] dark:bg-[#2E2E2E]">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
                 <div
-                  className="h-full rounded-full bg-[#090909] transition-all dark:bg-white"
-                  style={{ width: `${uploadPct}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[#0071E3] transition-transform duration-150 dark:bg-[#0A84FF]"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, uploadPct / 100))})` }}
                 />
               </div>
             )}
             {uploadError && (
-              <p className="text-[12px] font-semibold text-[#DC2626] dark:text-[#FCA5A5]">
+              <p className="text-[12px] font-semibold text-[#DC2626] dark:text-[#FF6961]">
                 {uploadError}
               </p>
             )}
@@ -491,22 +503,23 @@ export const VersionsReleasesPage: React.FC = () => {
         title={editingVersion ? `Edit v${editingVersion.version}` : ''}
         subtitle={editingVersion?.file_name}
         onClose={() => setEditingVersion(null)}
+        closeDisabled={savingEdit}
       >
         <form onSubmit={handleSaveReleaseEdit} className="space-y-4">
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Release Date (YYYY-MM-DD)
             </label>
             <input
               type="text"
               value={editDate}
               onChange={(e) => setEditDate(e.target.value)}
-              className="font-mono-tabular mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={`${ADMIN_INPUT_CLASS} font-mono-tabular`}
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Release Status
             </label>
             <select
@@ -514,7 +527,7 @@ export const VersionsReleasesPage: React.FC = () => {
               onChange={(e) =>
                 setEditStatus(e.target.value as 'published' | 'unpublished' | 'archived')
               }
-              className="mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#F5F5F5] px-4 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={ADMIN_INPUT_CLASS}
             >
               <option value="published">Published</option>
               <option value="unpublished">Unpublished</option>
@@ -523,20 +536,21 @@ export const VersionsReleasesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#525252] dark:text-[#B3B3B3]">
+            <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
               Release Notes
             </label>
             <textarea
               rows={4}
               value={editNotes}
               onChange={(e) => setEditNotes(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-[#E5E5E5] bg-[#F5F5F5] p-3.5 text-[13px] text-[#090909] dark:border-[#2E2E2E] dark:bg-[#090909] dark:text-white"
+              className={ADMIN_TEXTAREA_CLASS}
             />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={savingEdit}
               onClick={() => setEditingVersion(null)}
               className={ADMIN_BTN_SUBTLE}
             >

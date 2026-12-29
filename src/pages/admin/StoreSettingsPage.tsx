@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -30,11 +30,17 @@ import {
   ADMIN_BTN_SECONDARY,
   ADMIN_BTN_SUBTLE,
   ADMIN_ICON_BTN,
+  ADMIN_INPUT_CLASS,
+  ADMIN_SELECT_CLASS,
+  ADMIN_TEXTAREA_CLASS,
+  ADMIN_TOGGLE_CARD_CLASS,
+  AdminConfirmDialog,
   AdminErrorBanner,
   AdminLoadingState,
   AdminPageHeader,
   AdminSegmentedTabs,
   AdminStatusBadge,
+  AdminStudioBadge,
   AdminSurface,
   formatShortDateTime,
 } from './AdminShared';
@@ -88,14 +94,9 @@ function createEmptyLegalDoc(key: 'legal_terms' | 'legal_privacy'): LegalDocumen
   };
 }
 
-const PILL_INPUT_CLASS =
-  'mt-1.5 min-h-[42px] w-full rounded-full border border-[#E5E5E5] bg-[#FAFAFA] px-4 text-[13px] text-[#090909] transition-colors focus:border-[#090909] focus:bg-white focus:outline-none dark:border-[#262626] dark:bg-[#0D0D0D] dark:text-white dark:focus:border-white dark:focus:bg-[#141414]';
-
-const TEXTAREA_CLASS =
-  'mt-1.5 w-full rounded-[18px] border border-[#E5E5E5] bg-[#FAFAFA] px-4 py-3 text-[13px] leading-relaxed text-[#090909] transition-colors focus:border-[#090909] focus:bg-white focus:outline-none dark:border-[#262626] dark:bg-[#0D0D0D] dark:text-white dark:focus:border-white dark:focus:bg-[#141414]';
-
-const PILL_TOGGLE_CLASS =
-  'flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-full border border-[#E5E5E5] bg-[#FAFAFA] px-4 transition-colors hover:border-[#090909]/30 dark:border-[#262626] dark:bg-[#0D0D0D] dark:hover:border-white/30';
+const PILL_INPUT_CLASS = ADMIN_INPUT_CLASS;
+const TEXTAREA_CLASS = ADMIN_TEXTAREA_CLASS;
+const PILL_TOGGLE_CLASS = ADMIN_TOGGLE_CARD_CLASS;
 
 type SettingsTab = 'general' | 'legal' | 'faq' | 'support' | 'health' | 'emails';
 
@@ -123,6 +124,20 @@ export const StoreSettingsPage: React.FC = () => {
   const [legalLoading, setLegalLoading] = useState(false);
   const [legalSaving, setLegalSaving] = useState(false);
   const [legalLoaded, setLegalLoaded] = useState(false);
+  const sectionKeySeqRef = useRef(0);
+  const makeSectionKeys = useCallback((count: number) => {
+    return Array.from({ length: count }, () => {
+      sectionKeySeqRef.current += 1;
+      return `sec-${sectionKeySeqRef.current}`;
+    });
+  }, []);
+  const [legalSectionKeys, setLegalSectionKeys] = useState<{
+    legal_terms: string[];
+    legal_privacy: string[];
+  }>({
+    legal_terms: ['sec-init-terms-0'],
+    legal_privacy: ['sec-init-privacy-0'],
+  });
 
   // FAQ state
   const [faqItems, setFaqItems] = useState<FaqItem[]>([]);
@@ -138,6 +153,8 @@ export const StoreSettingsPage: React.FC = () => {
     isPublished: boolean;
     sortOrder: number;
   } | null>(null);
+  const [deleteFaqTarget, setDeleteFaqTarget] = useState<FaqItem | null>(null);
+  const [deletingFaq, setDeletingFaq] = useState(false);
 
   // Support requests state
   const [supportRequests, setSupportRequests] = useState<SupportRequestItem[]>([]);
@@ -180,12 +197,18 @@ export const StoreSettingsPage: React.FC = () => {
       'legal_privacy',
       res.data.documents.legal_privacy
     );
+    const termsDoc = normalizedTerms ?? createEmptyLegalDoc('legal_terms');
+    const privacyDoc = normalizedPrivacy ?? createEmptyLegalDoc('legal_privacy');
     setLegalDocs({
-      legal_terms: normalizedTerms ?? createEmptyLegalDoc('legal_terms'),
-      legal_privacy: normalizedPrivacy ?? createEmptyLegalDoc('legal_privacy'),
+      legal_terms: termsDoc,
+      legal_privacy: privacyDoc,
+    });
+    setLegalSectionKeys({
+      legal_terms: makeSectionKeys(termsDoc.sections.length),
+      legal_privacy: makeSectionKeys(privacyDoc.sections.length),
     });
     setLegalLoaded(true);
-  }, []);
+  }, [makeSectionKeys]);
 
   const loadFaqItems = useCallback(async () => {
     setFaqLoading(true);
@@ -213,6 +236,15 @@ export const StoreSettingsPage: React.FC = () => {
       }
       setSupportRequests(res.data.requests);
       setSupportLoaded(true);
+      setSelectedRequestId((prevId) => {
+        if (!prevId) return null;
+        const stillVisible = res.data!.requests.some((r) => r.id === prevId);
+        if (!stillVisible) {
+          setResolutionNote('');
+          return null;
+        }
+        return prevId;
+      });
     },
     [supportStatusFilter]
   );
@@ -234,6 +266,11 @@ export const StoreSettingsPage: React.FC = () => {
     loadFaqItems,
     loadSupportRequests,
   ]);
+
+  const handleTabChange = (nextTab: SettingsTab) => {
+    setError(null);
+    setTab(nextTab);
+  };
 
   const handleRefreshActive = () => {
     if (tab === 'legal') return loadLegalDocuments();
@@ -276,6 +313,12 @@ export const StoreSettingsPage: React.FC = () => {
 
   const addLegalSection = () => {
     const nextIndex = activeLegalDoc.sections.length + 1;
+    sectionKeySeqRef.current += 1;
+    const newKey = `sec-${sectionKeySeqRef.current}`;
+    setLegalSectionKeys((prev) => ({
+      ...prev,
+      [activeLegalKey]: [...prev[activeLegalKey], newKey],
+    }));
     updateActiveLegalDoc({
       sections: [
         ...activeLegalDoc.sections,
@@ -289,6 +332,10 @@ export const StoreSettingsPage: React.FC = () => {
       showToast('A legal document must keep at least one section.');
       return;
     }
+    setLegalSectionKeys((prev) => ({
+      ...prev,
+      [activeLegalKey]: prev[activeLegalKey].filter((_, idx) => idx !== index),
+    }));
     updateActiveLegalDoc({
       sections: activeLegalDoc.sections.filter((_, idx) => idx !== index),
     });
@@ -300,6 +347,12 @@ export const StoreSettingsPage: React.FC = () => {
     const next = [...activeLegalDoc.sections];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
+    setLegalSectionKeys((prev) => {
+      const nextKeys = [...prev[activeLegalKey]];
+      const [movedKey] = nextKeys.splice(index, 1);
+      nextKeys.splice(target, 0, movedKey);
+      return { ...prev, [activeLegalKey]: nextKeys };
+    });
     updateActiveLegalDoc({ sections: next });
   };
 
@@ -367,12 +420,17 @@ export const StoreSettingsPage: React.FC = () => {
     await refreshAdminLogs();
   };
 
-  const handleDeleteFaq = async (id: string) => {
+  const handleConfirmDeleteFaq = async () => {
+    if (!deleteFaqTarget) return;
+    const id = deleteFaqTarget.id;
+    setDeletingFaq(true);
     const res = await adminApi.deleteFaqItem(id);
+    setDeletingFaq(false);
     if (!res.ok) {
       showToast(res.error || 'Could not delete FAQ item.');
       return;
     }
+    setDeleteFaqTarget(null);
     setFaqItems((prev) => prev.filter((item) => item.id !== id));
     if (editingFaq?.id === id) setEditingFaq(null);
     await reloadPublicConfig();
@@ -469,7 +527,7 @@ export const StoreSettingsPage: React.FC = () => {
       <AdminSegmentedTabs
         layoutId="settings-tab"
         value={tab}
-        onChange={setTab}
+        onChange={handleTabChange}
         items={[
           { id: 'general', label: 'General & Policies' },
           { id: 'legal', label: 'Legal Pages' },
@@ -489,8 +547,8 @@ export const StoreSettingsPage: React.FC = () => {
       ) : tab === 'general' ? (
         <form onSubmit={handleSaveSettings}>
           <AdminSurface>
-            <div className="border-b border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
-              <h2 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+            <div className="border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
+              <h2 className="font-display text-[15px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Store Information &amp; Policies
               </h2>
             </div>
@@ -498,7 +556,7 @@ export const StoreSettingsPage: React.FC = () => {
             <div className="space-y-5 p-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Store Name
                   </label>
                   <input
@@ -511,7 +569,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Support Email (Optional)
                   </label>
                   <input
@@ -524,7 +582,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Store Logo URL (Optional)
                   </label>
                   <input
@@ -537,7 +595,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Store Tagline
                   </label>
                   <input
@@ -549,7 +607,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Support Availability
                   </label>
                   <input
@@ -564,7 +622,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Minimum Account Age (Years)
                   </label>
                   <input
@@ -583,7 +641,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Support Instructions (Shown on /support)
                   </label>
                   <textarea
@@ -599,7 +657,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Default License Label
                   </label>
                   <input
@@ -613,7 +671,7 @@ export const StoreSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Featured Shelf Limit
                   </label>
                   <input
@@ -634,7 +692,7 @@ export const StoreSettingsPage: React.FC = () => {
 
               <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
                 <label className={PILL_TOGGLE_CLASS}>
-                  <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                  <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Enable Public Support Form
                   </span>
                   <input
@@ -643,12 +701,12 @@ export const StoreSettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setConfig((c) => ({ ...c, supportFormEnabled: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                    className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                   />
                 </label>
 
                 <label className={PILL_TOGGLE_CLASS}>
-                  <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                  <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Allow Guest Free Downloads
                   </span>
                   <input
@@ -657,12 +715,12 @@ export const StoreSettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setConfig((c) => ({ ...c, allowGuestDownloads: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                    className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                   />
                 </label>
 
                 <label className={PILL_TOGGLE_CLASS}>
-                  <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                  <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Show Featured Collections
                   </span>
                   <input
@@ -671,12 +729,12 @@ export const StoreSettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setConfig((c) => ({ ...c, showFeaturedCollections: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                    className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                   />
                 </label>
 
                 <label className={PILL_TOGGLE_CLASS}>
-                  <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                  <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Verify Paid Downloads via Auth
                   </span>
                   <input
@@ -685,25 +743,25 @@ export const StoreSettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setConfig((c) => ({ ...c, requireSignedInPaidDownloads: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                    className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                   />
                 </label>
 
                 <label className={PILL_TOGGLE_CLASS}>
-                  <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                  <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Storefront Maintenance Mode
                   </span>
                   <input
                     type="checkbox"
                     checked={config.maintenanceMode}
                     onChange={(e) => setConfig((c) => ({ ...c, maintenanceMode: e.target.checked }))}
-                    className="h-4 w-4 accent-[#090909] dark:accent-white"
+                    className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                   />
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-end border-t border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
+            <div className="flex items-center justify-end border-t border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
               <button type="submit" disabled={saving} className={ADMIN_BTN_PRIMARY}>
                 {saving ? 'Saving...' : 'Save Store Settings'}
               </button>
@@ -716,7 +774,7 @@ export const StoreSettingsPage: React.FC = () => {
         ) : (
           <form onSubmit={handleSaveLegalDoc} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] p-1 dark:border-[#242424] dark:bg-[#141414]">
+              <div className="inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08]">
                 {[
                   { key: 'legal_terms' as const, label: 'Terms of Service' },
                   { key: 'legal_privacy' as const, label: 'Privacy Policy' },
@@ -725,10 +783,10 @@ export const StoreSettingsPage: React.FC = () => {
                     key={opt.key}
                     type="button"
                     onClick={() => setActiveLegalKey(opt.key)}
-                    className={`min-h-[34px] rounded-full px-4 text-[12px] font-semibold transition-colors ${
+                    className={`min-h-[34px] rounded-full px-4 text-[12.5px] font-semibold transition-colors ${
                       activeLegalKey === opt.key
-                        ? 'bg-[#090909] text-white dark:bg-white dark:text-[#090909]'
-                        : 'text-[#525252] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:text-white'
+                        ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C2E] dark:text-[#F5F5F7]'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#98989D] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     {opt.label}
@@ -742,9 +800,9 @@ export const StoreSettingsPage: React.FC = () => {
             </div>
 
             <AdminSurface>
-              <div className="grid grid-cols-1 gap-4 border-b border-[#E5E5E5] p-5 sm:grid-cols-2 dark:border-[#242424]">
+              <div className="grid grid-cols-1 gap-4 border-b border-black/[0.06] p-5 sm:grid-cols-2 dark:border-white/[0.08]">
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Document Title
                   </label>
                   <input
@@ -756,7 +814,7 @@ export const StoreSettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Status
                   </label>
                   <select
@@ -773,7 +831,7 @@ export const StoreSettingsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Version
                   </label>
                   <input
@@ -784,7 +842,7 @@ export const StoreSettingsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Last Updated Date
                   </label>
                   <input
@@ -795,7 +853,7 @@ export const StoreSettingsPage: React.FC = () => {
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                  <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                     Subtitle / Intro Summary
                   </label>
                   <input
@@ -809,7 +867,7 @@ export const StoreSettingsPage: React.FC = () => {
 
               <div className="space-y-4 p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-[14px] font-bold text-[#090909] dark:text-white">
+                  <h3 className="font-display text-[14px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Sections ({activeLegalDoc.sections.length})
                   </h3>
                   <button type="button" onClick={addLegalSection} className={ADMIN_BTN_SECONDARY}>
@@ -820,11 +878,11 @@ export const StoreSettingsPage: React.FC = () => {
 
                 {activeLegalDoc.sections.map((section, idx) => (
                   <div
-                    key={`${activeLegalKey}-${idx}`}
-                    className="rounded-[20px] border border-[#E5E5E5] bg-[#FAFAFA] p-4 dark:border-[#242424] dark:bg-[#0D0D0D]"
+                    key={legalSectionKeys[activeLegalKey][idx] ?? `${activeLegalKey}-fallback-${idx}`}
+                    className="rounded-2xl border border-black/[0.07] bg-[#F5F5F7]/70 p-4 dark:border-white/[0.08] dark:bg-[#2C2C2E]/60"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono-tabular text-[11px] font-semibold text-[#737373] dark:text-[#8A8A8A]">
+                      <span className="font-mono-tabular text-[11.5px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                         Section {idx + 1}
                       </span>
                       <div className="flex items-center gap-1">
@@ -859,7 +917,7 @@ export const StoreSettingsPage: React.FC = () => {
 
                     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div className="sm:col-span-2">
-                        <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                        <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                           Heading
                         </label>
                         <input
@@ -871,7 +929,7 @@ export const StoreSettingsPage: React.FC = () => {
                         />
                       </div>
                       <div>
-                        <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                        <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                           Anchor ID
                         </label>
                         <input
@@ -884,7 +942,7 @@ export const StoreSettingsPage: React.FC = () => {
                     </div>
 
                     <div className="mt-3">
-                      <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                      <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                         Content
                       </label>
                       <textarea
@@ -899,7 +957,7 @@ export const StoreSettingsPage: React.FC = () => {
                 ))}
               </div>
 
-              <div className="flex items-center justify-end border-t border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
+              <div className="flex items-center justify-end border-t border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
                 <button type="submit" disabled={legalSaving} className={ADMIN_BTN_PRIMARY}>
                   {legalSaving
                     ? 'Saving...'
@@ -921,7 +979,7 @@ export const StoreSettingsPage: React.FC = () => {
                 value={faqCategoryFilter}
                 onChange={(e) => setFaqCategoryFilter(e.target.value)}
                 aria-label="Filter FAQ by category"
-                className="min-h-[40px] rounded-full border border-[#E5E5E5] bg-white px-4 text-[12px] font-medium text-[#090909] focus:border-[#090909] focus:outline-none dark:border-[#242424] dark:bg-[#121212] dark:text-white dark:focus:border-white"
+                className={ADMIN_SELECT_CLASS}
               >
                 <option value="all">All Categories ({faqItems.length})</option>
                 {allFaqCategories.map((cat) => (
@@ -941,12 +999,12 @@ export const StoreSettingsPage: React.FC = () => {
               <form onSubmit={handleSaveFaq}>
                 <AdminSurface>
                   <div className="space-y-4 p-5">
-                    <h3 className="font-display text-[15px] font-bold text-[#090909] dark:text-white">
+                    <h3 className="font-display text-[15px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {editingFaq.id ? 'Edit FAQ Item' : 'Create FAQ Item'}
                     </h3>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                        <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                           Category
                         </label>
                         <select
@@ -966,7 +1024,7 @@ export const StoreSettingsPage: React.FC = () => {
                         </select>
                       </div>
                       <label className={`${PILL_TOGGLE_CLASS} sm:mt-5`}>
-                        <span className="text-[12px] font-semibold text-[#090909] dark:text-white">
+                        <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                           Published on /faq
                         </span>
                         <input
@@ -977,12 +1035,12 @@ export const StoreSettingsPage: React.FC = () => {
                               prev ? { ...prev, isPublished: e.target.checked } : prev
                             )
                           }
-                          className="h-4 w-4 accent-[#090909] dark:accent-white"
+                          className="h-4 w-4 accent-[#0071E3] dark:accent-[#0A84FF]"
                         />
                       </label>
                     </div>
                     <div>
-                      <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                      <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                         Question
                       </label>
                       <input
@@ -999,7 +1057,7 @@ export const StoreSettingsPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                      <label className="pl-2 text-[11px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                         Answer
                       </label>
                       <textarea
@@ -1016,7 +1074,7 @@ export const StoreSettingsPage: React.FC = () => {
                       />
                     </div>
                   </div>
-                  <div className="flex items-center justify-end gap-2 border-t border-[#E5E5E5] px-5 py-4 dark:border-[#242424]">
+                  <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] px-5 py-4 dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => setEditingFaq(null)}
@@ -1034,21 +1092,21 @@ export const StoreSettingsPage: React.FC = () => {
 
             <AdminSurface>
               {visibleFaqItems.length === 0 ? (
-                <div className="p-8 text-center text-[13px] text-[#737373] dark:text-[#8A8A8A]">
+                <div className="p-8 text-center text-[13px] text-[#6E6E73] dark:text-[#98989D]">
                   No FAQ items in this category yet.
                 </div>
               ) : (
-                <div className="divide-y divide-[#E5E5E5] dark:divide-[#242424]">
+                <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                   {visibleFaqItems.map((item) => {
                     const globalIdx = faqItems.findIndex((x) => x.id === item.id);
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
+                        className="flex flex-col gap-3 p-4 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] sm:flex-row sm:items-start sm:justify-between"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#737373] dark:text-[#8A8A8A]">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6E6E73] dark:text-[#98989D]">
                               {item.category}
                             </span>
                             <AdminStatusBadge
@@ -1056,10 +1114,10 @@ export const StoreSettingsPage: React.FC = () => {
                               emphasis={item.isPublished ? 'solid' : 'subtle'}
                             />
                           </div>
-                          <p className="mt-1 text-[14px] font-semibold text-[#090909] dark:text-white">
+                          <p className="mt-1 text-[14px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                             {item.question}
                           </p>
-                          <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[#525252] dark:text-[#A3A3A3]">
+                          <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
                             {item.answer}
                           </p>
                         </div>
@@ -1108,9 +1166,9 @@ export const StoreSettingsPage: React.FC = () => {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteFaq(item.id)}
+                            onClick={() => setDeleteFaqTarget(item)}
                             aria-label="Delete FAQ item"
-                            className={ADMIN_ICON_BTN}
+                            className={`${ADMIN_ICON_BTN} hover:bg-[#EF4444]/12 hover:text-[#DC2626] dark:hover:bg-[#EF4444]/20 dark:hover:text-[#FCA5A5]`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1137,10 +1195,10 @@ export const StoreSettingsPage: React.FC = () => {
                     setSupportStatusFilter(status);
                     loadSupportRequests(status);
                   }}
-                  className={`min-h-[36px] rounded-full border px-3.5 text-[12px] font-semibold capitalize transition-colors ${
+                  className={`min-h-[36px] rounded-full px-4 text-[12px] font-semibold capitalize transition-colors ${
                     supportStatusFilter === status
-                      ? 'border-[#090909] bg-[#090909] text-white dark:border-white dark:bg-white dark:text-[#090909]'
-                      : 'border-[#E5E5E5] bg-white text-[#525252] hover:text-[#090909] dark:border-[#242424] dark:bg-[#121212] dark:text-[#A3A3A3] dark:hover:text-white'
+                      ? 'bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                      : 'bg-black/[0.05] text-[#515154] hover:bg-black/[0.09] hover:text-[#1D1D1F] dark:bg-white/[0.09] dark:text-[#A1A1A6] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   {status.replace('_', ' ')}
@@ -1151,11 +1209,11 @@ export const StoreSettingsPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
               <AdminSurface className="lg:col-span-3">
                 {supportRequests.length === 0 ? (
-                  <div className="p-8 text-center text-[13px] text-[#737373] dark:text-[#8A8A8A]">
+                  <div className="p-8 text-center text-[13px] text-[#6E6E73] dark:text-[#98989D]">
                     No support requests match this filter.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#E5E5E5] dark:divide-[#242424]">
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                     {supportRequests.map((req) => {
                       const active = req.id === selectedRequestId;
                       return (
@@ -1165,12 +1223,12 @@ export const StoreSettingsPage: React.FC = () => {
                           onClick={() => selectSupportRequest(req)}
                           className={`block w-full p-4 text-left transition-colors ${
                             active
-                              ? 'bg-[#F5F5F5] dark:bg-[#1B1B1B]'
-                              : 'hover:bg-[#FAFAFA] dark:hover:bg-[#161616]'
+                              ? 'bg-[#0071E3]/[0.07] dark:bg-[#0A84FF]/[0.14]'
+                              : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#737373] dark:text-[#8A8A8A]">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6E6E73] dark:text-[#98989D]">
                               {req.category}
                             </span>
                             <AdminStatusBadge
@@ -1178,13 +1236,13 @@ export const StoreSettingsPage: React.FC = () => {
                               emphasis={req.status === 'open' ? 'solid' : 'subtle'}
                             />
                           </div>
-                          <p className="mt-1 text-[14px] font-semibold text-[#090909] dark:text-white">
+                          <p className="mt-1 text-[14px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                             {req.subject}
                           </p>
-                          <p className="mt-1 text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                          <p className="mt-1 text-[12px] text-[#515154] dark:text-[#A1A1A6]">
                             {req.name ? `${req.name} · ` : ''}{req.email}
                           </p>
-                          <p className="font-mono-tabular mt-1 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                          <p className="font-mono-tabular mt-1 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                             {formatShortDateTime(req.created_at)}
                           </p>
                         </button>
@@ -1196,29 +1254,29 @@ export const StoreSettingsPage: React.FC = () => {
 
               <AdminSurface className="lg:col-span-2">
                 {!selectedRequest ? (
-                  <div className="p-8 text-center text-[13px] text-[#737373] dark:text-[#8A8A8A]">
+                  <div className="p-8 text-center text-[13px] text-[#6E6E73] dark:text-[#98989D]">
                     Select a support request to inspect details and update status.
                   </div>
                 ) : (
                   <form onSubmit={handleUpdateSupportRequest} className="space-y-4 p-5">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6E6E73] dark:text-[#98989D]">
                         {selectedRequest.category}
                       </p>
-                      <h3 className="mt-1 font-display text-[16px] font-bold text-[#090909] dark:text-white">
+                      <h3 className="font-display mt-1 text-[16px] font-bold tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                         {selectedRequest.subject}
                       </h3>
-                      <p className="mt-1 text-[12px] text-[#525252] dark:text-[#A3A3A3]">
+                      <p className="mt-1 text-[12px] text-[#515154] dark:text-[#A1A1A6]">
                         From {selectedRequest.name ? `${selectedRequest.name} (${selectedRequest.email})` : selectedRequest.email}
                       </p>
                     </div>
 
-                    <div className="rounded-[16px] border border-[#E5E5E5] bg-[#FAFAFA] p-3.5 text-[13px] leading-relaxed text-[#090909] whitespace-pre-wrap dark:border-[#242424] dark:bg-[#0D0D0D] dark:text-[#E5E5E5]">
+                    <div className="whitespace-pre-wrap rounded-2xl bg-[#F5F5F7] p-3.5 text-[13px] leading-relaxed text-[#1D1D1F] dark:bg-[#2C2C2E] dark:text-[#F5F5F7]">
                       {selectedRequest.message}
                     </div>
 
                     <div>
-                      <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                      <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                         Status
                       </label>
                       <select
@@ -1237,7 +1295,7 @@ export const StoreSettingsPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="pl-2 text-[11px] font-semibold text-[#525252] dark:text-[#A3A3A3]">
+                      <label className="text-[12px] font-semibold text-[#515154] dark:text-[#A1A1A6]">
                         Resolution Note (Internal)
                       </label>
                       <textarea
@@ -1251,7 +1309,7 @@ export const StoreSettingsPage: React.FC = () => {
                     </div>
 
                     {selectedRequest.resolved_at && (
-                      <p className="font-mono-tabular text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                      <p className="font-mono-tabular text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                         Last resolved by {selectedRequest.resolved_by || 'admin'} on{' '}
                         {formatShortDateTime(selectedRequest.resolved_at)}
                       </p>
@@ -1273,7 +1331,7 @@ export const StoreSettingsPage: React.FC = () => {
       ) : tab === 'health' ? (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono-tabular text-[12px] text-[#737373] dark:text-[#8A8A8A]">
+            <p className="font-mono-tabular text-[12px] text-[#6E6E73] dark:text-[#98989D]">
               Last verified {formatShortDateTime(health?.checkedAt)}
             </p>
             <button
@@ -1288,14 +1346,14 @@ export const StoreSettingsPage: React.FC = () => {
 
           {health && (
             <AdminSurface>
-              <div className="grid grid-cols-1 divide-y divide-[#E5E5E5] md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-[#242424]">
+              <div className="grid grid-cols-1 divide-y divide-black/[0.06] md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-white/[0.08]">
                 {/* Supabase */}
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 text-[13px] font-bold text-[#090909] dark:text-white">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#222222] dark:text-white">
+                    <div className="flex items-center gap-3 text-[13.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      <AdminStudioBadge gradient="from-[#0071E3] to-[#2563EB]" size="sm">
                         <Database className="h-4 w-4" />
-                      </span>
+                      </AdminStudioBadge>
                       <span>Supabase DB</span>
                     </div>
                     <AdminStatusBadge
@@ -1303,10 +1361,10 @@ export const StoreSettingsPage: React.FC = () => {
                       emphasis={health.supabase.connected ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="font-mono-tabular mt-4 text-[13px] font-semibold text-[#090909] dark:text-white">
+                  <p className="font-mono-tabular mt-4 text-[13.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {health.supabase.productCount} products stored
                   </p>
-                  <p className="mt-1 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                  <p className="mt-1 text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                     Primary catalog &amp; auth datastore
                   </p>
                 </div>
@@ -1314,10 +1372,10 @@ export const StoreSettingsPage: React.FC = () => {
                 {/* Google Drive */}
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 text-[13px] font-bold text-[#090909] dark:text-white">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#222222] dark:text-white">
+                    <div className="flex items-center gap-3 text-[13.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      <AdminStudioBadge gradient="from-[#06B6D4] to-[#0284C7]" size="sm">
                         <Cloud className="h-4 w-4" />
-                      </span>
+                      </AdminStudioBadge>
                       <span>Google Drive</span>
                     </div>
                     <AdminStatusBadge
@@ -1325,11 +1383,11 @@ export const StoreSettingsPage: React.FC = () => {
                       emphasis={health.googleDrive.connected ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="mt-4 truncate text-[13px] font-semibold text-[#090909] dark:text-white">
+                  <p className="mt-4 truncate text-[13.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {health.googleDrive.accountEmail || health.googleDrive.error || 'Connected'}
                   </p>
                   {health.googleDrive.rootFolderId && (
-                    <p className="font-mono-tabular mt-1 truncate text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                    <p className="font-mono-tabular mt-1 truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                       Root: {health.googleDrive.rootFolderId}
                     </p>
                   )}
@@ -1338,10 +1396,10 @@ export const StoreSettingsPage: React.FC = () => {
                 {/* Email / 2FA */}
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 text-[13px] font-bold text-[#090909] dark:text-white">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] dark:bg-[#222222] dark:text-white">
+                    <div className="flex items-center gap-3 text-[13.5px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      <AdminStudioBadge gradient="from-[#5E5CE6] to-[#4F46E5]" size="sm">
                         <Mail className="h-4 w-4" />
-                      </span>
+                      </AdminStudioBadge>
                       <span>Email &amp; 2FA</span>
                     </div>
                     <AdminStatusBadge
@@ -1349,14 +1407,14 @@ export const StoreSettingsPage: React.FC = () => {
                       emphasis={health.email.configured ? 'solid' : 'subtle'}
                     />
                   </div>
-                  <p className="mt-4 text-[13px] font-semibold text-[#090909] dark:text-white">
+                  <p className="mt-4 text-[13.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {health.email.senderName} · {health.email.otpDigits}-digit OTP
                   </p>
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#737373] dark:text-[#8A8A8A]">
+                  <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
                     {health.email.authTemplatesSynced ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A] dark:text-[#22C55E]" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#0B8F5F] dark:text-[#30D158]" />
                     ) : (
-                      <ShieldAlert className="h-3.5 w-3.5 text-[#D97706] dark:text-[#F59E0B]" />
+                      <ShieldAlert className="h-3.5 w-3.5 text-[#C25E00] dark:text-[#FFB340]" />
                     )}
                     <span>
                       {health.email.authTemplatesSynced
@@ -1372,6 +1430,21 @@ export const StoreSettingsPage: React.FC = () => {
       ) : (
         <EmailTemplatesPreview adminEmail={currentUser?.email || ''} />
       )}
+
+      <AdminConfirmDialog
+        open={Boolean(deleteFaqTarget)}
+        title="Delete FAQ item?"
+        description={
+          deleteFaqTarget
+            ? `Permanently removes "${deleteFaqTarget.question}" from the public FAQ page.`
+            : ''
+        }
+        confirmLabel="Delete FAQ"
+        tone="danger"
+        busy={deletingFaq}
+        onCancel={() => setDeleteFaqTarget(null)}
+        onConfirm={handleConfirmDeleteFaq}
+      />
     </div>
   );
 };
