@@ -1,4 +1,5 @@
 import { parseProductRoute } from './productUrl';
+import { parseCategoryFilterRoute } from './catalogFilters';
 
 export type PrimaryNavTab = 'apps' | 'games' | 'search' | 'books' | 'assets';
 
@@ -34,7 +35,7 @@ export function isRestorableActiveRoute(pathname: string): boolean {
   ) {
     return true;
   }
-  if (parseProductRoute(clean)) {
+  if (parseProductRoute(clean) || parseCategoryFilterRoute(clean)) {
     return true;
   }
   return false;
@@ -127,6 +128,10 @@ export function isAuthPath(pathname: string): boolean {
 export function getDefaultBackFallback(pathname: string, productCategory?: string): string {
   const normalized = normalizePathname(pathname);
   if (normalized === '/search/results') return '/search';
+  const parsedFilter = parseCategoryFilterRoute(normalized);
+  if (parsedFilter) {
+    return `/${parsedFilter.category}`;
+  }
   const parsedProduct = parseProductRoute(normalized);
   if (parsedProduct) {
     const resolvedCategory = parsedProduct.category ?? productCategory;

@@ -11,11 +11,13 @@ import {
   shouldShowGlobalHeader,
 } from './utils/navigation';
 import { getProductPath, parseProductRoute } from './utils/productUrl';
+import { parseCategoryFilterRoute } from './utils/catalogFilters';
 import { installGlobalInteractionFeedback } from './utils/soundEffects';
 import { AppsPage } from './pages/AppsPage';
 import { GamesPage } from './pages/GamesPage';
 import { BooksPage } from './pages/BooksPage';
 import { AssetsPage } from './pages/AssetsPage';
+import { CategoryFilterPage } from './pages/CategoryFilterPage';
 import { SearchPage } from './pages/SearchPage';
 import { SearchResultsPage } from './pages/SearchResultsPage';
 import { ProductDetailsPage } from './pages/ProductDetailsPage';
@@ -282,6 +284,15 @@ const RouterView: React.FC = () => {
     if (pathname === '/games') return <GamesPage />;
     if (pathname === '/books') return <BooksPage />;
     if (pathname === '/assets') return <AssetsPage />;
+    const filterRoute = parseCategoryFilterRoute(pathname);
+    if (filterRoute) {
+      return (
+        <CategoryFilterPage
+          category={filterRoute.category}
+          filterSlug={filterRoute.filterSlug}
+        />
+      );
+    }
     if (pathname === '/search') return <SearchPage />;
     if (pathname === '/search/results') return <SearchResultsPage />;
     if (parseProductRoute(pathname)) {

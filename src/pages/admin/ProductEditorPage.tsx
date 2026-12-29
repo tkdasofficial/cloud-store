@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   FolderPlus,
@@ -62,6 +61,7 @@ import {
   AdminStatusBadge,
   AdminSurface,
 } from './AdminShared';
+import { useAdminHeader } from './AdminLayout';
 
 const RESERVED_FILTER_CHIPS = new Set(['for you', 'top charts', 'featured', 'latest', 'popular']);
 
@@ -805,46 +805,37 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
   const inputCls = ADMIN_INPUT_CLASS;
 
+  const headerConfig = useMemo(
+    () => ({
+      title: activeProductId ? form.name || 'Edit Product' : 'New Product',
+      subtitle: `Step ${step} of 4 · ${EDITOR_STEPS[step - 1].title}${
+        activeProductId
+          ? ` · PID ${getProductPid({ id: activeProductId, productCode: form.productCode })}`
+          : ''
+      }`,
+      badge: <AdminStatusBadge label={form.status || 'draft'} emphasis="solid" />,
+      backAriaLabel: 'Back to Products',
+      onBack: () => goBack({ preferTarget: '/admin/products' }),
+      rightSlot: activeProductId ? (
+        <button
+          type="button"
+          disabled={syncingJson}
+          onClick={handleManualSyncJson}
+          className={`${ADMIN_BTN_SUBTLE} min-h-[36px] px-3.5`}
+        >
+          <FolderSync className={`h-3.5 w-3.5 ${syncingJson ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">{syncingJson ? 'Syncing...' : 'Sync product.json'}</span>
+        </button>
+      ) : undefined,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeProductId, form.name, form.productCode, form.status, step, syncingJson, goBack]
+  );
+
+  useAdminHeader(headerConfig);
+
   return (
     <div className="space-y-6 pb-24">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] pb-4 dark:border-white/[0.08]">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => goBack({ preferTarget: '/admin/products' })}
-            aria-label="Back to Products"
-            className={ADMIN_ICON_BTN}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <h1 className="font-display truncate text-[20px] font-bold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {activeProductId ? form.name || 'Edit Product' : 'New Product'}
-              </h1>
-              <AdminStatusBadge label={form.status || 'draft'} emphasis="solid" />
-            </div>
-            <p className="font-mono-tabular truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
-              Step {step} of 4 · {EDITOR_STEPS[step - 1].title}
-              {activeProductId ? ` · PID ${getProductPid({ id: activeProductId, productCode: form.productCode })}` : ''}
-            </p>
-          </div>
-        </div>
-
-        {activeProductId && (
-          <button
-            type="button"
-            disabled={syncingJson}
-            onClick={handleManualSyncJson}
-            className={ADMIN_BTN_SUBTLE}
-          >
-            <FolderSync className={`h-3.5 w-3.5 ${syncingJson ? 'animate-spin' : ''}`} />
-            <span>{syncingJson ? 'Syncing...' : 'Sync product.json'}</span>
-          </button>
-        )}
-      </div>
-
       {/* Capsule Stepper */}
       <nav
         aria-label="Editor steps"

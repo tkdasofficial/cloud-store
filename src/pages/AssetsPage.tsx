@@ -6,6 +6,7 @@ import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
+  getCategoryFilterPath,
 } from '../utils/catalogFilters';
 
 export const AssetsPage: React.FC = () => {
@@ -17,12 +18,10 @@ export const AssetsPage: React.FC = () => {
     catalogError,
     reloadCatalog,
     categoryConfig,
-    categoryFilters,
-    setCategoryFilter,
     navigate,
   } = useStore();
 
-  const activeType = categoryFilters.assets || 'For You';
+  const activeType = 'For You';
 
   const filterOptions = useMemo(
     () => getCategoryFilterOptions('assets', publishedProducts, categoryConfig.assets),
@@ -61,7 +60,10 @@ export const AssetsPage: React.FC = () => {
         <CategoryFilterBar
           options={filterOptions}
           activeFilter={activeType}
-          onSelect={(type) => setCategoryFilter('assets', type)}
+          onSelect={(type) => {
+            if (type.trim().toLowerCase() === 'for you') return;
+            navigate(getCategoryFilterPath('assets', type));
+          }}
           ariaLabel="Filter digital assets by type"
           layoutId="assets-filter-indicator"
         />
@@ -86,22 +88,10 @@ export const AssetsPage: React.FC = () => {
             {filteredAssets.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
-                title={
-                  activeType === 'For You'
-                    ? 'No assets published yet'
-                    : `No assets in ${activeType}`
-                }
-                description={
-                  activeType === 'For You'
-                    ? '3D models, UI kits, textures, and design resources will appear here once published.'
-                    : 'No published assets match this category yet.'
-                }
-                actionLabel={activeType === 'For You' ? 'Explore Apps' : 'Show All Assets'}
-                onAction={
-                  activeType === 'For You'
-                    ? () => navigate('/apps')
-                    : () => setCategoryFilter('assets', 'For You')
-                }
+                title="No assets published yet"
+                description="3D models, UI kits, textures, and design resources will appear here once published."
+                actionLabel="Explore Apps"
+                onAction={() => navigate('/apps')}
               />
             ) : (
               <div

@@ -136,6 +136,22 @@ export function isAdminNavActive(item: AdminNavItem, pathname: string): boolean 
   return false;
 }
 
+export function isAdminSubPage(pathname: string): boolean {
+  if (/^\/admin\/[^/]+\/(new|add|create)$/.test(pathname)) return true;
+  if (/^\/admin\/[^/]+\/[^/]+\/edit$/.test(pathname)) return true;
+  if (/^\/admin\/products\/(new|[^/]+\/edit)$/.test(pathname)) return true;
+  return false;
+}
+
+export function getAdminSubPageBackTarget(pathname: string): string {
+  const match = pathname.match(/^\/admin\/([^/]+)\//);
+  if (match?.[1]) {
+    const parent = ADMIN_NAV_ITEMS.find((item) => item.id === match[1] || item.path === `/admin/${match[1]}`);
+    if (parent) return parent.path;
+  }
+  return '/admin/dashboard';
+}
+
 export function getAdminPageTitle(pathname: string): string {
   if (pathname === '/admin/products/new') return 'New Product';
   if (/^\/admin\/products\/[^/]+\/edit$/.test(pathname)) return 'Edit Product';

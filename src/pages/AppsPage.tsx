@@ -7,6 +7,7 @@ import { chunkIntoTriples } from '../utils/catalog';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
+  getCategoryFilterPath,
 } from '../utils/catalogFilters';
 
 export const AppsPage: React.FC = () => {
@@ -18,11 +19,10 @@ export const AppsPage: React.FC = () => {
     catalogError,
     reloadCatalog,
     categoryConfig,
-    categoryFilters,
-    setCategoryFilter,
+    navigate,
   } = useStore();
 
-  const activeFilter = categoryFilters.apps || 'For You';
+  const activeFilter = 'For You';
 
   const filterOptions = useMemo(
     () => getCategoryFilterOptions('apps', publishedProducts, categoryConfig.apps),
@@ -94,7 +94,10 @@ export const AppsPage: React.FC = () => {
         <CategoryFilterBar
           options={filterOptions}
           activeFilter={activeFilter}
-          onSelect={(filter) => setCategoryFilter('apps', filter)}
+          onSelect={(filter) => {
+            if (filter.trim().toLowerCase() === 'for you') return;
+            navigate(getCategoryFilterPath('apps', filter));
+          }}
           ariaLabel="Filter applications"
           layoutId="apps-filter-indicator"
         />
@@ -129,7 +132,7 @@ export const AppsPage: React.FC = () => {
               <SectionHeader
                 title="Top Free Apps"
                 actionLabel="See All"
-                onAction={() => setCategoryFilter('apps', 'Top Charts')}
+                onAction={() => navigate(getCategoryFilterPath('apps', 'Top Charts'))}
               />
               <div className="mt-4 grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
                 {topChartColumns.map((col, colIdx) => (
@@ -156,14 +159,8 @@ export const AppsPage: React.FC = () => {
               {remainingApps.length === 0 ? (
                 <CatalogStatePlaceholder
                   mode="empty"
-                  title={`No apps in ${activeFilter}`}
+                  title="No apps published yet"
                   description="There are no published apps in this section yet."
-                  actionLabel={activeFilter !== 'For You' ? 'Show All Apps' : undefined}
-                  onAction={
-                    activeFilter !== 'For You'
-                      ? () => setCategoryFilter('apps', 'For You')
-                      : undefined
-                  }
                 />
               ) : (
                 <div

@@ -159,3 +159,54 @@ export function filterAndSortCategoryProducts(
 
   return categoryItems.filter((p) => matchesCategoryFilter(p, activeFilter));
 }
+
+const VALID_FILTER_CATEGORIES = new Set<ProductCategory>(['apps', 'games', 'books', 'assets']);
+
+export function slugifyFilterName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getCategoryFilterPath(category: ProductCategory, filterName: string): string {
+  const clean = filterName.trim();
+  if (!clean || clean.toLowerCase() === 'for you') {
+    return `/${category}`;
+  }
+  const slug = slugifyFilterName(clean) || encodeURIComponent(clean.toLowerCase());
+  return `/${category}/filter/${slug}`;
+}
+
+export function parseCategoryFilterRoute(
+  pathname: string
+): { category: ProductCategory; filterSlug: string } | null {
+  const cleaned = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '');
+  const match = cleaned.match(/^\/(apps|games|books|assets)\/filter\/([^/]+)$/);
+  if (!match) return null;
+  const category = match[1] as ProductCategory;
+  if (!VALID_FILTER_CATEGORIES.has(category)) return null;
+  let filterSlug = match[2];
+  try {
+    filterSlug = decodeURIComponent(filterSlug);
+  } catch {
+    // Keep raw segment if malformed percent encoding
+  }
+  if (!filterSlug.trim()) return null;
+  return { category, filterSlug: filterSlug.trim().toLowerCase() };
+}
+
+export function resolveFilterNameFromSlug(slug: string, options: string[]): string {
+  const normalizedSlug = slugifyFilterName(slug);
+  const matched = options.find(
+    (opt) =>
+      slugifyFilterName(opt) === normalizedSlug || opt.trim().toLowerCase() === slug.toLowerCase()
+  );
+  if (matched) return matched;
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}

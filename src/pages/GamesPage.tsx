@@ -6,6 +6,7 @@ import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
+  getCategoryFilterPath,
 } from '../utils/catalogFilters';
 
 export const GamesPage: React.FC = () => {
@@ -17,12 +18,10 @@ export const GamesPage: React.FC = () => {
     catalogError,
     reloadCatalog,
     categoryConfig,
-    categoryFilters,
-    setCategoryFilter,
     navigate,
   } = useStore();
 
-  const activeGenre = categoryFilters.games || 'For You';
+  const activeGenre = 'For You';
 
   const filterOptions = useMemo(
     () => getCategoryFilterOptions('games', publishedProducts, categoryConfig.games),
@@ -61,7 +60,10 @@ export const GamesPage: React.FC = () => {
         <CategoryFilterBar
           options={filterOptions}
           activeFilter={activeGenre}
-          onSelect={(genre) => setCategoryFilter('games', genre)}
+          onSelect={(genre) => {
+            if (genre.trim().toLowerCase() === 'for you') return;
+            navigate(getCategoryFilterPath('games', genre));
+          }}
           ariaLabel="Filter games by category"
           layoutId="games-filter-indicator"
         />
@@ -86,22 +88,10 @@ export const GamesPage: React.FC = () => {
             {filteredGames.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
-                title={
-                  activeGenre === 'For You'
-                    ? 'No games published yet'
-                    : `No games in ${activeGenre}`
-                }
-                description={
-                  activeGenre === 'For You'
-                    ? 'New games will appear here as soon as they are published.'
-                    : 'No published titles match this genre yet.'
-                }
-                actionLabel={activeGenre === 'For You' ? 'Explore Apps' : 'Show All Games'}
-                onAction={
-                  activeGenre === 'For You'
-                    ? () => navigate('/apps')
-                    : () => setCategoryFilter('games', 'For You')
-                }
+                title="No games published yet"
+                description="New games will appear here as soon as they are published."
+                actionLabel="Explore Apps"
+                onAction={() => navigate('/apps')}
               />
             ) : (
               <div

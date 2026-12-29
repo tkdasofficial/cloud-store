@@ -6,6 +6,7 @@ import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
+  getCategoryFilterPath,
 } from '../utils/catalogFilters';
 
 export const BooksPage: React.FC = () => {
@@ -17,12 +18,10 @@ export const BooksPage: React.FC = () => {
     catalogError,
     reloadCatalog,
     categoryConfig,
-    categoryFilters,
-    setCategoryFilter,
     navigate,
   } = useStore();
 
-  const activeCategory = categoryFilters.books || 'For You';
+  const activeCategory = 'For You';
 
   const filterOptions = useMemo(
     () => getCategoryFilterOptions('books', publishedProducts, categoryConfig.books),
@@ -61,7 +60,10 @@ export const BooksPage: React.FC = () => {
         <CategoryFilterBar
           options={filterOptions}
           activeFilter={activeCategory}
-          onSelect={(cat) => setCategoryFilter('books', cat)}
+          onSelect={(cat) => {
+            if (cat.trim().toLowerCase() === 'for you') return;
+            navigate(getCategoryFilterPath('books', cat));
+          }}
           ariaLabel="Filter books by category"
           layoutId="books-filter-indicator"
         />
@@ -86,22 +88,10 @@ export const BooksPage: React.FC = () => {
             {filteredBooks.length === 0 ? (
               <CatalogStatePlaceholder
                 mode="empty"
-                title={
-                  activeCategory === 'For You'
-                    ? 'No books published yet'
-                    : `No books in ${activeCategory}`
-                }
-                description={
-                  activeCategory === 'For You'
-                    ? 'Books, guides, and digital publications will appear here once published.'
-                    : 'No published books match this category yet.'
-                }
-                actionLabel={activeCategory === 'For You' ? 'Explore Apps' : 'Show All Books'}
-                onAction={
-                  activeCategory === 'For You'
-                    ? () => navigate('/apps')
-                    : () => setCategoryFilter('books', 'For You')
-                }
+                title="No books published yet"
+                description="Books, guides, and digital publications will appear here once published."
+                actionLabel="Explore Apps"
+                onAction={() => navigate('/apps')}
               />
             ) : (
               <div
