@@ -111,7 +111,7 @@ export const BooksPage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5">
+              <div className="mt-4 grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {filteredBooks.map((book) => (
                   <ProductCard key={book.id} product={book} variant="book" />
                 ))}

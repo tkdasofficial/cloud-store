@@ -736,12 +736,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
       <main className="relative z-10 mx-auto max-w-[1040px] px-4 pt-7 sm:px-6 sm:pt-10 lg:px-8">
         {/* Iconic Apple App Store Hero Header */}
-        <section className="flex items-start gap-4 sm:gap-7">
+        <section className="flex items-start gap-5 sm:gap-7">
           <div
             className={`store-icon-shadow shrink-0 overflow-hidden ${
               product.category === 'books'
-                ? 'w-[84px] rounded-[13px] sm:w-[116px] sm:rounded-[16px]'
-                : 'h-[92px] w-[92px] rounded-[21px] sm:h-[128px] sm:w-[128px] sm:rounded-[29px]'
+                ? 'w-[96px] rounded-[14px] sm:w-[116px] sm:rounded-[16px]'
+                : 'h-[104px] w-[104px] rounded-[24px] sm:h-[128px] sm:w-[128px] sm:rounded-[29px]'
             }`}
           >
             <ProductArtwork
@@ -773,7 +773,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
             <div
               ref={primaryCtaRef}
-              className="mt-3.5 flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5"
+              className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-5"
             >
               {renderPrimaryButton('hero')}
 
@@ -1063,7 +1063,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="store-glass fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.08] dark:border-white/[0.1] pb-safe"
           >
-            <div className="mx-auto flex h-[64px] max-w-[1040px] items-center justify-between gap-3 px-4 sm:h-[66px] sm:gap-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-[66px] max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="store-icon-shadow h-10 w-10 shrink-0 overflow-hidden rounded-[10px]">
                   <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
