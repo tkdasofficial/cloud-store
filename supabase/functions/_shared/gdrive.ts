@@ -466,6 +466,36 @@ export async function initResumableDriveUpload(params: {
   return location;
 }
 
+async function queryResumableDriveOffset(
+  sessionUri: string,
+  totalBytes: number,
+  token: string
+): Promise<
+  | { state: 'incomplete'; nextOffset: number }
+  | { state: 'completed'; file: DriveFileMeta }
+  | { state: 'unknown' }
+> {
+  const res = await fetch(sessionUri, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Length': '0',
+      'Content-Range': `bytes */${totalBytes}`,
+    },
+  });
+  if (res.status === 200 || res.status === 201) {
+    const file = (await res.json()) as DriveFileMeta;
+    return { state: 'completed', file };
+  }
+  if (res.status === 308) {
+    const rangeHeader = res.headers.get('Range') || res.headers.get('range');
+    if (!rangeHeader) return { state: 'incomplete', nextOffset: 0 };
+    const match = rangeHeader.match(/bytes=0-(\d+)/i);
+    return { state: 'incomplete', nextOffset: match ? Number(match[1]) + 1 : 0 };
+  }
+  return { state: 'unknown' };
+}
+
 export async function uploadResumableDriveChunk(params: {
   sessionUri: string;
   startByte: number;
@@ -481,15 +511,42 @@ export async function uploadResumableDriveChunk(params: {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const token = await getGoogleDriveAccessToken(attempt > 0);
-    const res = await fetch(params.sessionUri, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': params.mimeType,
-        'Content-Range': contentRange,
-      },
-      body: params.chunkBytes as unknown as BodyInit,
-    });
+
+    // On retries, ask Google Drive for the authoritative received offset first so partial chunks resume cleanly
+    if (attempt > 0) {
+      try {
+        const status = await queryResumableDriveOffset(params.sessionUri, params.totalBytes, token);
+        if (status.state === 'completed') {
+          return { completed: true, file: status.file };
+        }
+        if (status.state === 'incomplete' && status.nextOffset > params.startByte) {
+          return { completed: false, nextOffset: status.nextOffset };
+        }
+      } catch {
+        // Proceed with standard chunk PUT retry
+      }
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(params.sessionUri, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': params.mimeType,
+          'Content-Range': contentRange,
+        },
+        body: params.chunkBytes as unknown as BodyInit,
+      });
+    } catch (networkErr) {
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      throw networkErr instanceof Error
+        ? networkErr
+        : new Error('Network interruption while sending chunk to Google Drive.');
+    }
 
     if (res.status === 308) {
       const rangeHeader = res.headers.get('Range') || res.headers.get('range');
@@ -506,6 +563,10 @@ export async function uploadResumableDriveChunk(params: {
       return { completed: true, file };
     }
 
+    if (res.status === 404 || res.status === 410) {
+      throw new Error('Google Drive upload session expired. Please retry the upload.');
+    }
+
     if ((res.status === 429 || res.status >= 500 || res.status === 401) && attempt < 2) {
       if (res.status === 401) {
         cachedAccessToken = null;
@@ -513,6 +574,19 @@ export async function uploadResumableDriveChunk(params: {
       }
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
       continue;
+    }
+
+    if (res.status === 400 && attempt < 2) {
+      // Recover from Content-Range mismatch if Google Drive already advanced past startByte
+      const status = await queryResumableDriveOffset(params.sessionUri, params.totalBytes, token).catch(
+        () => ({ state: 'unknown' as const })
+      );
+      if (status.state === 'completed') {
+        return { completed: true, file: status.file };
+      }
+      if (status.state === 'incomplete' && status.nextOffset !== params.startByte) {
+        return { completed: false, nextOffset: status.nextOffset };
+      }
     }
 
     const errPayload = (await res.json().catch(() => ({}))) as { error?: { message?: string } };

@@ -24,6 +24,7 @@ import {
   formatBytesLabel,
   sanitizeStorageFileName,
   validateMediaUpload,
+  validatePackageChunkSignature,
   validatePackageExtensionAndHeader,
   type MediaKind,
   type ProductTypeId,
@@ -301,33 +302,35 @@ Deno.serve(async (req: Request) => {
           return jsonResponse(req, 400, { ok: false, error: 'Empty chunk payload.' });
         }
 
-        // Verify file magic bytes on the initial chunk before streaming further
+        const totalBytes = Number(session.total_bytes);
+        if (
+          !Number.isFinite(startByte) ||
+          startByte < 0 ||
+          startByte + chunkBytes.length > totalBytes
+        ) {
+          return jsonResponse(req, 400, {
+            ok: false,
+            error: 'Invalid chunk byte range for this upload session.',
+          });
+        }
+
+        // Verify container magic bytes on chunk 0. Full extension & ZIP Central Directory
+        // (including AndroidManifest.xml for APKs > 512 KB) were already verified in init_package_upload.
         if (startByte === 0) {
-          const { data: prodRow } = await supabaseAdmin
-            .from('products')
-            .select('category')
-            .eq('id', session.product_id)
-            .single();
-          if (prodRow) {
-            const check = validatePackageExtensionAndHeader(
-              prodRow.category as ProductTypeId,
-              session.file_name,
-              chunkBytes.slice(0, Math.min(chunkBytes.length, 512 * 1024))
-            );
-            if (!check.valid) {
-              await supabaseAdmin
-                .from('drive_upload_sessions')
-                .update({ status: 'failed', updated_at: new Date().toISOString() })
-                .eq('id', sessionId);
-              await supabaseAdmin
-                .from('products')
-                .update({
-                  upload_status: 'failed',
-                  upload_error: check.error,
-                })
-                .eq('id', session.product_id);
-              return jsonResponse(req, 400, { ok: false, error: check.error });
-            }
+          const check = validatePackageChunkSignature(session.file_name, chunkBytes);
+          if (!check.valid) {
+            await supabaseAdmin
+              .from('drive_upload_sessions')
+              .update({ status: 'failed', updated_at: new Date().toISOString() })
+              .eq('id', sessionId);
+            await supabaseAdmin
+              .from('products')
+              .update({
+                upload_status: 'failed',
+                upload_error: check.error,
+              })
+              .eq('id', session.product_id);
+            return jsonResponse(req, 400, { ok: false, error: check.error });
           }
         }
 
@@ -386,7 +389,7 @@ Deno.serve(async (req: Request) => {
         const effectiveNotes =
           releaseNotes?.trim() || prod?.whats_new?.trim() || `Version ${session.version} release.`;
 
-        await supabaseAdmin.from('product_versions').upsert(
+        const { error: verUpsertErr } = await supabaseAdmin.from('product_versions').upsert(
           {
             product_id: session.product_id,
             version: session.version,
@@ -407,6 +410,12 @@ Deno.serve(async (req: Request) => {
           },
           { onConflict: 'product_id,version' }
         );
+        if (verUpsertErr) {
+          return jsonResponse(req, 500, {
+            ok: false,
+            error: `Package uploaded to Drive, but version save failed: ${verUpsertErr.message}`,
+          });
+        }
 
         const existingHistory = Array.isArray(prod?.version_history) ? prod.version_history : [];
         const filteredHistory = existingHistory.filter(
@@ -428,7 +437,7 @@ Deno.serve(async (req: Request) => {
           ? existingFormats
           : [session.file_format, ...existingFormats];
 
-        await supabaseAdmin
+        const { error: prodUpdateErr } = await supabaseAdmin
           .from('products')
           .update({
             version: session.version,
@@ -444,8 +453,14 @@ Deno.serve(async (req: Request) => {
             updated_at: nowIso,
           })
           .eq('id', session.product_id);
+        if (prodUpdateErr) {
+          return jsonResponse(req, 500, {
+            ok: false,
+            error: `Package uploaded to Drive, but product update failed: ${prodUpdateErr.message}`,
+          });
+        }
 
-        await syncProductJsonToDrive(supabaseAdmin, supabaseUrl, session.product_id);
+        await syncProductJsonToDrive(supabaseAdmin, supabaseUrl, session.product_id).catch(() => {});
 
         await supabaseAdmin.from('admin_logs').insert({
           id: `log-${Date.now()}-pkg`,

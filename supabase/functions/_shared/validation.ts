@@ -287,20 +287,21 @@ export function validateApkHeaderBytes(
   const hasCdNames = tailCdNames.length > 0;
 
   // Reject Android App Bundle (.aab) disguised as .apk
-  const isDisguisedAab = hasCdNames
-    ? tailCdNames.some(
-        (n) =>
-          n === 'BundleConfig.pb' ||
-          n === 'base/manifest/AndroidManifest.xml' ||
-          n.endsWith('/manifest/AndroidManifest.xml')
-      )
-    : containsAscii(bytes, 'BundleConfig.pb') ||
-      containsAscii(bytes, 'base/manifest/AndroidManifest.xml') ||
-      Boolean(
+  const isDisguisedAab =
+    tailCdNames.some(
+      (n) =>
+        n === 'BundleConfig.pb' ||
+        n === 'base/manifest/AndroidManifest.xml' ||
+        n.endsWith('/manifest/AndroidManifest.xml')
+    ) ||
+    containsAscii(bytes, 'BundleConfig.pb', bytes.length) ||
+    containsAscii(bytes, 'base/manifest/AndroidManifest.xml', bytes.length) ||
+    Boolean(
+      !hasCdNames &&
         tailBytes &&
-          (containsAscii(tailBytes, 'BundleConfig.pb', tailBytes.length) ||
-            containsAscii(tailBytes, 'base/manifest/AndroidManifest.xml', tailBytes.length))
-      );
+        (containsAscii(tailBytes, 'BundleConfig.pb', tailBytes.length) ||
+          containsAscii(tailBytes, 'base/manifest/AndroidManifest.xml', tailBytes.length))
+    );
 
   if (isDisguisedAab) {
     return {
@@ -309,16 +310,55 @@ export function validateApkHeaderBytes(
     };
   }
 
-  const hasAndroidManifest = hasCdNames
-    ? tailCdNames.some((n) => n === 'AndroidManifest.xml')
-    : containsAscii(bytes, 'AndroidManifest.xml') ||
-      Boolean(tailBytes && containsAscii(tailBytes, 'AndroidManifest.xml', tailBytes.length));
+  const hasAndroidManifest =
+    tailCdNames.some((n) => n === 'AndroidManifest.xml') ||
+    containsAscii(bytes, 'AndroidManifest.xml', bytes.length) ||
+    Boolean(tailBytes && containsAscii(tailBytes, 'AndroidManifest.xml', tailBytes.length));
 
   if (!hasAndroidManifest) {
     return {
       valid: false,
       error: 'Invalid APK package: AndroidManifest.xml entry was not found in the archive header.',
     };
+  }
+  return { valid: true };
+}
+
+/**
+ * Lightweight magic-byte check for chunk 0 after `init_package_upload` has already validated
+ * extension, format allow-list, and the full ZIP Central Directory (including AndroidManifest.xml).
+ */
+export function validatePackageChunkSignature(
+  fileName: string,
+  headerBytes: Uint8Array
+): { valid: boolean; error?: string } {
+  if (headerBytes.length < 4) return { valid: true };
+  const ext = extractExtension(fileName);
+  if (ext === 'APK' || ZIP_CONTAINER_FORMATS.has(ext)) {
+    if (!hasZipSignature(headerBytes)) {
+      return {
+        valid: false,
+        error: `Invalid .${ext.toLowerCase()} package: ZIP archive signature missing.`,
+      };
+    }
+    return { valid: true };
+  }
+  if (ext === 'PDF' && !startsWithAscii(headerBytes, '%PDF-')) {
+    return { valid: false, error: 'Invalid PDF file signature.' };
+  }
+  if (ext === 'EXE' && !(headerBytes[0] === 0x4d && headerBytes[1] === 0x5a)) {
+    return { valid: false, error: 'Invalid Windows EXE header.' };
+  }
+  if (
+    ext === 'MSI' &&
+    !(
+      headerBytes[0] === 0xd0 &&
+      headerBytes[1] === 0xcf &&
+      headerBytes[2] === 0x11 &&
+      headerBytes[3] === 0xe0
+    )
+  ) {
+    return { valid: false, error: 'Invalid Windows MSI header.' };
   }
   return { valid: true };
 }

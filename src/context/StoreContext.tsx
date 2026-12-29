@@ -521,7 +521,8 @@ async function callDriveAdminMultipart<T extends Record<string, unknown>>(
 
 async function computeFileSha256(file: File): Promise<string | undefined> {
   try {
-    if (file.size > 120 * 1024 * 1024 || !crypto?.subtle) return undefined;
+    // Keep in-memory hashing capped at 40 MB so mobile browsers never run out of RAM on large APKs.
+    if (file.size > 40 * 1024 * 1024 || !crypto?.subtle) return undefined;
     const buf = await file.arrayBuffer();
     const digest = await crypto.subtle.digest('SHA-256', buf);
     return Array.from(new Uint8Array(digest))
@@ -2443,6 +2444,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error: 'Save the product draft first before uploading its package.' };
       }
 
+      if (file.size <= 0) {
+        return { ok: false, error: 'The selected package file is empty.' };
+      }
+
       const validation = await validateClientPackageFile(targetCategory, file);
       if (!validation.valid) {
         return { ok: false, error: validation.error || 'Invalid package file.' };
@@ -2455,10 +2460,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const tailSlice = await buildZipValidationTailSlice(file);
       const sha256Checksum = await computeFileSha256(file);
 
+      let activeToken = token;
       const initRes = await callDriveAdminJson<{
         sessionId?: string;
         chunkSize?: number;
-      }>(token, {
+      }>(activeToken, {
         action: 'init_package_upload',
         productId,
         version,
@@ -2500,14 +2506,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             const chunkRes = await callDriveAdminMultipart<{
               completed?: boolean;
               uploadedBytes?: number;
-            }>(token, fd);
+            }>(activeToken, fd);
 
             if (chunkRes.ok) {
-              chunkSucceeded = true;
-              const uploaded = chunkRes.data.completed
+              const completed = Boolean(chunkRes.data.completed);
+              const uploaded = completed
                 ? file.size
                 : toFiniteNumber(chunkRes.data.uploadedBytes, end);
-              offset = Math.max(offset + 1, uploaded);
+
+              if (!completed && uploaded <= offset) {
+                lastErr = 'Upload paused before advancing byte offset. Retrying...';
+                await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+                continue;
+              }
+
+              chunkSucceeded = true;
+              offset = uploaded;
               const pct =
                 file.size > 0
                   ? Math.min(100, Math.max(0, Math.round((uploaded / file.size) * 100)))
@@ -2516,6 +2530,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               break;
             }
             lastErr = chunkRes.data.error || lastErr;
+            if (chunkRes.status === 401 && attempt < 2) {
+              const refreshed = await getVerifiedAdminAccessToken();
+              if (refreshed) {
+                activeToken = refreshed;
+                continue;
+              }
+            }
             if (chunkRes.status >= 400 && chunkRes.status < 500 && chunkRes.status !== 429) {
               break;
             }
@@ -2531,16 +2552,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: true };
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Package upload failed.';
-        await callDriveAdminJson(token, {
-          action: 'fail_package_upload',
-          sessionId,
-          error: message,
-        });
+        try {
+          await callDriveAdminJson(activeToken, {
+            action: 'fail_package_upload',
+            sessionId,
+            error: message,
+          });
+        } catch {
+          // Preserve original upload error even if session cleanup request fails
+        }
         await loadCatalogFromSupabase();
         return { ok: false, error: message };
       }
     },
-    [getVerifiedAdminAccessToken, loadCatalogFromSupabase, products, refreshAdminLogs]
+    [getVerifiedAdminAccessToken, loadCatalogFromSupabase, refreshAdminLogs]
   );
 
   const syncProductJson = useCallback(

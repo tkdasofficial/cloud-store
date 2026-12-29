@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  validatePackageChunkSignature,
+  validatePackageExtensionAndHeader,
+} from '../../supabase/functions/_shared/validation';
+import {
   createInitialHistory,
   getActiveNavTab,
   getDefaultBackFallback,
@@ -1416,5 +1420,14 @@ test('large APK validation and metadata extraction succeed when AndroidManifest.
   });
   const aabCheck = await validateClientPackageFile('apps', fakeApk);
   assert.equal(aabCheck.valid, false);
+
+  // Server-side init check passes with Central Directory tail, and chunk-0 signature check passes without tail
+  const head512 = largeApkZip.slice(0, 512 * 1024);
+  const serverInitCheck = validatePackageExtensionAndHeader('apps', 'large-app.apk', head512, tailSlice);
+  assert.equal(serverInitCheck.valid, true, serverInitCheck.error);
+  const serverChunk0Check = validatePackageChunkSignature('large-app.apk', head512);
+  assert.equal(serverChunk0Check.valid, true, serverChunk0Check.error);
+  const invalidChunk0Check = validatePackageChunkSignature('bad.apk', new Uint8Array([0, 1, 2, 3, 4]));
+  assert.equal(invalidChunk0Check.valid, false);
 });
 

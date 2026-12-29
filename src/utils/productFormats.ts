@@ -162,9 +162,11 @@ export function getAllowedFormatsForProduct(
 }
 
 export function getPackageAcceptAttr(category: ProductCategory, subCategory?: string): string {
-  return getAllowedFormatsForProduct(category, subCategory)
-    .map((f) => `.${f.toLowerCase()}`)
-    .join(',');
+  const exts = getAllowedFormatsForProduct(category, subCategory).map((f) => `.${f.toLowerCase()}`);
+  if (category === 'apps' || category === 'games') {
+    return ['application/vnd.android.package-archive', ...exts].join(',');
+  }
+  return exts.join(',');
 }
 
 export function getExtensionUpper(fileName: string): string {
@@ -247,16 +249,15 @@ export function validatePackageFileHeader(
         };
       }
       const normNames = (zipEntryNames ?? []).map((n) => n.replace(/\\/g, '/').replace(/^\/+/, ''));
-      const hasNames = normNames.length > 0;
-      const isDisguisedAab = hasNames
-        ? normNames.some(
-            (n) =>
-              n === 'BundleConfig.pb' ||
-              n === 'base/manifest/AndroidManifest.xml' ||
-              n.endsWith('/manifest/AndroidManifest.xml')
-          )
-        : containsAscii(headerBytes, 'BundleConfig.pb') ||
-          containsAscii(headerBytes, 'base/manifest/AndroidManifest.xml');
+      const isDisguisedAab =
+        normNames.some(
+          (n) =>
+            n === 'BundleConfig.pb' ||
+            n === 'base/manifest/AndroidManifest.xml' ||
+            n.endsWith('/manifest/AndroidManifest.xml')
+        ) ||
+        containsAscii(headerBytes, 'BundleConfig.pb') ||
+        containsAscii(headerBytes, 'base/manifest/AndroidManifest.xml');
 
       if (isDisguisedAab) {
         return {
@@ -266,9 +267,9 @@ export function validatePackageFileHeader(
         };
       }
 
-      const hasAndroidManifest = hasNames
-        ? normNames.some((n) => n === 'AndroidManifest.xml')
-        : containsAscii(headerBytes, 'AndroidManifest.xml');
+      const hasAndroidManifest =
+        normNames.some((n) => n === 'AndroidManifest.xml') ||
+        containsAscii(headerBytes, 'AndroidManifest.xml');
 
       if (!hasAndroidManifest) {
         return {
