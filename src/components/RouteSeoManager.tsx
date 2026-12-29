@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import { resolveRouteSeo, SITE_SEO_CONFIG } from '../config/siteSeo';
 import { normalizePathname } from '../utils/navigation';
+import { parseProductRoute } from '../utils/productUrl';
 
 const MANAGED_ATTR = 'data-heaven-seo';
 
@@ -65,9 +66,8 @@ function upsertJsonLd(schema: Record<string, unknown> | null): void {
 export const RouteSeoManager: React.FC = () => {
   const { pathname, getProductById, searchState, resolvedTheme, storeConfig } = useStore();
   const normalized = normalizePathname(pathname);
-  const product = normalized.startsWith('/product/')
-    ? getProductById(normalized.replace('/product/', ''))
-    : undefined;
+  const parsedProduct = parseProductRoute(normalized);
+  const product = parsedProduct ? getProductById(parsedProduct.identifier) : undefined;
 
   useEffect(() => {
     const seo = resolveRouteSeo(normalized, {

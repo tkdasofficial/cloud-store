@@ -614,8 +614,52 @@ Deno.serve(async (req: Request) => {
 
       const catInfo = await ensureCategoryAndDriveFolder(supabaseAdmin, category, subCategory);
 
+      const generateEdgePid = (): string => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const digits = '0123456789';
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        const out: string[] = [];
+        for (let i = 0; i < 12; i += 1) {
+          out.push(chars[bytes[i] % chars.length]);
+        }
+        if (!out.some((c) => c >= 'A' && c <= 'Z')) {
+          out[bytes[12] % 12] = letters[bytes[13] % letters.length];
+        }
+        if (!out.some((c) => c >= '0' && c <= '9')) {
+          out[bytes[14] % 12] = digits[bytes[15] % digits.length];
+        }
+        return out.join('');
+      };
+
+      const existingCode =
+        typeof existingProduct?.product_code === 'string' &&
+        /^[A-Z0-9]{12}$/.test(existingProduct.product_code) &&
+        /[A-Z]/.test(existingProduct.product_code) &&
+        /[0-9]/.test(existingProduct.product_code)
+          ? existingProduct.product_code
+          : '';
+
+      let productCode = existingCode;
+      if (!productCode) {
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const candidate = generateEdgePid();
+          const { data: codeConflict } = await supabaseAdmin
+            .from('products')
+            .select('id')
+            .eq('product_code', candidate)
+            .maybeSingle();
+          if (!codeConflict) {
+            productCode = candidate;
+            break;
+          }
+        }
+      }
+
       const row = {
         id: productId,
+        ...(productCode ? { product_code: productCode } : {}),
         slug,
         name,
         category,

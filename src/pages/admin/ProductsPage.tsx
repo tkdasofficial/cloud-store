@@ -4,6 +4,7 @@ import { useStore } from '../../context/StoreContext';
 import type { Product, ProductCategory, PublishStatus } from '../../types/store';
 import { formatPrice, normalizeSupportedPlatforms, validatePublishReadiness } from '../../utils/catalog';
 import { ProductArtwork } from '../../components/ProductArtwork';
+import { getProductPath, getProductPid } from '../../utils/productUrl';
 import {
   ADMIN_BTN_PRIMARY,
   ADMIN_BTN_SECONDARY,
@@ -412,6 +413,18 @@ export const ProductsPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-4 border-t border-black/[0.06] pt-4 text-[12.5px] dark:border-white/[0.08]">
               <div>
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Product ID</p>
+                <p className="font-mono-tabular mt-0.5 truncate font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {getProductPid(previewProduct)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Store URL</p>
+                <p className="font-mono-tabular mt-0.5 truncate font-semibold text-[#0071E3] dark:text-[#0A84FF]">
+                  {getProductPath(previewProduct)}
+                </p>
+              </div>
+              <div>
                 <p className="text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">Formats</p>
                 <p className="mt-0.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {previewProduct.formats.join(', ') || '—'}
@@ -441,9 +454,9 @@ export const ProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  const id = previewProduct.id;
+                  const targetPath = getProductPath(previewProduct);
                   setPreviewProduct(null);
-                  navigate(`/product/${id}`);
+                  navigate(targetPath);
                 }}
                 className={ADMIN_BTN_SUBTLE}
               >

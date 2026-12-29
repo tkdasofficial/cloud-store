@@ -18,6 +18,7 @@ import { useStore } from '../context/StoreContext';
 import { getLiveSuggestions } from '../utils/search';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { formatPrice } from '../utils/catalog';
+import { getProductPath } from '../utils/productUrl';
 
 export const SearchPage: React.FC = () => {
   const {
@@ -362,7 +363,7 @@ export const SearchPage: React.FC = () => {
                       onClick={() => {
                         addRecentSearch(draftQuery);
                         setExpandedSearch(false);
-                        navigate(`/product/${item.id}`);
+                        navigate(getProductPath(item));
                       }}
                       className="flex w-full items-center justify-between gap-3 py-3 text-left transition-opacity hover:opacity-80"
                     >

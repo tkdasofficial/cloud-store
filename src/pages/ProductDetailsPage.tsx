@@ -20,10 +20,12 @@ import {
   normalizeSupportedPlatforms,
   toFiniteNumber,
 } from '../utils/catalog';
+import { getProductPath, getProductPid } from '../utils/productUrl';
 import { GlobalHeader } from '../components/GlobalHeader';
 import { AppPreviewCarousel, PreviewLightbox } from '../components/AppPreviewCarousel';
 import { getProductStudioPalette, ProductArtwork } from '../components/ProductArtwork';
 import { ProductActionButton, ProductCard } from '../components/ProductCard';
+import { ProductReviewsSection } from '../components/ProductReviewsSection';
 import { ModalDialog, SectionHeader } from '../components/StorePrimitives';
 import { supabase, SUPABASE_LINK_CONFIG } from '../../supabase/config/index.ts';
 
@@ -88,11 +90,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [mediaPreviewUrls, setMediaPreviewUrls] = useState<string[]>([]);
   const [asset3dMode, setAsset3dMode] = useState(false);
-  const [showStickyBar, setShowStickyBar] = useState(false);
   const [reviewStats, setReviewStats] = useState<ReviewStats>({ average: null, count: 0 });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const primaryCtaRef = useRef<HTMLDivElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -149,58 +149,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   }, [moreOpen]);
 
   useEffect(() => {
-    let active = true;
-    if (!product?.id) {
-      setReviewStats({ average: null, count: 0 });
-      return;
-    }
-
-    supabase
-      .from('product_reviews')
-      .select('rating')
-      .eq('product_id', product.id)
-      .eq('status', 'published')
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error || !Array.isArray(data) || data.length === 0) {
-          setReviewStats({ average: null, count: 0 });
-          return;
-        }
-        const validRatings = data
-          .map((row) => toFiniteNumber(row.rating, Number.NaN))
-          .filter((val) => Number.isFinite(val) && val > 0);
-        if (validRatings.length === 0) {
-          setReviewStats({ average: null, count: 0 });
-          return;
-        }
-        const sum = validRatings.reduce((acc, val) => acc + val, 0);
-        setReviewStats({
-          average: sum / validRatings.length,
-          count: validRatings.length,
-        });
-      });
-
-    return () => {
-      active = false;
-    };
+    setReviewStats({ average: null, count: 0 });
   }, [product?.id]);
-
-  useEffect(() => {
-    if (aboutPageOpen) {
-      setShowStickyBar(false);
-      return;
-    }
-    const el = primaryCtaRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        setShowStickyBar(!entry.isIntersecting);
-      },
-      { threshold: 0.1 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [product?.id, aboutPageOpen]);
 
   useEffect(() => {
     if (!asset3dMode || !canvasRef.current) return;
@@ -315,10 +265,42 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
 
   const tagList = useMemo(() => {
     if (!product) return [];
-    const merged = [...(product.tags ?? []), ...(product.keywords ?? [])]
-      .map((item) => item.trim())
-      .filter(Boolean);
-    return Array.from(new Set(merged));
+    const seen = new Set<string>();
+    const result: string[] = [];
+    const addTag = (raw: string) => {
+      const clean = raw.trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(clean);
+    };
+
+    const explicitTags = (product.tags ?? []).map((t) => t.trim()).filter(Boolean);
+    if (explicitTags.length > 0) {
+      for (const tag of explicitTags) addTag(tag);
+      return result;
+    }
+
+    // Graceful fallback when admin hasn't explicitly configured custom tags yet
+    const categoryLabel =
+      product.category === 'games'
+        ? 'Game'
+        : product.category === 'books'
+        ? 'Book'
+        : product.category === 'assets'
+        ? 'Asset'
+        : 'App';
+    addTag(categoryLabel);
+    if (product.subCategory) addTag(product.subCategory);
+    for (const kw of product.keywords ?? []) {
+      const clean = kw.trim();
+      if (!clean) continue;
+      if (clean.toLowerCase() === 'apps') continue;
+      const formatted = clean.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      addTag(formatted);
+    }
+    return result.slice(0, 8);
   }, [product]);
 
   const previewImages = useMemo(() => {
@@ -388,7 +370,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
       if (!currentUser) {
         showToast('Sign in with your email to purchase products.');
         requestAuthRedirect({
-          returnPath: `/product/${product.slug || product.id}`,
+          returnPath: getProductPath(product),
           actionType: 'purchase',
           productId: product.id,
         });
@@ -447,16 +429,27 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   const supportedPlatforms = normalizeSupportedPlatforms(product.platforms);
   const platformsSummary = supportedPlatforms.length > 0 ? supportedPlatforms.join(', ') : '—';
   const latestReleaseDate = product.versionHistory?.[0]?.releaseDate;
+  const whatsNewContent =
+    product.whatsNew?.trim() || product.versionHistory?.[0]?.releaseNotes?.trim() || '';
+  const highlightItems = (product.features ?? []).map((feat) => feat.trim()).filter(Boolean);
   const hasMoreFromDeveloper = relatedProducts.some(
     (p) => p.developerOrAuthor === product.developerOrAuthor
   );
 
-  const informationRows = [
+  const packageDetailRows = [
+    { label: 'Product ID', value: getProductPid(product), tabular: true },
     { label: 'Provider', value: product.developerOrAuthor },
+    ...(product.publisherInfo ? [{ label: 'Publisher', value: product.publisherInfo }] : []),
     { label: 'Category', value: product.subCategory || '—' },
     { label: 'Version', value: product.version ? `v${product.version}` : '—', tabular: true },
+    ...(typeof product.versionCode === 'number' &&
+    Number.isFinite(product.versionCode) &&
+    product.versionCode > 0
+      ? [{ label: 'Version Code', value: String(product.versionCode), tabular: true }]
+      : []),
     ...(latestReleaseDate ? [{ label: 'Updated', value: latestReleaseDate, tabular: true }] : []),
-    { label: 'Size', value: product.downloadSize || '—', tabular: true },
+    { label: 'Download Size', value: product.downloadSize || '—', tabular: true },
+    ...(product.fileName ? [{ label: 'Package File', value: product.fileName, tabular: true }] : []),
     { label: 'Compatibility', value: platformsSummary },
     ...(product.formats.length > 0
       ? [{ label: 'Formats', value: product.formats.join(' / '), tabular: true }]
@@ -484,10 +477,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
     />
   );
 
-  // Full Details View (iOS Settings grouped card aesthetic)
+  // Dedicated About App sub-page (full description, tags, highlights, and package details)
   if (aboutPageOpen) {
     return (
-      <div className="min-h-screen bg-[#F5F5F7] pb-20 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
+      <div className="min-h-screen bg-[#F5F5F7] pb-12 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
         <GlobalHeader
           title={aboutHeading}
           backAriaLabel={`Back to ${product.name}`}
@@ -498,29 +491,50 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           maxWidthClassName="max-w-4xl"
         />
 
-        <main className="mx-auto max-w-4xl space-y-6 px-4 pt-6 sm:px-6">
-          <section className="rounded-[22px] bg-white p-6 shadow-xs dark:bg-[#1C1C1E]">
-            <h1 className="font-display text-[20px] font-bold tracking-[-0.02em]">Overview</h1>
+        <main className="mx-auto max-w-4xl space-y-5 px-4 pt-5 sm:px-6 sm:pt-6">
+          <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
+            <h1 className="font-display text-[19px] font-bold tracking-[-0.02em] sm:text-[20px]">
+              Description
+            </h1>
             {product.shortDescription && (
               <p className="mt-2.5 text-[15px] font-medium leading-relaxed text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {product.shortDescription}
               </p>
             )}
             {product.about && product.about !== product.shortDescription && (
-              <p className="mt-2.5 whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
+              <p className="mt-3 whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
                 {product.about}
               </p>
             )}
           </section>
 
+          {tagList.length > 0 && (
+            <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
+              <h2 className="font-display text-[17px] font-bold tracking-[-0.015em]">Tags</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {tagList.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => handleSearchTerm(tag)}
+                    className="inline-flex min-h-[36px] items-center rounded-full bg-[#F2F2F7] px-3.5 text-[13px] font-medium text-[#1D1D1F] transition-colors hover:bg-[#0071E3]/12 hover:text-[#0071E3] active:scale-[0.97] dark:bg-[#2C2C2E] dark:text-[#E5E5EA] dark:hover:bg-[#0A84FF]/20 dark:hover:text-[#0A84FF]"
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {product.whatsNew && (
-            <section className="rounded-[22px] bg-white p-6 shadow-xs dark:bg-[#1C1C1E]">
+            <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+                <h2 className="font-display text-[17px] font-bold tracking-[-0.015em]">
                   What&apos;s New
                 </h2>
-                <span className="font-mono-tabular text-[13px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                <span className="font-mono-tabular text-[12.5px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                   Version {product.version}
+                  {latestReleaseDate ? ` · ${latestReleaseDate}` : ''}
                 </span>
               </div>
               <p className="mt-2.5 whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
@@ -529,19 +543,33 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </section>
           )}
 
-          <section className="rounded-[22px] bg-white px-6 py-5 shadow-xs dark:bg-[#1C1C1E]">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] pb-2">
-              Information
+          {product.features.length > 0 && (
+            <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
+              <h2 className="font-display text-[17px] font-bold tracking-[-0.015em]">Highlights</h2>
+              <ul className="mt-3 space-y-2.5 text-[14px] text-[#515154] dark:text-[#A1A1A6]">
+                {product.features.map((feat) => (
+                  <li key={feat} className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0071E3] dark:text-[#0A84FF]" strokeWidth={2.4} />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="rounded-[22px] bg-white px-5 py-5 shadow-xs dark:bg-[#1C1C1E] sm:px-6">
+            <h2 className="pb-2 font-display text-[17px] font-bold tracking-[-0.015em]">
+              Package Details
             </h2>
             <dl className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-              {informationRows.map((row) => (
+              {packageDetailRows.map((row) => (
                 <div
                   key={row.label}
                   className="flex items-baseline justify-between gap-4 py-3 text-[14px]"
                 >
                   <dt className="shrink-0 text-[#6E6E73] dark:text-[#98989D]">{row.label}</dt>
                   <dd
-                    className={`text-right font-medium text-[#1D1D1F] dark:text-[#F5F5F7] ${
+                    className={`min-w-0 break-words text-right font-medium text-[#1D1D1F] dark:text-[#F5F5F7] ${
                       row.tabular ? 'font-mono-tabular' : ''
                     }`}
                   >
@@ -556,7 +584,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             product.requirements.length > 0) && (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {product.permissions && product.permissions.length > 0 && (
-                <section className="rounded-[22px] bg-white p-6 shadow-xs dark:bg-[#1C1C1E]">
+                <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
                   <div className="flex items-center gap-2">
                     <Shield className="h-4.5 w-4.5 text-[#0071E3] dark:text-[#0A84FF]" strokeWidth={2.2} />
                     <h2 className="font-display text-[17px] font-bold">Permissions</h2>
@@ -573,8 +601,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               )}
 
               {product.requirements.length > 0 && (
-                <section className="rounded-[22px] bg-white p-6 shadow-xs dark:bg-[#1C1C1E]">
-                  <h2 className="font-display text-[17px] font-bold">Compatibility</h2>
+                <section className="rounded-[22px] bg-white p-5 shadow-xs dark:bg-[#1C1C1E] sm:p-6">
+                  <h2 className="font-display text-[17px] font-bold">Requirements</h2>
                   <ul className="mt-3 space-y-2 text-[14px] text-[#515154] dark:text-[#A1A1A6]">
                     {product.requirements.map((req) => (
                       <li key={req} className="flex items-start gap-2.5">
@@ -589,8 +617,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           )}
 
           {product.versionHistory.length > 0 && (
-            <section className="rounded-[22px] bg-white px-6 py-5 shadow-xs dark:bg-[#1C1C1E]">
-              <h2 className="font-display text-[19px] font-bold pb-2">Version History</h2>
+            <section className="rounded-[22px] bg-white px-5 py-5 shadow-xs dark:bg-[#1C1C1E] sm:px-6">
+              <h2 className="pb-2 font-display text-[17px] font-bold tracking-[-0.015em]">
+                Version History
+              </h2>
               <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                 {product.versionHistory.map((ver) => (
                   <div key={ver.version} className="py-3.5">
@@ -616,7 +646,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-white pb-28 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
+    <div className="relative min-h-screen overflow-x-clip bg-white pb-12 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       {/* Atmospheric App Store Ambient Backdrop Glow */}
       <div
         aria-hidden="true"
@@ -626,11 +656,12 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
         }}
       />
 
-      {/* Unified Global Header (no centered title on item details page) */}
+      {/* Unified Global Header */}
       <GlobalHeader
         onBack={() => goBack()}
         backAriaLabel="Go back"
         maxWidthClassName="max-w-[1040px]"
+        title=""
         rightSlot={
           <div ref={moreMenuRef} className="relative flex items-center gap-0.5">
             <button
@@ -639,14 +670,14 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                 const res = toggleWishlist(product.id);
                 if (res.requiresAuth) {
                   requestAuthRedirect({
-                    returnPath: `/product/${product.slug || product.id}`,
+                    returnPath: getProductPath(product),
                     actionType: 'wishlist',
                     productId: product.id,
                   });
                 }
               }}
               aria-label={inWishlist ? 'Remove from Wishlist' : 'Save to Wishlist'}
-              className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
                 inWishlist
                   ? 'bg-[#0071E3]/15 text-[#0071E3] dark:bg-[#0A84FF]/25 dark:text-[#0A84FF]'
                   : 'text-[#0071E3] hover:bg-black/[0.05] dark:text-[#0A84FF] dark:hover:bg-white/[0.1]'
@@ -704,7 +735,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
                       const res = toggleWishlist(product.id);
                       if (res.requiresAuth) {
                         requestAuthRedirect({
-                          returnPath: `/product/${product.slug || product.id}`,
+                          returnPath: getProductPath(product),
                           actionType: 'wishlist',
                           productId: product.id,
                         });
@@ -771,10 +802,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
               )}
             </div>
 
-            <div
-              ref={primaryCtaRef}
-              className="mt-3.5 flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5"
-            >
+            <div className="mt-3.5 flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:mt-5 sm:gap-2.5">
               {renderPrimaryButton('hero')}
 
               {product.category === 'books' &&
@@ -879,7 +907,25 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           </div>
         </section>
 
-        {/* App Preview Images Horizontal Scrolling Gallery */}
+        {/* 1. Tags (clean chip strip, no extra heading) */}
+        {tagList.length > 0 && (
+          <section aria-label="Tags" className="pt-5">
+            <div className="-mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+              {tagList.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleSearchTerm(tag)}
+                  className="inline-flex h-[34px] shrink-0 items-center rounded-full bg-[#F2F2F7] px-3.5 text-[13px] font-medium whitespace-nowrap text-[#3A3A3C] transition-colors hover:bg-[#E5E5EA] hover:text-[#0071E3] active:scale-[0.97] dark:bg-[#1C1C1E] dark:text-[#E5E5EA] dark:hover:bg-[#2C2C2E] dark:hover:text-[#0A84FF]"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 2. Preview Screenshots */}
         {previewImages.length > 0 && (
           <AppPreviewCarousel
             productName={product.name}
@@ -888,124 +934,102 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
           />
         )}
 
-        {/* What's New Elevated Card */}
-        {product.whatsNew && (
-          <section className="pt-8">
-            <div className="rounded-[22px] bg-[#F5F5F7] p-6 dark:bg-[#1C1C1E]">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-[20px] font-bold tracking-[-0.02em]">
-                  What&apos;s New
+        {/* 3. What is New, 4. About this App, 5. Highlights, 6. Reviews */}
+        <div className="space-y-4 pt-6">
+          {/* 3. What is New */}
+          {whatsNewContent && (
+            <section
+              aria-label="What is New"
+              className="rounded-[22px] bg-[#F5F5F7] p-5 dark:bg-[#1C1C1E] sm:p-6"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[20px]">
+                  What is New
                 </h2>
-                <span className="font-mono-tabular text-[13px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Version {product.version}
-                  {latestReleaseDate ? ` · ${latestReleaseDate}` : ''}
-                </span>
+                <div className="flex items-center gap-3">
+                  {product.version && (
+                    <span className="font-mono-tabular text-[12.5px] font-medium text-[#6E6E73] dark:text-[#98989D]">
+                      Version {product.version}
+                      {latestReleaseDate ? ` · ${latestReleaseDate}` : ''}
+                    </span>
+                  )}
+                  {product.versionHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAboutPageOpen(true)}
+                      className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#0071E3] transition-opacity hover:opacity-75 dark:text-[#0A84FF]"
+                    >
+                      <span>History</span>
+                      <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                    </button>
+                  )}
+                </div>
               </div>
-              <p className="mt-2.5 max-w-[68ch] whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
-                {product.whatsNew}
+              <p className="mt-2.5 max-w-[68ch] whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] line-clamp-4 dark:text-[#A1A1A6]">
+                {whatsNewContent}
               </p>
-            </div>
-          </section>
-        )}
+            </section>
+          )}
 
-        {/* Editorial About Card */}
-        <section className="pt-8">
-          <div className="rounded-[22px] bg-[#F5F5F7] p-6 dark:bg-[#1C1C1E]">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-[20px] font-bold tracking-[-0.02em]">
+          {/* 4. About this App (Short Description + More -> Full About Page) */}
+          <section
+            aria-label={aboutHeading}
+            className="rounded-[22px] bg-[#F5F5F7] p-5 dark:bg-[#1C1C1E] sm:p-6"
+          >
+            <button
+              type="button"
+              onClick={() => setAboutPageOpen(true)}
+              className="group flex min-h-[36px] w-full items-center justify-between gap-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
+            >
+              <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[20px]">
                 {aboutHeading}
               </h2>
-              <button
-                type="button"
-                onClick={() => setAboutPageOpen(true)}
-                className="inline-flex items-center gap-0.5 text-[14px] font-medium text-[#0071E3] transition-opacity hover:opacity-75 dark:text-[#0A84FF]"
-              >
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[13.5px] font-semibold text-[#0071E3] transition-opacity group-hover:opacity-75 dark:text-[#0A84FF]">
                 <span>More</span>
-                <ChevronRight className="h-4 w-4" strokeWidth={2.25} />
-              </button>
-            </div>
+                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" strokeWidth={2.4} />
+              </span>
+            </button>
 
-            {product.shortDescription && (
-              <p className="mt-3 max-w-[68ch] text-[15px] font-medium leading-relaxed text-[#1D1D1F] dark:text-[#F5F5F7] sm:hidden">
-                {product.shortDescription}
-              </p>
-            )}
-            {product.about && product.about !== product.shortDescription ? (
-              <p className="mt-3 max-w-[68ch] whitespace-pre-line text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6]">
-                {product.about}
-              </p>
-            ) : (
-              product.shortDescription && (
-                <p className="mt-3 hidden max-w-[68ch] text-[14.5px] leading-relaxed text-[#515154] dark:text-[#A1A1A6] sm:block">
-                  {product.shortDescription}
-                </p>
-              )
-            )}
-
-            {tagList.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {tagList.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => handleSearchTerm(tag)}
-                    className="rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#515154] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:text-[#0071E3] dark:bg-[#2C2C2E] dark:text-[#D1D1D6] dark:hover:text-[#0A84FF]"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Key Features Bento Grid */}
-        {product.features.length > 0 && (
-          <section className="pt-8">
-            <SectionHeader title="Highlights" />
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {product.features.map((feat) => (
-                <div
-                  key={feat}
-                  className="flex items-start gap-3 rounded-[16px] bg-[#F5F5F7] px-4 py-3.5 dark:bg-[#1C1C1E]"
-                >
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0071E3]/15 text-[#0071E3] dark:bg-[#0A84FF]/25 dark:text-[#0A84FF]">
-                    <Check className="h-3 w-3" strokeWidth={2.75} />
-                  </span>
-                  <span className="text-[14px] leading-snug text-[#1D1D1F] dark:text-[#E5E5EA]">
-                    {feat}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="mt-2.5 max-w-[68ch] text-[14.5px] leading-relaxed text-[#515154] line-clamp-3 dark:text-[#A1A1A6]">
+              {product.shortDescription || product.about}
+            </p>
           </section>
-        )}
 
-        {/* iOS App Store Information Table */}
-        <section className="pt-9">
-          <SectionHeader title="Information" />
-          <dl className="mt-4 grid grid-cols-1 gap-x-12 sm:grid-cols-2">
-            {informationRows.map((row) => (
-              <div
-                key={row.label}
-                className="flex items-baseline justify-between gap-4 border-b border-black/[0.07] py-3.5 text-[14px] dark:border-white/[0.09]"
-              >
-                <dt className="shrink-0 text-[#6E6E73] dark:text-[#98989D]">{row.label}</dt>
-                <dd
-                  className={`text-right font-medium text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                    row.tabular ? 'font-mono-tabular' : ''
-                  }`}
-                >
-                  {row.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+          {/* 5. Highlights of App Features */}
+          {highlightItems.length > 0 && (
+            <section
+              aria-label="Highlights"
+              className="rounded-[22px] bg-[#F5F5F7] p-5 dark:bg-[#1C1C1E] sm:p-6"
+            >
+              <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[20px]">
+                Highlights
+              </h2>
+              <ul className="mt-3 space-y-2.5 text-[14.5px] leading-snug text-[#515154] dark:text-[#A1A1A6]">
+                {highlightItems.map((feat) => (
+                  <li key={feat} className="flex items-start gap-2.5">
+                    <Check
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#0071E3] dark:text-[#0A84FF]"
+                      strokeWidth={2.4}
+                    />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-        {/* You Might Also Like */}
+          {/* 6. Reviews (Latest 3 + Write/Edit + See All) */}
+          <ProductReviewsSection
+            productId={product.id}
+            productName={product.name}
+            returnPath={getProductPath(product)}
+            onSummaryChange={setReviewStats}
+          />
+        </div>
+
+        {/* Related Listings (only shown when other products exist) */}
         {relatedProducts.length > 0 && (
-          <section className="pt-10">
+          <section className="pt-8">
             <SectionHeader
               title={
                 hasMoreFromDeveloper
@@ -1027,62 +1051,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({ productI
             </div>
           </section>
         )}
-
-        {/* Quiet Policy Footer */}
-        <footer className="mt-10 border-t border-black/[0.07] pt-6 dark:border-white/[0.09]">
-          <div className="flex flex-wrap items-center justify-between gap-4 text-[12.5px] text-[#6E6E73] dark:text-[#8E8E93]">
-            <span>{product.licenseType || storeConfig.defaultLicenseType}</span>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              {[
-                { label: 'Terms', path: '/terms-service' },
-                { label: 'Privacy', path: '/privacy-policy' },
-                { label: 'Support', path: '/support' },
-                { label: 'FAQ', path: '/faq' },
-              ].map((item) => (
-                <button
-                  key={item.path}
-                  type="button"
-                  onClick={() => navigate(item.path)}
-                  className="transition-colors hover:text-[#0071E3] dark:hover:text-[#0A84FF]"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </footer>
       </main>
-
-      {/* Frosted Glass Sticky Action Dock (strictly "GET" button text) */}
-      <AnimatePresence>
-        {showStickyBar && (
-          <motion.div
-            initial={{ y: 72, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 72, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="store-glass fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.08] dark:border-white/[0.1] pb-safe"
-          >
-            <div className="mx-auto flex h-[64px] max-w-[1040px] items-center justify-between gap-3 px-4 sm:h-[66px] sm:gap-4 sm:px-6 lg:px-8">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="store-icon-shadow h-10 w-10 shrink-0 overflow-hidden rounded-[10px]">
-                  <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-display text-[14.5px] font-semibold leading-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {product.name}
-                  </p>
-                  <p className="font-mono-tabular truncate text-[12px] text-[#6E6E73] dark:text-[#98989D]">
-                    {product.subCategory} · {product.downloadSize}
-                  </p>
-                </div>
-              </div>
-
-              {renderPrimaryButton('dock')}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Fullscreen Horizontal Swipeable Preview Viewer */}
       {viewerIndex !== null && previewImages.length > 0 && (

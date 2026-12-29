@@ -4,6 +4,7 @@ import type { Product } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { formatPrice, getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from './ProductArtwork';
+import { getProductPath } from '../utils/productUrl';
 
 interface ProductCardProps {
   product: Product;
@@ -54,7 +55,7 @@ export const ProductActionButton: React.FC<GetButtonProps> = ({
       return;
     }
     if (isPaidLocked || isUnavailable) {
-      navigate(`/product/${product.id}`);
+      navigate(getProductPath(product));
       return;
     }
     triggerDownload(product);
@@ -263,7 +264,7 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
             {/* Full-bleed Studio Artwork */}
             <button
               type="button"
-              onClick={() => navigate(`/product/${product.id}`)}
+              onClick={() => navigate(getProductPath(product))}
               aria-label={`Open ${product.name}`}
               className="relative block aspect-[4/3] w-full overflow-hidden text-left sm:aspect-[16/10] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
             >
@@ -295,7 +296,7 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
             <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2.5 bg-black/30 px-3.5 py-3 backdrop-blur-xl sm:gap-3 sm:px-5 sm:py-3.5">
               <button
                 type="button"
-                onClick={() => navigate(`/product/${product.id}`)}
+                onClick={() => navigate(getProductPath(product))}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[11px] shadow-md ring-1 ring-white/25 sm:h-11 sm:w-11 sm:rounded-[12px]">
@@ -338,7 +339,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="group relative flex items-center justify-between gap-2.5 py-2.5 sm:gap-3.5">
         <button
           type="button"
-          onClick={() => navigate(`/product/${product.id}`)}
+          onClick={() => navigate(getProductPath(product))}
           className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
         >
           <div className="store-icon-shadow h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[15px] transition-transform duration-200 ease-out group-hover:scale-[1.04]">
@@ -381,7 +382,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 hover:-translate-y-1 dark:bg-[#1C1C1E]">
         <button
           type="button"
-          onClick={() => navigate(`/product/${product.id}`)}
+          onClick={() => navigate(getProductPath(product))}
           className="relative aspect-[16/9] w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
         >
           <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
@@ -390,7 +391,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="flex flex-1 items-center justify-between gap-3 p-4">
           <button
             type="button"
-            onClick={() => navigate(`/product/${product.id}`)}
+            onClick={() => navigate(getProductPath(product))}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
             <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[11px]">
@@ -428,7 +429,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 ease-out hover:-translate-y-1 dark:bg-[#1C1C1E]">
       <button
         type="button"
-        onClick={() => navigate(`/product/${product.id}`)}
+        onClick={() => navigate(getProductPath(product))}
         className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
       >
         <div className="w-full overflow-hidden">

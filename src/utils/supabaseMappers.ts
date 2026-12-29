@@ -23,6 +23,7 @@ import { deriveVersionCodeFromSemver } from './buildMetadata';
 
 export interface ProductRow {
   id: string;
+  product_code?: string | null;
   slug: string;
   name: string;
   category: ProductCategory;
@@ -165,6 +166,10 @@ export interface UserSettingsRow {
 export function mapRowToProduct(row: ProductRow): Product {
   return {
     id: row.id,
+    productCode:
+      typeof row.product_code === 'string' && row.product_code.trim()
+        ? row.product_code.trim().toUpperCase()
+        : undefined,
     slug: row.slug,
     name: row.name,
     category: row.category,

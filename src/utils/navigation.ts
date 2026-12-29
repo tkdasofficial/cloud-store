@@ -1,3 +1,5 @@
+import { parseProductRoute } from './productUrl';
+
 export type PrimaryNavTab = 'apps' | 'games' | 'search' | 'books' | 'assets';
 
 export const LAST_ACTIVE_PAGE_STORAGE_KEY = 'heaven_store_last_active_page_v1';
@@ -32,7 +34,7 @@ export function isRestorableActiveRoute(pathname: string): boolean {
   ) {
     return true;
   }
-  if (clean.startsWith('/product/') && clean.length > '/product/'.length) {
+  if (parseProductRoute(clean)) {
     return true;
   }
   return false;
@@ -125,14 +127,16 @@ export function isAuthPath(pathname: string): boolean {
 export function getDefaultBackFallback(pathname: string, productCategory?: string): string {
   const normalized = normalizePathname(pathname);
   if (normalized === '/search/results') return '/search';
-  if (normalized.startsWith('/product/')) {
+  const parsedProduct = parseProductRoute(normalized);
+  if (parsedProduct) {
+    const resolvedCategory = parsedProduct.category ?? productCategory;
     if (
-      productCategory === 'apps' ||
-      productCategory === 'games' ||
-      productCategory === 'books' ||
-      productCategory === 'assets'
+      resolvedCategory === 'apps' ||
+      resolvedCategory === 'games' ||
+      resolvedCategory === 'books' ||
+      resolvedCategory === 'assets'
     ) {
-      return `/${productCategory}`;
+      return `/${resolvedCategory}`;
     }
     return DEFAULT_HOME_PATH;
   }

@@ -5,6 +5,7 @@ import { getDynamicSearchFilters, searchProducts } from '../utils/search';
 import { getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductActionButton } from '../components/ProductCard';
+import { getProductPath } from '../utils/productUrl';
 import type { Product, ProductCategory, SearchFilters } from '../types/store';
 
 const CATEGORY_LABELS: Record<ProductCategory, string> = {
@@ -209,12 +210,12 @@ export const SearchResultsPage: React.FC = () => {
     });
   };
 
-  const handleOpenProduct = (productId: string) => {
+  const handleOpenProduct = (product: Product) => {
     setSearchState((prev) => ({
       ...prev,
       scrollY: window.scrollY,
     }));
-    navigate(`/product/${productId}`);
+    navigate(getProductPath(product));
   };
 
   const filterChips = useMemo(() => {
@@ -479,7 +480,7 @@ export const SearchResultsPage: React.FC = () => {
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
           <button
             type="button"
-            onClick={() => handleOpenProduct(product.id)}
+            onClick={() => handleOpenProduct(product)}
             className="group flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:focus-visible:outline-white"
           >
             <div className="flex h-[54px] w-[54px] shrink-0 items-center justify-center sm:h-[60px] sm:w-[60px]">
@@ -512,7 +513,7 @@ export const SearchResultsPage: React.FC = () => {
             tone="tonal"
             onActionClick={() => {
               if (isPaidLocked || isUnavailable) {
-                handleOpenProduct(product.id);
+                handleOpenProduct(product);
                 return;
               }
               triggerDownload(product);

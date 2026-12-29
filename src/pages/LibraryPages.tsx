@@ -4,6 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { GlobalHeader } from '../components/GlobalHeader';
 import { formatPrice } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
+import { getProductPath } from '../utils/productUrl';
 
 const SubPageShell: React.FC<{ title: string; children: React.ReactNode }> = ({
   title,
@@ -19,7 +20,7 @@ const SubPageShell: React.FC<{ title: string; children: React.ReactNode }> = ({
 };
 
 export const DownloadsPage: React.FC = () => {
-  const { downloads, retryDownload, navigate, currentUser } = useStore();
+  const { downloads, getProductById, retryDownload, navigate, currentUser } = useStore();
 
   return (
     <SubPageShell title="My Downloads">
@@ -66,7 +67,10 @@ export const DownloadsPage: React.FC = () => {
             >
               <button
                 type="button"
-                onClick={() => navigate(`/product/${rec.productId}`)}
+                onClick={() => {
+                  const matched = getProductById(rec.productId);
+                  navigate(matched ? getProductPath(matched) : `/product/${rec.productId}`);
+                }}
                 className="text-left"
               >
                 <p className="font-display text-[15px] font-semibold text-[#1D1D1F] hover:text-[#0071E3] dark:text-[#F5F5F7] dark:hover:text-[#0A84FF]">
@@ -218,7 +222,7 @@ export const WishlistPage: React.FC = () => {
             <div key={item.id} className="flex items-center justify-between gap-4 p-4 sm:px-6">
               <button
                 type="button"
-                onClick={() => navigate(`/product/${item.id}`)}
+                onClick={() => navigate(getProductPath(item))}
                 className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
               >
                 <div className="store-icon-shadow h-12 w-12 shrink-0 overflow-hidden rounded-[12px]">

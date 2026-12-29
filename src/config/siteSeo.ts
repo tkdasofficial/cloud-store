@@ -1,6 +1,7 @@
 import type { Product, ProductCategory } from '../types/store';
 import { normalizeSupportedPlatforms } from '../utils/catalog';
 import { normalizePathname } from '../utils/navigation';
+import { getProductPath, parseProductRoute } from '../utils/productUrl';
 
 /**
  * Centralized SEO & Brand Configuration for Cloud Store by HEAVEN.
@@ -344,8 +345,8 @@ export function resolveRouteSeo(
     });
   }
 
-  // 4. Product Details route (/product/:id)
-  if (normalized.startsWith('/product/')) {
+  // 4. Product Details route (/(apps|games|books|assets)/id=[PID] or legacy /product/:id)
+  if (parseProductRoute(normalized)) {
     const product = options.product;
     if (!product || product.status !== 'published') {
       return buildStaticResult({
@@ -358,7 +359,8 @@ export function resolveRouteSeo(
       });
     }
 
-    const canonicalUrl = resolveCanonicalUrl(normalized, origin);
+    const canonicalPath = getProductPath(product);
+    const canonicalUrl = resolveCanonicalUrl(canonicalPath, origin);
     const categoryLabel = CATEGORY_DISPLAY[product.category];
     const title = `${product.name} — ${categoryLabel} | ${siteName}`;
     const rawDesc =

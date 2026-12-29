@@ -45,6 +45,7 @@ import {
 import { DEFAULT_CATEGORY_FILTERS, type CategoryFilterConfigMap } from '../utils/catalogFilters';
 import { validateClientMediaFile, validateClientPackageFile, getExtensionUpper } from '../utils/productFormats';
 import { buildZipValidationTailSlice } from '../utils/zipInspect';
+import { getProductPath, getProductPid, parseProductRoute } from '../utils/productUrl';
 import {
   mapCollectionToRow,
   mapRowToAdminLog,
@@ -1410,10 +1411,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       let productCategory: string | undefined;
-      if (pathname.startsWith('/product/')) {
-        const idOrSlug = pathname.replace('/product/', '');
+      const parsedRoute = parseProductRoute(pathname);
+      if (parsedRoute) {
+        const needle = parsedRoute.identifier.trim().toUpperCase();
         productCategory = products.find(
-          (p) => p.id === idOrSlug || p.slug === idOrSlug
+          (p) =>
+            p.id === parsedRoute.identifier ||
+            p.slug === parsedRoute.identifier ||
+            (p.productCode && p.productCode.trim().toUpperCase() === needle) ||
+            getProductPid(p) === needle
         )?.category;
       }
 
@@ -1534,7 +1540,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const getProductById = useCallback(
-    (idOrSlug: string) => products.find((p) => p.id === idOrSlug || p.slug === idOrSlug),
+    (idOrSlug: string) => {
+      const trimmed = idOrSlug.trim();
+      const upper = trimmed.toUpperCase();
+      return products.find(
+        (p) =>
+          p.id === trimmed ||
+          p.slug === trimmed ||
+          (p.productCode && p.productCode.trim().toUpperCase() === upper) ||
+          getProductPid(p) === upper
+      );
+    },
     [products]
   );
 
@@ -1566,7 +1582,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (!currentUser && !adminSessionVerified) {
           showToast('Sign in to access paid products.');
           requestAuthRedirect({
-            returnPath: `/product/${product.slug || product.id}`,
+            returnPath: getProductPath(product),
             actionType: 'purchase',
             productId: product.id,
           });
@@ -1580,7 +1596,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else if (!storeConfig.allowGuestDownloads && !currentUser && !adminSessionVerified) {
         showToast('Sign in to download this product.');
         requestAuthRedirect({
-          returnPath: `/product/${product.slug || product.id}`,
+          returnPath: getProductPath(product),
           actionType: 'download',
           productId: product.id,
         });

@@ -9,6 +9,7 @@ import {
   resolveLegacyRedirect,
   shouldShowGlobalHeader,
 } from './utils/navigation';
+import { getProductPath, parseProductRoute } from './utils/productUrl';
 import { AppsPage } from './pages/AppsPage';
 import { GamesPage } from './pages/GamesPage';
 import { BooksPage } from './pages/BooksPage';
@@ -142,6 +143,23 @@ const LegacyRedirect: React.FC<{ to: string }> = ({ to }) => {
   );
 };
 
+const ProductRouteView: React.FC<{ pathname: string }> = ({ pathname }) => {
+  const { getProductById, catalogLoading, navigate } = useStore();
+  const parsed = parseProductRoute(pathname);
+  const product = parsed ? getProductById(parsed.identifier) : undefined;
+  const canonicalPath = product ? getProductPath(product) : null;
+
+  React.useEffect(() => {
+    if (catalogLoading || !product || !canonicalPath) return;
+    if (pathname !== canonicalPath) {
+      navigate(canonicalPath, { replace: true });
+    }
+  }, [catalogLoading, product, canonicalPath, pathname, navigate]);
+
+  if (!parsed) return null;
+  return <ProductDetailsPage productId={parsed.identifier} />;
+};
+
 const MaintenanceScreen: React.FC = () => {
   const { storeConfig, navigate } = useStore();
   return (
@@ -242,9 +260,8 @@ const RouterView: React.FC = () => {
     if (pathname === '/assets') return <AssetsPage />;
     if (pathname === '/search') return <SearchPage />;
     if (pathname === '/search/results') return <SearchResultsPage />;
-    if (pathname.startsWith('/product/')) {
-      const id = pathname.replace('/product/', '');
-      return <ProductDetailsPage productId={id} />;
+    if (parseProductRoute(pathname)) {
+      return <ProductRouteView pathname={pathname} />;
     }
     if (pathname === '/account') return <AccountPage />;
     if (pathname === '/settings') return <SettingsPage />;

@@ -34,6 +34,7 @@ export interface ProductMediaItem {
 
 export interface Product {
   id: string;
+  productCode?: string;
   slug: string;
   name: string;
   category: ProductCategory;
@@ -440,7 +441,7 @@ export interface SupportRequestItem {
 
 export interface PendingIntendedAction {
   returnPath: string;
-  actionType?: 'navigate' | 'download' | 'purchase' | 'wishlist';
+  actionType?: 'navigate' | 'download' | 'purchase' | 'wishlist' | 'review';
   productId?: string;
 }
 

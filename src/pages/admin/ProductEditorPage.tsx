@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import type {
@@ -47,6 +48,7 @@ import {
 } from '../../utils/buildMetadata';
 import { DriveMediaImage } from '../../components/DriveMediaImage';
 import { ProductArtwork } from '../../components/ProductArtwork';
+import { getProductPath, getProductPid } from '../../utils/productUrl';
 import {
   ADMIN_BTN_PRIMARY,
   ADMIN_BTN_SECONDARY,
@@ -75,6 +77,28 @@ const CATEGORY_OPTIONS: Array<{ id: ProductCategory; label: string }> = [
   { id: 'games', label: 'Game' },
   { id: 'books', label: 'Book' },
   { id: 'assets', label: 'Asset' },
+];
+
+const TAG_PRESETS = [
+  'App',
+  'Game',
+  'Book',
+  'Asset',
+  'Online',
+  'Offline',
+  'Gaming',
+  'Productivity',
+  'Tools',
+  'Utility',
+  'Social',
+  'Education',
+  'Entertainment',
+  'Design',
+  'Multiplayer',
+  'Singleplayer',
+  'Indie',
+  '3D',
+  'UI Kit',
 ];
 
 const EMPTY_FORM: Partial<Product> = {
@@ -173,6 +197,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     const cents = Math.max(0, toFiniteNumber(existingProduct?.priceCents, 0));
     return cents === 0 ? '0' : (cents / 100).toFixed(2);
   });
+  const [tagInput, setTagInput] = useState<string>('');
   const hydratedProductIdRef = useRef<string | null>(existingProduct?.id ?? null);
 
   useEffect(() => {
@@ -315,6 +340,47 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
         : [...current, colId];
       return { ...prev, collectionIds: next };
     });
+  };
+
+  const addTags = (rawValue: string) => {
+    const incoming = rawValue
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
+    setForm((prev) => {
+      const current = [...(prev.tags ?? [])];
+      const existingLower = new Set(current.map((t) => t.toLowerCase()));
+      for (const tag of incoming) {
+        if (current.length >= 12) break;
+        if (!existingLower.has(tag.toLowerCase())) {
+          current.push(tag);
+          existingLower.add(tag.toLowerCase());
+        }
+      }
+      return { ...prev, tags: current };
+    });
+    setTagInput('');
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    setForm((prev) => ({
+      ...prev,
+      tags: (prev.tags ?? []).filter((t) => t !== tagToRemove),
+    }));
+  };
+
+  const togglePresetTag = (preset: string) => {
+    const current = form.tags ?? [];
+    const exists = current.some((t) => t.toLowerCase() === preset.toLowerCase());
+    if (exists) {
+      setForm((prev) => ({
+        ...prev,
+        tags: (prev.tags ?? []).filter((t) => t.toLowerCase() !== preset.toLowerCase()),
+      }));
+    } else {
+      addTags(preset);
+    }
   };
 
   const buildSavePayload = (desiredStatus: PublishStatus): Partial<Product> => {
@@ -670,6 +736,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
 
   const previewProductModel: Product = {
     id: activeProductId || 'preview',
+    productCode: form.productCode,
     slug: form.slug || 'preview',
     name: form.name?.trim() || 'Untitled Product',
     category: activeCategoryType,
@@ -696,6 +763,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
     artworkUrl: form.artworkUrl || '',
     artworkVariant: form.artworkVariant || 'monolith',
     screenshots: form.screenshots ?? [],
+    tags: form.tags ?? [],
     keywords: form.keywords ?? [],
     featured: Boolean(form.featured),
     popular: Boolean(form.popular),
@@ -741,7 +809,7 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
             </div>
             <p className="font-mono-tabular truncate text-[11.5px] text-[#6E6E73] dark:text-[#98989D]">
               Step {step} of 4 · {EDITOR_STEPS[step - 1].title}
-              {activeProductId ? ` · ${activeProductId.slice(0, 12)}` : ''}
+              {activeProductId ? ` · PID ${getProductPid({ id: activeProductId, productCode: form.productCode })}` : ''}
             </p>
           </div>
         </div>
@@ -1350,6 +1418,90 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                   />
                 </div>
 
+                {/* Display Tags Editor */}
+                <div className="space-y-3 sm:col-span-2 rounded-2xl border border-black/[0.07] bg-[#F5F5F7] p-4 dark:border-white/[0.08] dark:bg-[#2C2C2E]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <label
+                      htmlFor="product-tag-input"
+                      className="text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+                    >
+                      Tags (shown on product page)
+                    </label>
+                    <span className="font-mono-tabular text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      {(form.tags ?? []).length} / 12
+                    </span>
+                  </div>
+
+                  {(form.tags ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(form.tags ?? []).map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex h-[32px] items-center gap-1.5 rounded-full bg-[#0071E3] pl-3.5 pr-2 text-[12px] font-semibold text-white dark:bg-[#0A84FF]"
+                        >
+                          <span>{tag}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeTag(tag)}
+                            aria-label={`Remove tag ${tag}`}
+                            className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/35"
+                          >
+                            <X className="h-3 w-3" strokeWidth={2.5} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      id="product-tag-input"
+                      type="text"
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ',') {
+                          e.preventDefault();
+                          addTags(tagInput);
+                        }
+                      }}
+                      placeholder="Add custom tag (e.g. Offline, Esports, Productivity)"
+                      className={`${ADMIN_INPUT_CLASS} mt-0 min-w-0 flex-1 bg-white dark:bg-[#1C1C1E]`}
+                    />
+                    <button
+                      type="button"
+                      disabled={!tagInput.trim() || (form.tags ?? []).length >= 12}
+                      onClick={() => addTags(tagInput)}
+                      className={ADMIN_BTN_PRIMARY}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {TAG_PRESETS.map((preset) => {
+                      const active = (form.tags ?? []).some(
+                        (t) => t.toLowerCase() === preset.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => togglePresetTag(preset)}
+                          className={`inline-flex h-[30px] items-center rounded-full px-3 text-[11.5px] font-medium transition-colors ${
+                            active
+                              ? 'bg-[#0071E3]/15 text-[#0071E3] dark:bg-[#0A84FF]/25 dark:text-[#0A84FF]'
+                              : 'bg-white text-[#515154] hover:text-[#1D1D1F] dark:bg-[#1C1C1E] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7]'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap gap-2.5 sm:col-span-2">
                   <label className={`${ADMIN_TOGGLE_CARD_CLASS} flex-1`}>
                     <span className="text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -1441,6 +1593,27 @@ export const ProductEditorPage: React.FC<ProductEditorPageProps> = ({ productId 
                     v{previewProductModel.version} · Code {previewProductModel.versionCode} ·{' '}
                     {previewProductModel.downloadSize}
                   </p>
+                  {activeProductId && (
+                    <p className="font-mono-tabular mt-0.5 truncate text-[11.5px] text-[#0071E3] dark:text-[#0A84FF]">
+                      {getProductPath({
+                        id: activeProductId,
+                        category: activeCategoryType,
+                        productCode: form.productCode,
+                      })}
+                    </p>
+                  )}
+                  {(form.tags ?? []).length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {(form.tags ?? []).map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex h-[24px] items-center rounded-full bg-black/[0.06] px-2.5 text-[11px] font-medium text-[#3A3A3C] dark:bg-white/[0.1] dark:text-[#E5E5EA]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 

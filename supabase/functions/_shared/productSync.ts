@@ -240,6 +240,10 @@ export async function syncProductJsonToDrive(
   const jsonPayload = {
     schemaVersion: '1.0',
     productId: product.id,
+    productCode: product.product_code ?? null,
+    canonicalPath: product.product_code
+      ? `/${product.category}/id=${product.product_code}`
+      : `/product/${product.slug}`,
     slug: product.slug,
     productType: product.category,
     categoryId: catInfo.categoryId,

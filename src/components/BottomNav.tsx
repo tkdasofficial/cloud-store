@@ -25,7 +25,7 @@ export const BottomNav: React.FC = () => {
       aria-label="Primary marketplace navigation"
       className="store-glass fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.08] dark:border-white/[0.1] pb-safe"
     >
-      <div className="mx-auto grid h-[64px] max-w-lg grid-cols-5 items-center px-2 sm:max-w-xl">
+      <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-center px-2 sm:h-[64px] sm:max-w-xl">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
