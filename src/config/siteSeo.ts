@@ -801,7 +801,7 @@ export function resolveRouteSeo(
     });
   }
 
-  // 6. Product details route (/{type}/{slug} or legacy /{type}/id=[PID], /product/:id)
+  // 6. Product details route (/{type}/id=[PID] or legacy /{type}/{slug})
   const parsedProduct = parseProductRoute(normalized);
   if (parsedProduct) {
     const product = options.product;

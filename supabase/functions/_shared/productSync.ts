@@ -243,7 +243,7 @@ export async function syncProductJsonToDrive(
     productCode: product.product_code ?? null,
     canonicalPath: product.product_code
       ? `/${product.category}/id=${product.product_code}`
-      : `/product/${product.slug}`,
+      : `/${product.category}`,
     slug: product.slug,
     productType: product.category,
     categoryId: catInfo.categoryId,

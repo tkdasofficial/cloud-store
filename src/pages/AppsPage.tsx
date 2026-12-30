@@ -3,7 +3,6 @@ import { useStore } from '../context/StoreContext';
 import { EditorialHeroGrid, ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { PublicFooter } from '../components/PublicFooter';
 import { chunkIntoTriples } from '../utils/catalog';
 import {
   filterAndSortCategoryProducts,
@@ -94,22 +93,8 @@ export const AppsPage: React.FC<AppsPageProps> = ({ isHome = false }) => {
 
   return (
     <div className="min-h-screen bg-white dark:bg-black">
-    <main className="mx-auto max-w-[1200px] px-4 pb-8 pt-3 sm:px-6 sm:pt-4 lg:px-8">
-      {isHome ? (
-        <header className="mb-4 sm:mb-5">
-          <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[28px]">
-            Cloud Store by HEAVEN
-          </h1>
-          <p className="mt-1 max-w-[65ch] text-[14px] leading-snug text-[#6E6E73] dark:text-[#98989D]">
-            Direct digital download store for free and paid apps, games, eBooks, and creative assets
-            across Android, Windows, and macOS — not cloud storage.
-          </p>
-        </header>
-      ) : (
-        <h1 className="mb-3 font-display text-[24px] font-bold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[28px]">
-          Apps
-        </h1>
-      )}
+    <main className="mx-auto max-w-[1200px] px-4 pb-24 pt-3 sm:px-6 sm:pb-28 sm:pt-4 lg:px-8">
+      <h1 className="sr-only">{isHome ? 'Cloud Store' : 'Apps'}</h1>
       <div className="mb-4 sm:mb-5">
         <CategoryFilterBar
           options={filterOptions}
@@ -204,7 +189,6 @@ export const AppsPage: React.FC<AppsPageProps> = ({ isHome = false }) => {
         </div>
       )}
     </main>
-    <PublicFooter />
     </div>
   );
 };

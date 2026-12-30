@@ -3,7 +3,6 @@ import { useStore } from '../context/StoreContext';
 import { EditorialHeroGrid, ProductCard } from '../components/ProductCard';
 import { CatalogStatePlaceholder, SectionHeader } from '../components/StorePrimitives';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
-import { PublicFooter } from '../components/PublicFooter';
 import {
   filterAndSortCategoryProducts,
   getCategoryFilterOptions,
@@ -56,10 +55,8 @@ export const AssetsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white dark:bg-black">
-    <main className="mx-auto max-w-[1200px] px-4 pb-8 pt-3 sm:px-6 sm:pt-4 lg:px-8">
-      <h1 className="mb-3 font-display text-[24px] font-bold tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[28px]">
-        Digital Assets
-      </h1>
+    <main className="mx-auto max-w-[1200px] px-4 pb-24 pt-3 sm:px-6 sm:pb-28 sm:pt-4 lg:px-8">
+      <h1 className="sr-only">Assets</h1>
       <div className="mb-4 sm:mb-5">
         <CategoryFilterBar
           options={filterOptions}
@@ -113,7 +110,6 @@ export const AssetsPage: React.FC = () => {
         </div>
       )}
     </main>
-    <PublicFooter />
     </div>
   );
 };

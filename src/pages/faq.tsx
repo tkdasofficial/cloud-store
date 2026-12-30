@@ -88,14 +88,14 @@ export const FaqPage: React.FC = () => {
     <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       {searchOpen ? (
         <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
-          <div className="mx-auto flex h-[56px] max-w-4xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex h-[60px] max-w-4xl items-center gap-2.5 px-4 sm:px-6 lg:px-8">
             <button
               type="button"
               onClick={handleBackClick}
               aria-label="Close search"
-              className="flex h-9 w-9 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[#0071E3] transition-colors hover:bg-black/[0.05] dark:text-[#0A84FF] dark:hover:bg-white/[0.1]"
+              className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F] transition-colors hover:bg-[#EBEBF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus-visible:outline-[#0A84FF]"
             >
-              <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
 
             <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 transition-colors focus-within:border-[#0071E3] dark:border-white/[0.1] dark:bg-[#1C1C1E] dark:focus-within:border-[#0A84FF]">
@@ -144,10 +144,8 @@ export const FaqPage: React.FC = () => {
         />
       )}
 
-      <main className="page-enter mx-auto max-w-4xl px-4 pb-16 pt-5 sm:px-6">
-        <h1 className="mb-4 font-display text-[24px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
-          Frequently Asked Questions
-        </h1>
+      <main className="page-enter mx-auto max-w-4xl px-4 pb-16 pt-4 sm:px-6">
+        <h1 className="sr-only">FAQ</h1>
         <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
           {(['All', ...availableCategories] as const).map((cat) => {
             const active = selectedCategory === cat;

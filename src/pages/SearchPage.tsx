@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Layers,
   LayoutGrid,
+  Mic,
   Search,
   Sparkles,
   Trash2,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getLiveSuggestions } from '../utils/search';
+import { useVoiceSearch } from '../utils/useVoiceSearch';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { formatPrice } from '../utils/catalog';
 import { getProductPath } from '../utils/productUrl';
@@ -31,24 +33,38 @@ export const SearchPage: React.FC = () => {
     addRecentSearch,
     clearRecentSearches,
     setSearchState,
+    showToast,
   } = useStore();
 
   const [draftQuery, setDraftQuery] = useState('');
   const [isSuggesting, setIsSuggesting] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const submitSearchRef = useRef<(queryToSubmit: string) => void>(() => {});
+  const { isListening, toggleListening, stopListening } = useVoiceSearch({
+    onTranscript: (text) => setDraftQuery(text),
+    onFinalResult: (text) => {
+      setDraftQuery(text);
+      submitSearchRef.current(text);
+    },
+    onError: (message) => showToast(message),
+  });
+
   useEffect(() => {
     if (isExpandedSearch) {
       window.requestAnimationFrame(() => {
         inputRef.current?.focus();
       });
+    } else {
+      stopListening();
     }
-  }, [isExpandedSearch]);
+  }, [isExpandedSearch, stopListening]);
 
   useEffect(() => {
     if (!isExpandedSearch) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        stopListening();
         setExpandedSearch(false);
         inputRef.current?.blur();
       }
@@ -57,7 +73,7 @@ export const SearchPage: React.FC = () => {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isExpandedSearch, setExpandedSearch]);
+  }, [isExpandedSearch, setExpandedSearch, stopListening]);
 
   const enterExpandedMode = () => {
     if (!isExpandedSearch) {
@@ -66,6 +82,7 @@ export const SearchPage: React.FC = () => {
   };
 
   const exitExpandedMode = () => {
+    stopListening();
     setDraftQuery('');
     setExpandedSearch(false);
     inputRef.current?.blur();
@@ -137,19 +154,16 @@ export const SearchPage: React.FC = () => {
       products: typeof publishedProducts;
     }> = [];
 
-    const categoryMeta: Array<{
-      category: 'apps' | 'games' | 'assets' | 'books';
-      subtitle: string;
-    }> = [
-      { category: 'apps', subtitle: 'Featured & popular software releases' },
-      { category: 'games', subtitle: 'Interactive worlds & releases' },
-      { category: 'assets', subtitle: '3D meshes, textures & UI systems' },
-      { category: 'books', subtitle: 'Monographs, guides & manuals' },
+    const categories: Array<'apps' | 'games' | 'assets' | 'books'> = [
+      'apps',
+      'games',
+      'assets',
+      'books',
     ];
 
-    for (const meta of categoryMeta) {
+    for (const category of categories) {
       const matches = publishedProducts
-        .filter((p) => p.category === meta.category)
+        .filter((p) => p.category === category)
         .sort(
           (a, b) => Number(b.popular) - Number(a.popular) || Number(b.featured) - Number(a.featured)
         );
@@ -157,7 +171,7 @@ export const SearchPage: React.FC = () => {
       const lead = matches[0];
       groups.push({
         term: lead.subCategory || lead.name,
-        subtitle: meta.subtitle,
+        subtitle: '',
         products: matches.slice(0, 2),
       });
       if (groups.length >= 3) break;
@@ -168,6 +182,7 @@ export const SearchPage: React.FC = () => {
   const submitSearch = (queryToSubmit: string) => {
     const clean = queryToSubmit.trim();
     if (!clean) return;
+    stopListening();
     addRecentSearch(clean);
     setSearchState({
       query: clean,
@@ -186,6 +201,7 @@ export const SearchPage: React.FC = () => {
     setExpandedSearch(false);
     navigate('/search/results');
   };
+  submitSearchRef.current = submitSearch;
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -198,49 +214,66 @@ export const SearchPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-black">
       <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
-        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
           {isExpandedSearch && (
             <button
               type="button"
               onClick={exitExpandedMode}
-              aria-label="Return to main search view"
-              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:bg-[#141414] dark:text-white dark:hover:bg-[#262626]"
+              aria-label="Back"
+              className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F] transition-colors hover:bg-[#EBEBF0] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E]"
             >
-              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
           )}
 
-          <form onSubmit={handleFormSubmit} className="flex-1" role="search">
+          <form onSubmit={handleFormSubmit} className="min-w-0 flex-1" role="search">
             <label htmlFor="heaven-central-search" className="sr-only">
               Search Cloud Store
             </label>
             <div
-              className={`flex h-[46px] items-center gap-2.5 rounded-full border transition-colors duration-200 ${
+              className={`flex h-[44px] items-center gap-2.5 rounded-full border transition-colors duration-200 ${
                 isExpandedSearch
-                  ? 'w-full border-[#D4D4D4] bg-[#EBEBEB] px-4 dark:border-[#333333] dark:bg-[#1E1E1E]'
-                  : 'max-w-[660px] border-transparent bg-[#F5F5F5] px-4 hover:bg-[#EBEBEB] dark:bg-[#141414] dark:hover:bg-[#1E1E1E]'
+                  ? 'w-full border-[#D4D4D4] bg-[#F5F5F7] px-4 dark:border-[#333333] dark:bg-[#1C1C1E]'
+                  : 'max-w-[660px] border-transparent bg-[#F5F5F7] px-4 hover:bg-[#EBEBF0] dark:bg-[#1C1C1E] dark:hover:bg-[#2C2C2E]'
               }`}
             >
-              <Search
-                className="h-4 w-4 shrink-0 text-[#090909] dark:text-white"
-                strokeWidth={2}
-              />
+              {!isExpandedSearch && (
+                <Search
+                  className="h-4 w-4 shrink-0 text-[#6E6E73] dark:text-[#98989D]"
+                  strokeWidth={2}
+                />
+              )}
               <input
                 ref={inputRef}
                 id="heaven-central-search"
-                type="search"
+                type="text"
+                enterKeyHint="search"
                 value={draftQuery}
                 onFocus={enterExpandedMode}
                 onClick={enterExpandedMode}
                 onChange={(e) => setDraftQuery(e.target.value)}
-                placeholder="Search apps, games, books & assets"
+                placeholder={isListening ? 'Listening...' : 'Search apps, games, books & assets'}
                 autoComplete="off"
-                className="w-full bg-transparent text-[14px] text-[#090909] placeholder-[#737373] focus:outline-none dark:text-white dark:placeholder-[#808080]"
+                className="w-full min-w-0 bg-transparent text-[14.5px] text-[#1D1D1F] placeholder-[#6E6E73] focus:outline-none dark:text-[#F5F5F7] dark:placeholder-[#98989D]"
               />
             </div>
           </form>
 
-          {!isExpandedSearch && (
+          {isExpandedSearch ? (
+            <button
+              type="button"
+              onClick={toggleListening}
+              aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
+              aria-pressed={isListening}
+              className={`flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full transition-colors ${
+                isListening
+                  ? 'animate-pulse bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                  : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-[#EBEBF0] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E]'
+              }`}
+            >
+              <Mic className="h-[18px] w-[18px]" strokeWidth={2} />
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => navigate('/account')}
@@ -335,24 +368,18 @@ export const SearchPage: React.FC = () => {
             ) : suggestions.length === 0 ? (
               <div className="rounded-[24px] bg-[#F5F5F5] p-10 text-center dark:bg-[#141414]">
                 <p className="font-display text-base font-bold text-[#090909] dark:text-white">
-                  No matching items for &ldquo;{draftQuery}&rdquo;
-                </p>
-                <p className="mt-1 text-xs text-[#737373] dark:text-[#B3B3B3]">
-                  Try searching by product name, developer, author, category, or format like GLB or EPUB.
+                  No results for &ldquo;{draftQuery}&rdquo;
                 </p>
               </div>
             ) : (
               <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-xs font-semibold text-[#737373] dark:text-[#B3B3B3]">
-                    Matches across all categories
-                  </p>
+                <div className="mb-3 flex items-center justify-end">
                   <button
                     type="button"
                     onClick={() => submitSearch(draftQuery)}
                     className="inline-flex min-h-[34px] items-center rounded-full bg-[#090909] px-4 text-xs font-bold text-white transition-colors hover:bg-[#262626] dark:bg-white dark:text-[#090909] dark:hover:bg-[#E5E5E5]"
                   >
-                    View all results
+                    See all
                   </button>
                 </div>
                 <div className="divide-y divide-[#E5E5E5] rounded-[24px] bg-[#F5F5F5] px-4 dark:divide-[#242424] dark:bg-[#141414]">
@@ -395,10 +422,8 @@ export const SearchPage: React.FC = () => {
           <div className="space-y-7">
             {quickTopics.length > 0 && (
               <section>
-                <h1 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[21px]">
-                  What are you looking for?
-                </h1>
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <h1 className="sr-only">Search</h1>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                   {quickTopics.map((topic) => (
                     <button
                       key={topic.label}
@@ -427,7 +452,7 @@ export const SearchPage: React.FC = () => {
                     <TrendingUp className="h-3.5 w-3.5" strokeWidth={2.25} />
                   </span>
                   <h2 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[21px]">
-                    Trending searches
+                    Trending
                   </h2>
                 </div>
                 <div className="mt-3 divide-y divide-[#E5E5E5] overflow-hidden rounded-[24px] bg-[#F5F5F5] dark:divide-[#242424] dark:bg-[#141414]">
@@ -436,14 +461,11 @@ export const SearchPage: React.FC = () => {
                       key={trend.term}
                       type="button"
                       onClick={() => submitSearch(trend.term)}
-                      className="flex min-h-[64px] w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[#EBEBEB] dark:hover:bg-[#1E1E1E]"
+                      className="flex min-h-[60px] w-full items-center justify-between gap-4 px-4 py-2.5 text-left transition-colors hover:bg-[#EBEBEB] dark:hover:bg-[#1E1E1E]"
                     >
                       <div className="min-w-0">
                         <p className="font-display text-[14px] font-bold tracking-[-0.01em] text-[#090909] dark:text-white">
                           {trend.term}
-                        </p>
-                        <p className="mt-0.5 truncate text-[12px] text-[#737373] dark:text-[#B3B3B3]">
-                          {trend.subtitle}
                         </p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
@@ -469,7 +491,7 @@ export const SearchPage: React.FC = () => {
 
             <section>
               <h2 className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#090909] dark:text-white sm:text-[21px]">
-                Explore categories
+                Categories
               </h2>
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
@@ -525,7 +547,7 @@ export const SearchPage: React.FC = () => {
               <section>
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-[14px] font-bold text-[#525252] dark:text-[#B3B3B3]">
-                    Recent searches
+                    Recent
                   </h2>
                   <button
                     type="button"

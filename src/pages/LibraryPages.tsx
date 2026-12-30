@@ -23,14 +23,14 @@ const SubPageShell: React.FC<{ title: string; children: React.ReactNode }> = ({
 };
 
 export const DownloadsPage: React.FC = () => {
-  const { downloads, getProductById, retryDownload, navigate, currentUser } = useStore();
+  const { downloads, getProductById, retryDownload, navigate, currentUser, showToast } = useStore();
 
   return (
     <SubPageShell title="My Downloads">
       {!currentUser && (
         <div className="store-card-shadow mb-6 flex flex-col justify-between gap-3 rounded-[22px] bg-white p-5 dark:bg-[#1C1C1E] sm:flex-row sm:items-center">
           <p className="text-[13.5px] font-medium text-[#515154] dark:text-[#A1A1A6]">
-            Showing downloads from this browser session. Sign in to sync history across sessions.
+            Sign in to sync downloads.
           </p>
           <button
             type="button"
@@ -50,15 +50,12 @@ export const DownloadsPage: React.FC = () => {
           <h2 className="mt-4 font-display text-[19px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7]">
             No downloads yet
           </h2>
-          <p className="mt-1.5 text-[14px] text-[#6E6E73] dark:text-[#98989D]">
-            Packages you download from Cloud Store will appear here with version details.
-          </p>
           <button
             type="button"
             onClick={() => navigate('/apps')}
-            className="mt-6 inline-flex h-[42px] items-center justify-center rounded-full bg-[#0071E3] px-6 text-[14px] font-semibold text-white shadow-sm hover:bg-[#0077ED] dark:bg-[#0A84FF] dark:hover:bg-[#2D95FF]"
+            className="mt-5 inline-flex h-[42px] items-center justify-center rounded-full bg-[#0071E3] px-6 text-[14px] font-semibold text-white shadow-sm hover:bg-[#0077ED] dark:bg-[#0A84FF] dark:hover:bg-[#2D95FF]"
           >
-            Discover Products
+            Browse
           </button>
         </div>
       ) : (
@@ -72,7 +69,11 @@ export const DownloadsPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const matched = getProductById(rec.productId);
-                  navigate(matched ? getProductPath(matched) : `/product/${rec.productId}`);
+                  if (matched) {
+                    navigate(getProductPath(matched));
+                  } else {
+                    showToast('This listing is no longer available.');
+                  }
                 }}
                 className="text-left"
               >

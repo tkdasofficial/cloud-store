@@ -4,7 +4,6 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { GlobalHeader } from '../components/GlobalHeader';
 import { ProductCard } from '../components/ProductCard';
-import { PublicFooter } from '../components/PublicFooter';
 import { CatalogStatePlaceholder } from '../components/StorePrimitives';
 import {
   computeProductRankScore,
@@ -206,48 +205,8 @@ export const CategoryFilterPage: React.FC<CategoryFilterPageProps> = ({
         hideDefaultActions
       />
 
-      <main className="mx-auto max-w-[1200px] px-4 pb-8 pt-3 sm:px-6 sm:pt-4 lg:px-8">
-        <nav aria-label="Breadcrumb" className="mb-2 text-[12px] text-[#6E6E73] dark:text-[#98989D]">
-          <ol className="flex items-center gap-1.5">
-            <li>
-              <a
-                href="/"
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  navigate('/');
-                }}
-                className="transition-colors hover:text-[#0071E3] dark:hover:text-[#0A84FF]"
-              >
-                Home
-              </a>
-            </li>
-            <li aria-hidden="true">/</li>
-            <li>
-              <a
-                href={`/${category}`}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  navigate(`/${category}`);
-                }}
-                className="capitalize transition-colors hover:text-[#0071E3] dark:hover:text-[#0A84FF]"
-              >
-                {category === 'books' ? 'eBooks' : category === 'assets' ? 'Digital Assets' : category}
-              </a>
-            </li>
-            <li aria-hidden="true">/</li>
-            <li>
-              <span aria-current="page" className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {filterTitle}
-              </span>
-            </li>
-          </ol>
-        </nav>
-
-        <h1 className="mb-3 font-display text-[22px] font-bold tracking-[-0.02em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[26px]">
-          {filterTitle}
-        </h1>
+      <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-3 sm:px-6 sm:pt-4 lg:px-8">
+        <h1 className="sr-only">{filterTitle}</h1>
 
         {isTopCharts && (
           <div
@@ -343,8 +302,6 @@ export const CategoryFilterPage: React.FC<CategoryFilterPageProps> = ({
           </div>
         )}
       </main>
-
-      <PublicFooter />
 
       <AnimatePresence>
         {pickerConfig && (

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Mic, Search, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getDynamicSearchFilters, searchProducts } from '../utils/search';
+import { useVoiceSearch } from '../utils/useVoiceSearch';
 import { getProductActionState } from '../utils/catalog';
 import { ProductArtwork } from '../components/ProductArtwork';
 import { ProductActionButton } from '../components/ProductCard';
@@ -37,11 +38,43 @@ export const SearchResultsPage: React.FC = () => {
     purchases,
     activeDownloads,
     triggerDownload,
+    showToast,
   } = useStore();
 
   const [localInput, setLocalInput] = useState(searchState.query);
   const [activePicker, setActivePicker] = useState<DynamicFilterKey | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const runSearchQuery = (raw: string) => {
+    const clean = raw.trim();
+    if (!clean) return;
+    addRecentSearch(clean);
+    setActivePicker(null);
+    setSearchState({
+      query: clean,
+      filters: {
+        category: 'all',
+        subCategory: 'all',
+        sortBy: 'relevance',
+        pricing: 'all',
+        format: 'all',
+        minRating: 0,
+        network: 'all',
+        platform: 'all',
+      },
+      scrollY: 0,
+    });
+    inputRef.current?.blur();
+  };
+
+  const { isListening, toggleListening, stopListening } = useVoiceSearch({
+    onTranscript: (text) => setLocalInput(text),
+    onFinalResult: (text) => {
+      setLocalInput(text);
+      runSearchQuery(text);
+    },
+    onError: (message) => showToast(message),
+  });
 
   useEffect(() => {
     setLocalInput(searchState.query);
@@ -161,16 +194,6 @@ export const SearchResultsPage: React.FC = () => {
       scrollY: 0,
     });
     inputRef.current?.blur();
-  };
-
-  const handleClearInput = () => {
-    setLocalInput('');
-    setSearchState((prev) => ({
-      ...prev,
-      query: '',
-      scrollY: 0,
-    }));
-    inputRef.current?.focus();
   };
 
   const handleResetFiltersOnly = () => {
@@ -527,55 +550,58 @@ export const SearchResultsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-white dark:bg-black">
       <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
-        <div className="mx-auto flex h-[56px] max-w-[1200px] items-center gap-2 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
           <button
             type="button"
-            onClick={() => goBack({ preferTarget: '/search' })}
+            onClick={() => {
+              stopListening();
+              goBack({ preferTarget: '/search' });
+            }}
             aria-label="Back to Search"
-            className="flex h-9 w-9 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[#0071E3] transition-opacity hover:opacity-75 dark:text-[#0A84FF]"
+            className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F] transition-colors hover:bg-[#EBEBF0] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E]"
           >
-            <ArrowLeft className="h-5 w-5" strokeWidth={2.2} />
+            <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
           </button>
 
           <form
-            onSubmit={handleSearchSubmit}
-            className="flex min-w-0 flex-1 items-center gap-2"
+            onSubmit={(e) => {
+              stopListening();
+              handleSearchSubmit(e);
+            }}
+            className="min-w-0 flex-1"
             role="search"
           >
             <label htmlFor="search-results-input" className="sr-only">
               Search across apps, games, books, and assets
             </label>
-            <div className="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-full border border-[#E5E5E5] bg-[#F5F5F5] pl-4 pr-2 transition-colors focus-within:border-[#A3A3A3] dark:border-[#242424] dark:bg-[#141414] dark:focus-within:border-[#404040]">
+            <div className="flex h-[44px] w-full items-center gap-2.5 rounded-full border border-[#D4D4D4] bg-[#F5F5F7] px-4 transition-colors focus-within:border-[#0071E3] dark:border-[#333333] dark:bg-[#1C1C1E] dark:focus-within:border-[#0A84FF]">
               <input
                 ref={inputRef}
                 id="search-results-input"
                 type="text"
+                enterKeyHint="search"
                 value={localInput}
                 onChange={(e) => setLocalInput(e.target.value)}
-                placeholder="Search apps, games, books & assets"
+                placeholder={isListening ? 'Listening...' : 'Search apps, games, books & assets'}
                 autoComplete="off"
-                className="w-full min-w-0 bg-transparent text-[14px] font-medium text-[#090909] placeholder-[#737373] focus:outline-none dark:text-white dark:placeholder-[#808080]"
+                className="w-full min-w-0 bg-transparent text-[14.5px] text-[#1D1D1F] placeholder-[#6E6E73] focus:outline-none dark:text-[#F5F5F7] dark:placeholder-[#98989D]"
               />
-              {localInput && (
-                <button
-                  type="button"
-                  onClick={handleClearInput}
-                  aria-label="Clear search query"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#737373] transition-colors hover:bg-[#EBEBEB] hover:text-[#090909] dark:text-[#A3A3A3] dark:hover:bg-[#262626] dark:hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" strokeWidth={2} />
-                </button>
-              )}
             </div>
-
-            <button
-              type="submit"
-              aria-label="Search"
-              className="flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-[#F5F5F5] text-[#090909] transition-colors hover:bg-[#EBEBEB] dark:border-[#242424] dark:bg-[#141414] dark:text-white dark:hover:bg-[#222222]"
-            >
-              <Search className="h-4 w-4" strokeWidth={2} />
-            </button>
           </form>
+
+          <button
+            type="button"
+            onClick={toggleListening}
+            aria-label={isListening ? 'Stop voice search' : 'Search by voice'}
+            aria-pressed={isListening}
+            className={`flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full transition-colors ${
+              isListening
+                ? 'animate-pulse bg-[#0071E3] text-white dark:bg-[#0A84FF]'
+                : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-[#EBEBF0] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E]'
+            }`}
+          >
+            <Mic className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
         </div>
       </header>
 

@@ -7,7 +7,6 @@ interface AuthShellProps {
   subtitle: React.ReactNode;
   backTo?: string;
   onBackClick?: () => void;
-  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -16,7 +15,6 @@ export const AuthShell: React.FC<AuthShellProps> = ({
   subtitle,
   backTo,
   onBackClick,
-  footer,
   children,
 }) => {
   const { goBack, navigate } = useStore();
@@ -36,9 +34,9 @@ export const AuthShell: React.FC<AuthShellProps> = ({
             }
           }}
           aria-label="Back"
-          className="inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[#090909] transition-colors duration-150 hover:bg-[#F5F5F5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#090909] dark:text-white dark:hover:bg-[#1A1A1A] dark:focus-visible:outline-white"
+          className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F] transition-colors hover:bg-[#EBEBF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus-visible:outline-[#0A84FF]"
         >
-          <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
 
         <button
@@ -66,12 +64,6 @@ export const AuthShell: React.FC<AuthShellProps> = ({
           <div className="mt-9">{children}</div>
         </div>
       </main>
-
-      {footer && (
-        <footer className="flex w-full shrink-0 items-center justify-center px-4 pb-safe py-5 sm:px-8 sm:py-6">
-          {footer}
-        </footer>
-      )}
     </div>
   );
 };

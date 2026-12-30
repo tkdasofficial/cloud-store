@@ -286,16 +286,11 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
               {/* Top Editorial Caption */}
               <div className="absolute left-5 right-5 top-5 sm:left-6 sm:right-6 sm:top-6">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/80 drop-shadow-xs">
-                  {idx === 0 ? label : product.subCategory}
+                  {product.subCategory || label}
                 </p>
                 <h2 className="mt-1 font-display text-[22px] font-bold leading-[1.12] tracking-[-0.025em] text-white drop-shadow-sm sm:text-[26px] line-clamp-1">
                   {product.name}
                 </h2>
-                {product.shortDescription && (
-                  <p className="mt-1 max-w-[38ch] text-[13.5px] leading-snug text-white/85 line-clamp-1 drop-shadow-xs">
-                    {product.shortDescription}
-                  </p>
-                )}
               </div>
             </a>
 
@@ -310,13 +305,11 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
                   <ProductArtwork product={product} aspect="square" compact priority={idx === 0} className="h-full w-full" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-[14px] font-semibold leading-tight text-white sm:text-[14.5px]">
-                    {product.name}
-                  </p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-white/75 sm:text-[12px]">
+                  <p className="truncate font-display text-[13.5px] font-semibold leading-tight text-white sm:text-[14px]">
                     {product.developerOrAuthor}
-                    <span aria-hidden="true"> · </span>
-                    <span className="font-mono-tabular">{product.downloadSize}</span>
+                  </p>
+                  <p className="mt-0.5 truncate text-[11.5px] text-white/75 sm:text-[12px] font-mono-tabular">
+                    {product.downloadSize}
                   </p>
                 </div>
               </a>

@@ -51,7 +51,7 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   return (
     <header className="store-glass sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] pt-safe">
       <div
-        className={`relative mx-auto flex h-[52px] ${maxWidthClassName} items-center justify-between gap-3 px-4 sm:h-[56px] sm:px-6 lg:px-8`}
+        className={`relative mx-auto flex h-[60px] ${maxWidthClassName} items-center justify-between gap-3 px-4 sm:px-6 lg:px-8`}
       >
         {/* Left slot: icon-only Back button OR HEAVEN wordmark */}
         <div className="relative z-10 flex min-w-0 shrink-0 items-center">
@@ -60,9 +60,9 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               type="button"
               onClick={onBack}
               aria-label={backAriaLabel}
-              className="flex h-11 w-11 -ml-2 items-center justify-center rounded-full text-[#0071E3] transition-colors hover:bg-black/[0.05] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:text-[#0A84FF] dark:hover:bg-white/[0.1] dark:focus-visible:outline-[#0A84FF] sm:ml-0 sm:h-10 sm:w-10"
+              className="flex h-[44px] w-[44px] min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#1D1D1F] transition-colors hover:bg-[#EBEBF0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:bg-[#1C1C1E] dark:text-[#F5F5F7] dark:hover:bg-[#2C2C2E] dark:focus-visible:outline-[#0A84FF]"
             >
-              <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
           ) : (
             <a

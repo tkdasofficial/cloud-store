@@ -19,6 +19,7 @@ import {
   shouldShowGlobalHeader,
   syncPopHistoryEntry,
 } from './navigation';
+import { getProductPath, getProductPid, isValidProductPid, parseProductRoute } from './productUrl';
 import {
   getAvailableSubCategories,
   getDynamicSearchFilters,
@@ -716,25 +717,41 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
     assert.equal(schemaJson.includes('FAQPage'), false, `${routePath} must not emit FAQPage`);
   }
 
-  // Published product metadata & Schema.org @graph
-  const publishedSeo = resolveRouteSeo('/apps/cadence-notes', {
+  // Published product metadata & Schema.org @graph (canonical /{category}/id=[12-char PID])
+  const appPath = getProductPath(sampleProducts[0]);
+  assert.match(appPath, /^\/apps\/id=[A-Z0-9]{12}$/);
+  assert.equal(isValidProductPid(getProductPid(sampleProducts[0])), true);
+  assert.equal(parseProductRoute(appPath)?.isCanonicalShape, true);
+  assert.equal(parseProductRoute('/apps/cadence-notes')?.isLegacy, true);
+  const publishedSeo = resolveRouteSeo(appPath, {
     product: sampleProducts[0],
     origin: 'https://heavencloudstore.vercel.app',
   });
   assert.equal(publishedSeo.robots, 'index, follow');
   assert.equal(publishedSeo.ogType, 'product');
-  assert.equal(publishedSeo.canonicalUrl, 'https://heavencloudstore.vercel.app/apps/cadence-notes');
+  assert.equal(publishedSeo.canonicalUrl, `https://heavencloudstore.vercel.app${appPath}`);
   assert.equal(publishedSeo.title, 'Cadence Notes - Free Download for Android | Cloud Store');
   const appGraph = (publishedSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
   assert.equal(appGraph[0]?.['@type'], 'MobileApplication');
 
-  const assetSeo = resolveRouteSeo('/assets/obsidian-vessel-glb', {
+  const assetPath = getProductPath(sampleProducts[1]);
+  assert.match(assetPath, /^\/assets\/id=[A-Z0-9]{12}$/);
+  const assetSeo = resolveRouteSeo(assetPath, {
     product: sampleProducts[1],
     origin: 'https://heavencloudstore.vercel.app',
   });
-  assert.equal(assetSeo.canonicalUrl, 'https://heavencloudstore.vercel.app/assets/obsidian-vessel-glb');
+  assert.equal(assetSeo.canonicalUrl, `https://heavencloudstore.vercel.app${assetPath}`);
   const assetGraph = (assetSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
   assert.equal(assetGraph[0]?.['@type'], 'Product');
+
+  assert.match(
+    getProductPath({ id: 'g-1', category: 'games', slug: 'drift', name: 'Drift', productCode: 'AB12CD34EF56' }),
+    /^\/games\/id=AB12CD34EF56$/
+  );
+  assert.match(
+    getProductPath({ id: 'b-1', category: 'books', slug: 'guide', name: 'Guide', productCode: 'ZX98CV76BN54' }),
+    /^\/books\/id=ZX98CV76BN54$/
+  );
 
   // Preview deployments must NOT be indexed
   const previewSeo = resolveRouteSeo('/apps', { origin: 'https://cloud-store-git-branch.vercel.app' });
@@ -823,9 +840,10 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
 
 test('smart in-app back navigation handles direct entries, fallbacks, preferTarget, and auth loops cleanly', () => {
   // 1. Direct entry on deep routes never calls external window.history.back
-  const directProduct = createInitialHistory('/product/app-1');
+  assert.equal(parseProductRoute('/product/app-1'), null);
+  const directProduct = createInitialHistory('/apps/id=AB12CD34EF56');
   assert.deepEqual(
-    resolveBackAction(directProduct, '/product/app-1', { productCategory: 'apps' }),
+    resolveBackAction(directProduct, '/apps/id=AB12CD34EF56', { productCategory: 'apps' }),
     { type: 'navigate', target: '/apps', replace: true }
   );
 
@@ -845,9 +863,9 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
 
   // 2. Normal in-app navigation uses history-back to exact previous page
   let hist = createInitialHistory('/games');
-  hist = pushHistoryEntry(hist, '/product/game-1').state;
+  hist = pushHistoryEntry(hist, '/games/id=ZX98CV76BN54').state;
   assert.deepEqual(
-    resolveBackAction(hist, '/product/game-1', { productCategory: 'games' }),
+    resolveBackAction(hist, '/games/id=ZX98CV76BN54', { productCategory: 'games' }),
     { type: 'history-back', target: '/games', replace: false }
   );
 

@@ -131,11 +131,11 @@ export function getProductSlug(product: Pick<Product, 'id' | 'slug' | 'name'>): 
 }
 
 /**
- * Returns the canonical clean product URL:
- *   /apps/{slug}
- *   /games/{slug}
- *   /books/{slug}
- *   /assets/{slug}
+ * Returns the canonical product URL path using the 12-character alphanumeric Product ID:
+ *   /apps/id=[PID]
+ *   /games/id=[PID]
+ *   /books/id=[PID]
+ *   /assets/id=[PID]
  */
 export function getProductPath(
   product: Pick<Product, 'id' | 'category' | 'slug' | 'name' | 'productCode'>
@@ -143,7 +143,7 @@ export function getProductPath(
   const category = PRODUCT_CATEGORIES.includes(product.category)
     ? product.category
     : 'apps';
-  return `/${category}/${getProductSlug(product)}`;
+  return `/${category}/id=${getProductPid(product)}`;
 }
 
 /**
@@ -196,14 +196,13 @@ export interface ParsedProductRoute {
   category?: ProductCategory;
   isLegacy: boolean;
   isCanonicalShape: boolean;
-  legacyType?: 'pid' | 'product';
+  legacyType?: 'slug';
 }
 
 /**
  * Parses either:
- *   - Canonical SEO URL: `/(apps|games|books|assets)/{slug}`
- *   - Legacy PID URL:    `/(apps|games|books|assets)/id=[PID]`
- *   - Legacy ID URL:     `/product/:idOrSlug`
+ *   - Canonical Product ID URL: `/(apps|games|books|assets)/id=[PID]`
+ *   - Legacy slug URL:          `/(apps|games|books|assets)/{slug}`
  */
 export function parseProductRoute(pathname: string): ParsedProductRoute | null {
   if (!pathname) return null;
@@ -217,34 +216,23 @@ export function parseProductRoute(pathname: string): ParsedProductRoute | null {
     decoded = cleaned;
   }
 
-  // Legacy category PID format: /apps/id=ABC123DEF456
+  // Canonical category Product ID format: /apps/id=ABC123DEF456
   const pidMatch = decoded.match(CATEGORY_ID_ROUTE_REGEX);
   if (pidMatch) {
     const rawCategory = pidMatch[1].toLowerCase() as ProductCategory;
     const rawPid = pidMatch[2].trim();
     if (!rawPid) return null;
+    const cleanPid = rawPid.toUpperCase();
     return {
-      identifier: rawPid.toUpperCase(),
+      identifier: cleanPid,
       category: rawCategory,
-      isLegacy: true,
-      isCanonicalShape: false,
-      legacyType: 'pid',
+      isLegacy: false,
+      isCanonicalShape:
+        isValidProductPid(cleanPid) && decoded === `/${rawCategory}/id=${cleanPid}`,
     };
   }
 
-  // Legacy /product/:idOrSlug
-  if (cleaned.startsWith('/product/') && cleaned.length > '/product/'.length) {
-    const rawId = cleaned.slice('/product/'.length).trim();
-    if (!rawId) return null;
-    return {
-      identifier: rawId,
-      isLegacy: true,
-      isCanonicalShape: false,
-      legacyType: 'product',
-    };
-  }
-
-  // Canonical clean slug format: /(apps|games|books|assets)/{slug}
+  // Legacy category slug format: /(apps|games|books|assets)/{slug}
   const slugMatch = decoded.match(CATEGORY_SLUG_ROUTE_REGEX);
   if (slugMatch) {
     const rawCategory = slugMatch[1].toLowerCase() as ProductCategory;
@@ -258,8 +246,9 @@ export function parseProductRoute(pathname: string): ParsedProductRoute | null {
     return {
       identifier: cleanSlug,
       category: rawCategory,
-      isLegacy: false,
-      isCanonicalShape: decoded === `/${rawCategory}/${cleanSlug}`,
+      isLegacy: true,
+      isCanonicalShape: false,
+      legacyType: 'slug',
     };
   }
 

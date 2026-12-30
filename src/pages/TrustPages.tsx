@@ -1,6 +1,5 @@
 import React from 'react';
 import { GlobalHeader } from '../components/GlobalHeader';
-import { PublicFooter } from '../components/PublicFooter';
 import { useStore } from '../context/StoreContext';
 
 interface TrustPageShellProps {
@@ -18,16 +17,10 @@ const TrustPageShell: React.FC<TrustPageShellProps> = ({
   breadcrumbLabel,
   children,
 }) => {
-  const { goBack, navigate } = useStore();
-
-  const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    navigate(href);
-  };
+  const { goBack } = useStore();
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
+    <div className="min-h-screen bg-[#F5F5F7] pb-16 text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       <GlobalHeader
         title={headerTitle}
         onBack={goBack}
@@ -35,27 +28,7 @@ const TrustPageShell: React.FC<TrustPageShellProps> = ({
         maxWidthClassName="max-w-4xl"
       />
 
-      <main className="mx-auto max-w-4xl px-4 pt-6 sm:px-6 sm:pt-8">
-        <nav aria-label="Breadcrumb" className="mb-4 text-[12.5px] text-[#6E6E73] dark:text-[#98989D]">
-          <ol className="flex items-center gap-1.5">
-            <li>
-              <a
-                href="/"
-                onClick={(e) => onLinkClick(e, '/')}
-                className="transition-colors hover:text-[#0071E3] dark:hover:text-[#0A84FF]"
-              >
-                Home
-              </a>
-            </li>
-            <li aria-hidden="true">/</li>
-            <li>
-              <span aria-current="page" className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                {breadcrumbLabel}
-              </span>
-            </li>
-          </ol>
-        </nav>
-
+      <main className="mx-auto max-w-4xl px-4 pt-5 sm:px-6 sm:pt-7">
         <article className="store-card-shadow rounded-[24px] bg-white p-6 dark:bg-[#1C1C1E] sm:p-10">
           <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.025em] text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[32px]">
             {heading}
@@ -69,8 +42,6 @@ const TrustPageShell: React.FC<TrustPageShellProps> = ({
           </div>
         </article>
       </main>
-
-      <PublicFooter />
     </div>
   );
 };
