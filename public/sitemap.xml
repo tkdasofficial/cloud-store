@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/pages.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/apps.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/games.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/books.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/assets.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://heavencloudstore.vercel.app/sitemaps/categories.xml</loc>
+  </sitemap>
+</sitemapindex>

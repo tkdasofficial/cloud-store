@@ -1,6 +1,5 @@
 import React from 'react';
 import { useStore } from '../context/StoreContext';
-import { shouldShowBottomNav } from '../utils/navigation';
 
 const CATALOG_LINKS = [
   { label: 'Home', href: '/' },
@@ -30,8 +29,7 @@ interface PublicFooterProps {
 }
 
 export const PublicFooter: React.FC<PublicFooterProps> = ({ className = '' }) => {
-  const { navigate, storeConfig, pathname, isExpandedSearch, isFullscreenViewer } = useStore();
-  const hasBottomNav = shouldShowBottomNav(pathname, isExpandedSearch, isFullscreenViewer);
+  const { navigate, storeConfig } = useStore();
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -41,9 +39,7 @@ export const PublicFooter: React.FC<PublicFooterProps> = ({ className = '' }) =>
 
   return (
     <footer
-      className={`mt-14 border-t border-black/[0.07] bg-white pt-10 text-[#515154] dark:border-white/[0.09] dark:bg-black dark:text-[#98989D] ${
-        hasBottomNav ? 'pb-28 sm:pb-28' : 'pb-12'
-      } ${className}`}
+      className={`mt-14 border-t border-black/[0.07] bg-white pt-10 pb-28 text-[#515154] dark:border-white/[0.09] dark:bg-black dark:text-[#98989D] sm:pb-12 ${className}`}
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">

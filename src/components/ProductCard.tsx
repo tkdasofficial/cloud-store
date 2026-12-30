@@ -275,7 +275,7 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
               aria-label={`Open ${product.name}`}
               className="relative block aspect-[4/3] w-full overflow-hidden text-left sm:aspect-[16/10] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
             >
-              <ProductArtwork product={product} aspect="none" priority={idx === 0} className="h-full w-full" />
+              <ProductArtwork product={product} aspect="wide" priority={idx === 0} className="h-full w-full" />
 
               {/* Cinematic editorial scrim for effortless contrast */}
               <div
@@ -399,7 +399,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onClick={handleProductLink}
           className="relative aspect-[16/9] w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
         >
-          <ProductArtwork product={product} aspect="none" className="h-full w-full" />
+          <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
         </a>
 
         <div className="flex flex-1 items-center justify-between gap-3 p-4">

@@ -1,8 +1,6 @@
-'use client';
-
 import React, { Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { StoreProvider, useStore, type StoreInitialSnapshot } from './context/StoreContext';
+import { StoreProvider, useStore } from './context/StoreContext';
 import { GlobalHeader } from './components/GlobalHeader';
 import { BottomNav } from './components/BottomNav';
 import { RouteSeoManager } from './components/RouteSeoManager';
@@ -18,57 +16,75 @@ import {
 import { getProductPath, parseCreatorRoute, parseProductRoute } from './utils/productUrl';
 import { parseCategoryFilterRoute } from './utils/catalogFilters';
 import { installGlobalInteractionFeedback } from './utils/soundEffects';
-import { AppsPage } from './views/AppsPage';
-import { GamesPage } from './views/GamesPage';
-import { BooksPage } from './views/BooksPage';
-import { AssetsPage } from './views/AssetsPage';
-import { CategoryFilterPage } from './views/CategoryFilterPage';
-import { SearchPage } from './views/SearchPage';
-import { SearchResultsPage } from './views/SearchResultsPage';
-import { ProductDetailsPage } from './views/ProductDetailsPage';
-import { CreatorPage } from './views/CreatorPage';
-import {
-  AboutHeavenPage,
-  ContactPage,
-  RefundsPage,
-  LicensingPage,
-  CopyrightTakedownPage,
-} from './views/TrustPages';
-import { PrivacyPolicyPage } from './views/privacy-policy';
-import { TermsOfServicePage } from './views/terms-service';
-import { SupportPage } from './views/support';
-import { FaqPage } from './views/faq';
+import { AppsPage } from './pages/AppsPage';
+import { GamesPage } from './pages/GamesPage';
+import { BooksPage } from './pages/BooksPage';
+import { AssetsPage } from './pages/AssetsPage';
+import { CategoryFilterPage } from './pages/CategoryFilterPage';
+import { SearchPage } from './pages/SearchPage';
+import { SearchResultsPage } from './pages/SearchResultsPage';
+import { ProductDetailsPage } from './pages/ProductDetailsPage';
 
-// Route-level code splitting for private account, settings, library, auth, and admin chunks
+// Route-level code splitting for secondary, legal, creator, account, auth, and admin chunks
 const AdminRouter = React.lazy(() =>
-  import('./views/admin/AdminRouter').then((m) => ({ default: m.AdminRouter }))
+  import('./pages/admin/AdminRouter').then((m) => ({ default: m.AdminRouter }))
+);
+const CreatorPage = React.lazy(() =>
+  import('./pages/CreatorPage').then((m) => ({ default: m.CreatorPage }))
+);
+const AboutHeavenPage = React.lazy(() =>
+  import('./pages/TrustPages').then((m) => ({ default: m.AboutHeavenPage }))
+);
+const ContactPage = React.lazy(() =>
+  import('./pages/TrustPages').then((m) => ({ default: m.ContactPage }))
+);
+const RefundsPage = React.lazy(() =>
+  import('./pages/TrustPages').then((m) => ({ default: m.RefundsPage }))
+);
+const LicensingPage = React.lazy(() =>
+  import('./pages/TrustPages').then((m) => ({ default: m.LicensingPage }))
+);
+const CopyrightTakedownPage = React.lazy(() =>
+  import('./pages/TrustPages').then((m) => ({ default: m.CopyrightTakedownPage }))
+);
+const PrivacyPolicyPage = React.lazy(() =>
+  import('./pages/privacy-policy').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
+const TermsOfServicePage = React.lazy(() =>
+  import('./pages/terms-service').then((m) => ({ default: m.TermsOfServicePage }))
+);
+const SupportPage = React.lazy(() =>
+  import('./pages/support').then((m) => ({ default: m.SupportPage }))
+);
+const FaqPage = React.lazy(() =>
+  import('./pages/faq').then((m) => ({ default: m.FaqPage }))
 );
 const AccountPage = React.lazy(() =>
-  import('./views/AccountPage').then((m) => ({ default: m.AccountPage }))
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
 );
 const SettingsPage = React.lazy(() =>
-  import('./views/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
 const DownloadsPage = React.lazy(() =>
-  import('./views/LibraryPages').then((m) => ({ default: m.DownloadsPage }))
+  import('./pages/LibraryPages').then((m) => ({ default: m.DownloadsPage }))
 );
 const PurchasesPage = React.lazy(() =>
-  import('./views/LibraryPages').then((m) => ({ default: m.PurchasesPage }))
+  import('./pages/LibraryPages').then((m) => ({ default: m.PurchasesPage }))
 );
 const WishlistPage = React.lazy(() =>
-  import('./views/LibraryPages').then((m) => ({ default: m.WishlistPage }))
+  import('./pages/LibraryPages').then((m) => ({ default: m.WishlistPage }))
 );
 const AuthEntryPage = React.lazy(() =>
-  import('./views/AuthPages').then((m) => ({ default: m.AuthEntryPage }))
+  import('./pages/AuthPages').then((m) => ({ default: m.AuthEntryPage }))
 );
 const GettingStartedPage = React.lazy(() =>
-  import('./views/AuthPages').then((m) => ({ default: m.GettingStartedPage }))
+  import('./pages/AuthPages').then((m) => ({ default: m.GettingStartedPage }))
 );
 const SecurityPage = React.lazy(() =>
-  import('./views/AuthPages').then((m) => ({ default: m.SecurityPage }))
+  import('./pages/AuthPages').then((m) => ({ default: m.SecurityPage }))
 );
 const VerifyOtpPage = React.lazy(() =>
-  import('./views/AuthPages').then((m) => ({ default: m.VerifyOtpPage }))
+  import('./pages/AuthPages').then((m) => ({ default: m.VerifyOtpPage }))
 );
 
 const RouteLoadingFallback: React.FC = () => (
@@ -255,11 +271,6 @@ const RouterView: React.FC = () => {
     storeConfig,
   } = useStore();
 
-  const hasMountedRef = React.useRef(false);
-  React.useEffect(() => {
-    hasMountedRef.current = true;
-  }, []);
-
   const legacyTarget = resolveLegacyRedirect(pathname);
 
   React.useEffect(() => {
@@ -342,41 +353,11 @@ const RouterView: React.FC = () => {
     if (parseProductRoute(pathname)) {
       return <ProductRouteView pathname={pathname} />;
     }
-    if (pathname === '/account') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <AccountPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/settings') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <SettingsPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/downloads') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <DownloadsPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/purchases') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <PurchasesPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/wishlist') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <WishlistPage />
-        </Suspense>
-      );
-    }
+    if (pathname === '/account') return <AccountPage />;
+    if (pathname === '/settings') return <SettingsPage />;
+    if (pathname === '/downloads') return <DownloadsPage />;
+    if (pathname === '/purchases') return <PurchasesPage />;
+    if (pathname === '/wishlist') return <WishlistPage />;
     if (pathname === '/about') return <AboutHeavenPage />;
     if (pathname === '/contact') return <ContactPage />;
     if (pathname === '/refunds') return <RefundsPage />;
@@ -386,34 +367,10 @@ const RouterView: React.FC = () => {
     if (pathname === '/terms-service') return <TermsOfServicePage />;
     if (pathname === '/support') return <SupportPage />;
     if (pathname === '/faq') return <FaqPage />;
-    if (pathname === '/auth') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <AuthEntryPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/auth/verify') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <VerifyOtpPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/auth/getting-started') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <GettingStartedPage />
-        </Suspense>
-      );
-    }
-    if (pathname === '/auth/security') {
-      return (
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <SecurityPage />
-        </Suspense>
-      );
-    }
+    if (pathname === '/auth') return <AuthEntryPage />;
+    if (pathname === '/auth/verify') return <VerifyOtpPage />;
+    if (pathname === '/auth/getting-started') return <GettingStartedPage />;
+    if (pathname === '/auth/security') return <SecurityPage />;
     if (isAdminPath(pathname)) {
       return <AdminRouteGuard pathname={pathname} />;
     }
@@ -447,14 +404,17 @@ const RouterView: React.FC = () => {
     <div className="theme-smooth min-h-screen bg-white text-[#1D1D1F] dark:bg-black dark:text-[#F5F5F7]">
       <RouteSeoManager />
       {showHeader && <GlobalHeader />}
-      <motion.div
-        key={pathname}
-        initial={hasMountedRef.current ? { opacity: 0, y: 8 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      >
-        {renderPage()}
-      </motion.div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 10, scale: 0.994 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.996 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Suspense fallback={<RouteLoadingFallback />}>{renderPage()}</Suspense>
+        </motion.div>
+      </AnimatePresence>
       <BottomNav />
 
       <AnimatePresence>
@@ -477,16 +437,11 @@ const RouterView: React.FC = () => {
   );
 };
 
-export interface AppProps {
-  initialPathname?: string;
-  initialSnapshot?: StoreInitialSnapshot;
-}
-
-export default function App({ initialPathname, initialSnapshot }: AppProps = {}) {
+export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <StoreErrorBoundary>
-        <StoreProvider initialPathname={initialPathname} initialSnapshot={initialSnapshot}>
+        <StoreProvider>
           <RouterView />
         </StoreProvider>
       </StoreErrorBoundary>

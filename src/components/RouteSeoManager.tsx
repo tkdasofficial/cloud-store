@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import { resolveRouteSeo, SITE_SEO_CONFIG } from '../config/siteSeo';
 import { normalizePathname } from '../utils/navigation';
@@ -50,9 +48,6 @@ function upsertCanonicalLink(href: string): void {
 
 function upsertJsonLd(schema: Record<string, unknown> | null): void {
   const id = 'heaven-route-jsonld';
-  document
-    .querySelectorAll('script[data-heaven-seo-schema="true"]')
-    .forEach((node) => node.remove());
   const existing = document.getElementById(id);
   if (!schema) {
     if (existing) existing.remove();
@@ -126,30 +121,7 @@ export const RouteSeoManager: React.FC = () => {
 
   const ratingInfo = product ? productRatings[product.id] : undefined;
 
-  const initialMountRef = useRef(true);
-  const initialPathRef = useRef(normalized);
-
   useEffect(() => {
-    upsertMetaTag(
-      'name',
-      'theme-color',
-      resolvedTheme === 'dark'
-        ? SITE_SEO_CONFIG.themeColorDark
-        : SITE_SEO_CONFIG.themeColorLight
-    );
-
-    if (initialMountRef.current) {
-      initialMountRef.current = false;
-      if (!isAdminPath(normalized)) {
-        trackPageView(normalized, document.title);
-      }
-      return;
-    }
-
-    // Only rewrite head metadata when navigating client-side to a different route
-    if (normalized === initialPathRef.current) return;
-    initialPathRef.current = '';
-
     const seo = resolveRouteSeo(normalized, {
       product,
       categoryLabel,
@@ -165,6 +137,13 @@ export const RouteSeoManager: React.FC = () => {
     });
 
     document.title = seo.title;
+    upsertMetaTag(
+      'name',
+      'theme-color',
+      resolvedTheme === 'dark'
+        ? SITE_SEO_CONFIG.themeColorDark
+        : SITE_SEO_CONFIG.themeColorLight
+    );
 
     if (seo.isAdmin) {
       removeSocialAndSeoTagsForAdmin();
@@ -173,8 +152,8 @@ export const RouteSeoManager: React.FC = () => {
     }
 
     // Optional Search Console & Bing Webmaster verification tags from env vars
-    const googleVerify = String(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ?? '').trim();
-    const bingVerify = String(process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ?? '').trim();
+    const googleVerify = (import.meta.env?.VITE_GOOGLE_SITE_VERIFICATION as string | undefined)?.trim() ?? '';
+    const bingVerify = (import.meta.env?.VITE_BING_SITE_VERIFICATION as string | undefined)?.trim() ?? '';
     if (googleVerify) upsertMetaTag('name', 'google-site-verification', googleVerify);
     if (bingVerify) upsertMetaTag('name', 'msvalidate.01', bingVerify);
 

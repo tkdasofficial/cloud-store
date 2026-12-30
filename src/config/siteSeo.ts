@@ -21,6 +21,14 @@ function readEnv(key: string): string {
   } catch {
     // ignore in browsers without process
   }
+  try {
+    const metaEnv = (import.meta as unknown as { env?: Record<string, unknown> })?.env;
+    if (metaEnv && metaEnv[key]) {
+      return String(metaEnv[key]).trim();
+    }
+  } catch {
+    // ignore in Node without import.meta.env
+  }
   return '';
 }
 
@@ -28,13 +36,12 @@ const DEFAULT_PRODUCTION_SITE_URL = 'https://heavencloudstore.vercel.app';
 
 export function getConfiguredSiteUrl(): string {
   const fromServer = readEnv('SITE_URL');
-  const fromNextPublic = readEnv('NEXT_PUBLIC_SITE_URL');
-  const fromLegacy = readEnv('VITE_SITE_URL');
-  return (fromServer || fromNextPublic || fromLegacy || DEFAULT_PRODUCTION_SITE_URL).replace(/\/+$/, '');
+  const fromClient = readEnv('VITE_SITE_URL');
+  return (fromServer || fromClient || DEFAULT_PRODUCTION_SITE_URL).replace(/\/+$/, '');
 }
 
 export function getSocialProfiles(): string[] {
-  const raw = readEnv('NEXT_PUBLIC_SOCIAL_PROFILES') || readEnv('SOCIAL_PROFILES') || readEnv('VITE_SOCIAL_PROFILES');
+  const raw = readEnv('VITE_SOCIAL_PROFILES') || readEnv('SOCIAL_PROFILES');
   if (!raw) return [];
   return raw
     .split(',')

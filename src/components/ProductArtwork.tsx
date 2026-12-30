@@ -120,7 +120,7 @@ export function getProductStudioPalette(name: string): StudioPalette {
 interface ProductArtworkProps {
   product: Pick<Product, 'name' | 'category' | 'artworkUrl' | 'artworkVariant' | 'subCategory'>;
   className?: string;
-  aspect?: 'square' | 'landscape' | 'portrait' | 'wide' | 'none';
+  aspect?: 'square' | 'landscape' | 'portrait' | 'wide';
   compact?: boolean;
   priority?: boolean;
 }
@@ -214,9 +214,7 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   }, [product.artworkUrl]);
 
   const aspectClass =
-    aspect === 'none'
-      ? ''
-      : aspect === 'landscape'
+    aspect === 'landscape'
       ? 'aspect-[4/3]'
       : aspect === 'wide'
       ? 'aspect-[16/9]'
@@ -227,7 +225,7 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   const dimensions =
     aspect === 'landscape'
       ? { width: 800, height: 600 }
-      : aspect === 'wide' || aspect === 'none'
+      : aspect === 'wide'
       ? { width: 960, height: 540 }
       : aspect === 'portrait'
       ? { width: 600, height: 800 }

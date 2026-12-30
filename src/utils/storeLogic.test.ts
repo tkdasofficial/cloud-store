@@ -635,7 +635,7 @@ import {
   ADMIN_NAV_ITEMS,
   getAdminPageTitle,
   isAdminNavActive,
-} from '../views/admin/adminNav';
+} from '../pages/admin/adminNav';
 
 test('admin panel navigation defines all 12 routes under /security and isolates marketplace chrome', () => {
   assert.equal(ADMIN_NAV_ITEMS.length, 12);
@@ -793,22 +793,32 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
     assert.equal(shouldShowGlobalHeader(legalPath), false);
   }
 
-  // Verify dynamic Next.js robots.txt route does NOT expose /security or /admin and allows search bots
-  const robotsRouteSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/seoServer.ts'), 'utf8');
-  assert.equal(robotsRouteSource.includes("'User-agent: Googlebot'"), true);
-  assert.equal(robotsRouteSource.includes("'User-agent: Bingbot'"), true);
-  assert.equal(robotsRouteSource.includes("'User-agent: OAI-SearchBot'"), true);
-  assert.equal(robotsRouteSource.includes("'User-agent: PerplexityBot'"), true);
-  assert.equal(robotsRouteSource.includes("Disallow: /security"), false);
-  assert.equal(robotsRouteSource.includes("Disallow: /admin"), false);
-  assert.equal(robotsRouteSource.includes("Sitemap: ${siteUrl}/sitemap.xml"), true);
+  // Verify robots.txt does NOT expose /security or /admin and allows search bots
+  const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/robots.txt'), 'utf8');
+  assert.equal(robotsTxt.includes('/security'), false);
+  assert.equal(robotsTxt.includes('/admin'), false);
+  assert.equal(robotsTxt.includes('Googlebot'), true);
+  assert.equal(robotsTxt.includes('Bingbot'), true);
+  assert.equal(robotsTxt.includes('OAI-SearchBot'), true);
+  assert.equal(robotsTxt.includes('PerplexityBot'), true);
+  assert.equal(robotsTxt.includes('Disallow: /_static'), false);
+  assert.equal(robotsTxt.includes('Disallow: /auth'), false);
+  assert.equal(robotsTxt.includes('Disallow: /account'), false);
+  assert.equal(robotsTxt.includes('Sitemap: https://heavencloudstore.vercel.app/sitemap.xml'), true);
+
+  // Verify sitemap.xml is a type-split sitemap index with no admin/auth/private paths
+  const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
+  assert.equal(sitemapXml.includes('<sitemapindex'), true);
   for (const t of ['pages', 'apps', 'games', 'books', 'assets', 'categories']) {
     assert.equal(
-      robotsRouteSource.includes(`'${t}'`),
+      sitemapXml.includes(`<loc>https://heavencloudstore.vercel.app/sitemaps/${t}.xml</loc>`),
       true,
-      `sitemap types missing ${t}`
+      `sitemap index missing ${t}.xml`
     );
   }
+  assert.equal(sitemapXml.includes('/security'), false);
+  assert.equal(sitemapXml.includes('/admin'), false);
+  assert.equal(sitemapXml.includes('/auth'), false);
 });
 
 test('smart in-app back navigation handles direct entries, fallbacks, preferTarget, and auth loops cleanly', () => {

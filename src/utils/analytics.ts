@@ -13,11 +13,11 @@ declare global {
 }
 
 function getAnalyticsConfig(): { provider: AnalyticsProvider; gaId: string; plausibleDomain: string } {
-  const providerRaw = String(process.env.NEXT_PUBLIC_ANALYTICS_PROVIDER ?? 'none')
+  const providerRaw = String(import.meta.env?.VITE_ANALYTICS_PROVIDER ?? 'none')
     .trim()
     .toLowerCase();
-  const gaId = String(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? '').trim();
-  const plausibleDomain = String(process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN ?? '').trim();
+  const gaId = String(import.meta.env?.VITE_GA_MEASUREMENT_ID ?? '').trim();
+  const plausibleDomain = String(import.meta.env?.VITE_PLAUSIBLE_DOMAIN ?? '').trim();
 
   if (providerRaw === 'ga4' && gaId) {
     return { provider: 'ga4', gaId, plausibleDomain: '' };

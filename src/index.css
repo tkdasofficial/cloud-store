@@ -18,8 +18,8 @@
     --heaven-accent-soft: #f2f2f7;
     --heaven-accent-ink: #ffffff;
 
-    --font-display: -apple-system, BlinkMacSystemFont, var(--font-plus-jakarta-sans), "Plus Jakarta Sans", "SF Pro Display", var(--font-inter), "Inter", sans-serif;
-    --font-body: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --font-display: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "SF Pro Display", "Inter", sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   }
 
   .dark {

@@ -1,5 +1,3 @@
-'use client';
-
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { SUPABASE_LINK_CONFIG, supabase } from '../../supabase/config/index.ts';
@@ -559,37 +557,17 @@ function parseFilenameFromDisposition(header: string | null): string | null {
   return simpleMatch?.[1]?.trim() || null;
 }
 
-export interface StoreInitialSnapshot {
-  products?: Product[];
-  categoryConfig?: CategoryFilterConfigMap;
-  storeConfig?: StoreSystemConfig;
-  faqItems?: FaqItem[];
-  legalDocs?: Partial<Record<'legal_terms' | 'legal_privacy', LegalDocument>>;
-}
-
-export const StoreProvider: React.FC<{
-  children: React.ReactNode;
-  initialPathname?: string;
-  initialSnapshot?: StoreInitialSnapshot;
-}> = ({ children, initialPathname, initialSnapshot }) => {
+export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const startupPathRef = useRef<string | null>(null);
   if (startupPathRef.current === null) {
-    if (typeof initialPathname === 'string' && initialPathname.length > 0) {
-      const resolvedInitial = resolveInitialActivePath(initialPathname);
-      const legacyTarget = resolveLegacyRedirect(resolvedInitial);
-      startupPathRef.current = legacyTarget ?? resolvedInitial;
-    } else if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem(LOCAL_STORAGE_KEYS.lastActivePage);
-      } catch {
-        // Ignore storage access errors
-      }
-      const resolvedInitial = resolveInitialActivePath(window.location.pathname || '/');
-      const legacyTarget = resolveLegacyRedirect(resolvedInitial);
-      startupPathRef.current = legacyTarget ?? resolvedInitial;
-    } else {
-      startupPathRef.current = DEFAULT_HOME_PATH;
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_KEYS.lastActivePage);
+    } catch {
+      // Ignore storage access errors
     }
+    const resolvedInitial = resolveInitialActivePath(window.location.pathname || '/');
+    const legacyTarget = resolveLegacyRedirect(resolvedInitial);
+    startupPathRef.current = legacyTarget ?? resolvedInitial;
   }
   const [pathname, setPathname] = useState<string>(startupPathRef.current);
   const historyRef = useRef<InAppHistoryState>(createInitialHistory(startupPathRef.current));
@@ -598,45 +576,20 @@ export const StoreProvider: React.FC<{
   const [isFullscreenViewer, setFullscreenViewer] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Initialize deterministic defaults for SSR, then hydrate persisted browser preferences in useEffect
-  const [settings, setSettings] = useState<StoreSettings>({
-    theme: 'system',
-    wifiOnlyHint: false,
-    autoCheckUpdates: true,
-  });
-  const [storageHydrated, setStorageHydrated] = useState(false);
-  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(false);
-
-  useEffect(() => {
-    try {
-      localStorage.removeItem(LOCAL_STORAGE_KEYS.lastActivePage);
-    } catch {
-      // Ignore storage access errors
-    }
-    const storedSettings = readJson<StoreSettings>(LOCAL_STORAGE_KEYS.settings, {
+  const [settings, setSettings] = useState<StoreSettings>(() =>
+    readJson<StoreSettings>(LOCAL_STORAGE_KEYS.settings, {
       theme: 'system',
       wifiOnlyHint: false,
       autoCheckUpdates: true,
-    });
-    setSettings(storedSettings);
-    setGuestDownloads(readJson<DownloadRecord[]>(LOCAL_STORAGE_KEYS.guestDownloads, []));
-    setRecentSearches(readJson<string[]>(LOCAL_STORAGE_KEYS.recentSearches, []));
-    setPendingAuthEmailState(readSessionJson<string>(SESSION_STORAGE_KEYS.pendingAuthEmail, ''));
-    setPendingOtpChallengeState(
-      readSessionJson<UserOtpChallenge | null>(SESSION_STORAGE_KEYS.pendingOtpChallenge, null)
-    );
-    setPendingIntendedActionState(
-      readSessionJson<PendingIntendedAction | null>(SESSION_STORAGE_KEYS.intendedAction, null)
-    );
-    lastStorefrontPathRef.current = sanitizeInternalPath(
-      readSessionJson<string>(SESSION_STORAGE_KEYS.lastStorefrontPath, DEFAULT_HOME_PATH),
-      DEFAULT_HOME_PATH
-    );
+    })
+  );
+
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
-      setSystemPrefersDark(window.matchMedia('(prefers-color-scheme: dark)').matches);
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
-    setStorageHydrated(true);
-  }, []);
+    return false;
+  });
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -650,52 +603,44 @@ export const StoreProvider: React.FC<{
     settings.theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : settings.theme;
 
   useEffect(() => {
-    if (!storageHydrated) return;
     const root = document.documentElement;
     if (resolvedTheme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-  }, [resolvedTheme, storageHydrated]);
+  }, [resolvedTheme]);
 
   useEffect(() => {
-    if (!storageHydrated) return;
     writeJson(LOCAL_STORAGE_KEYS.settings, settings);
-  }, [settings, storageHydrated]);
+  }, [settings]);
 
-  const hasInitialProducts = Boolean(initialSnapshot?.products);
-  const hasInitialConfig = Boolean(initialSnapshot?.storeConfig);
-
-  // Real Supabase-backed Catalog & Collections (seeded from Next.js SSR snapshot when available)
-  const [products, setProducts] = useState<Product[]>(() => initialSnapshot?.products ?? []);
-  const productsRef = useRef<Product[]>(initialSnapshot?.products ?? []);
+  // Real Supabase-backed Catalog & Collections (zero hardcoded mock items)
+  const [products, setProducts] = useState<Product[]>([]);
+  const productsRef = useRef<Product[]>([]);
   useEffect(() => {
     productsRef.current = products;
   }, [products]);
   const [productRatings, setProductRatings] = useState<Record<string, ProductRatingSummary>>({});
   const [collections, setCollections] = useState<StoreCollection[]>([]);
-  const [categoryConfig, setCategoryConfig] = useState<CategoryFilterConfigMap>(
-    () => initialSnapshot?.categoryConfig ?? EMPTY_CATEGORY_FILTERS
-  );
+  const [categoryConfig, setCategoryConfig] =
+    useState<CategoryFilterConfigMap>(EMPTY_CATEGORY_FILTERS);
   const [categoryFilters, setCategoryFilters] = useState<Record<ProductCategory, string>>({
     apps: 'For You',
     games: 'For You',
     books: 'For You',
     assets: 'For You',
   });
-  const [catalogLoading, setCatalogLoading] = useState(!hasInitialProducts);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Platform config, Legal docs & FAQ
-  const [storeConfig, setStoreConfig] = useState<StoreSystemConfig>(
-    () => initialSnapshot?.storeConfig ?? DEFAULT_STORE_SYSTEM_CONFIG
-  );
+  const [storeConfig, setStoreConfig] = useState<StoreSystemConfig>(DEFAULT_STORE_SYSTEM_CONFIG);
   const [legalDocs, setLegalDocs] = useState<
     Partial<Record<'legal_terms' | 'legal_privacy', LegalDocument>>
-  >(() => initialSnapshot?.legalDocs ?? {});
-  const [faqItems, setFaqItems] = useState<FaqItem[]>(() => initialSnapshot?.faqItems ?? []);
-  const [publicConfigLoading, setPublicConfigLoading] = useState(!hasInitialConfig);
+  >({});
+  const [faqItems, setFaqItems] = useState<FaqItem[]>([]);
+  const [publicConfigLoading, setPublicConfigLoading] = useState(true);
 
   // User & Auth state
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
@@ -708,24 +653,26 @@ export const StoreProvider: React.FC<{
   const [adminLogs, setAdminLogs] = useState<AdminActivityLog[]>([]);
 
   // User library state (no hardcoded fake search terms)
-  const [guestDownloads, setGuestDownloads] = useState<DownloadRecord[]>([]);
+  const [guestDownloads, setGuestDownloads] = useState<DownloadRecord[]>(() =>
+    readJson<DownloadRecord[]>(LOCAL_STORAGE_KEYS.guestDownloads, [])
+  );
   const [userDownloads, setUserDownloads] = useState<DownloadRecord[]>([]);
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() =>
+    readJson<string[]>(LOCAL_STORAGE_KEYS.recentSearches, [])
+  );
   const [activeDownloads, setActiveDownloads] = useState<Record<string, number>>({});
   const downloadControllersRef = useRef<Record<string, AbortController>>({});
   const canceledDownloadsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!storageHydrated) return;
     writeJson(LOCAL_STORAGE_KEYS.guestDownloads, guestDownloads);
-  }, [guestDownloads, storageHydrated]);
+  }, [guestDownloads]);
 
   useEffect(() => {
-    if (!storageHydrated) return;
     writeJson(LOCAL_STORAGE_KEYS.recentSearches, recentSearches);
-  }, [recentSearches, storageHydrated]);
+  }, [recentSearches]);
 
   const downloads = useMemo(
     () => (currentUser ? userDownloads : guestDownloads),
@@ -743,11 +690,22 @@ export const StoreProvider: React.FC<{
     scrollY: 0,
   });
 
-  const [pendingAuthEmail, setPendingAuthEmailState] = useState<string>('');
-  const [pendingOtpChallenge, setPendingOtpChallengeState] = useState<UserOtpChallenge | null>(null);
+  const [pendingAuthEmail, setPendingAuthEmailState] = useState<string>(() =>
+    readSessionJson<string>(SESSION_STORAGE_KEYS.pendingAuthEmail, '')
+  );
+  const [pendingOtpChallenge, setPendingOtpChallengeState] = useState<UserOtpChallenge | null>(() =>
+    readSessionJson<UserOtpChallenge | null>(SESSION_STORAGE_KEYS.pendingOtpChallenge, null)
+  );
   const [pendingIntendedAction, setPendingIntendedActionState] =
-    useState<PendingIntendedAction | null>(null);
-  const lastStorefrontPathRef = useRef<string>(DEFAULT_HOME_PATH);
+    useState<PendingIntendedAction | null>(() =>
+      readSessionJson<PendingIntendedAction | null>(SESSION_STORAGE_KEYS.intendedAction, null)
+    );
+  const lastStorefrontPathRef = useRef<string>(
+    sanitizeInternalPath(
+      readSessionJson<string>(SESSION_STORAGE_KEYS.lastStorefrontPath, DEFAULT_HOME_PATH),
+      DEFAULT_HOME_PATH
+    )
+  );
 
   const setPendingAuthEmail = useCallback((email: string) => {
     const clean = email.trim().toLowerCase();
@@ -1264,17 +1222,8 @@ export const StoreProvider: React.FC<{
       deferredTimers.push(id);
     };
 
-    if (hasInitialProducts && hasInitialConfig) {
-      const refreshTimer = window.setTimeout(() => {
-        if (!active) return;
-        loadCatalogFromSupabase();
-        reloadPublicConfig();
-      }, 4000);
-      deferredTimers.push(refreshTimer);
-    } else {
-      loadCatalogFromSupabase();
-      reloadPublicConfig();
-    }
+    loadCatalogFromSupabase();
+    reloadPublicConfig();
 
     supabase.auth
       .getSession()
