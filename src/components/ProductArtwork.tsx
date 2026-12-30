@@ -120,8 +120,9 @@ export function getProductStudioPalette(name: string): StudioPalette {
 interface ProductArtworkProps {
   product: Pick<Product, 'name' | 'category' | 'artworkUrl' | 'artworkVariant' | 'subCategory'>;
   className?: string;
-  aspect?: 'square' | 'landscape' | 'portrait' | 'wide';
+  aspect?: 'square' | 'landscape' | 'portrait' | 'wide' | 'none';
   compact?: boolean;
+  priority?: boolean;
 }
 
 const StudioEmblem: React.FC<{
@@ -204,6 +205,7 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   className = '',
   aspect = 'square',
   compact = false,
+  priority = false,
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -212,13 +214,26 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
   }, [product.artworkUrl]);
 
   const aspectClass =
-    aspect === 'landscape'
+    aspect === 'none'
+      ? ''
+      : aspect === 'landscape'
       ? 'aspect-[4/3]'
       : aspect === 'wide'
       ? 'aspect-[16/9]'
       : aspect === 'portrait'
       ? 'aspect-[3/4]'
       : 'aspect-square';
+
+  const dimensions =
+    aspect === 'landscape'
+      ? { width: 800, height: 600 }
+      : aspect === 'wide' || aspect === 'none'
+      ? { width: 960, height: 540 }
+      : aspect === 'portrait'
+      ? { width: 600, height: 800 }
+      : compact
+      ? { width: 128, height: 128 }
+      : { width: 512, height: 512 };
 
   if (product.artworkUrl && !imgError) {
     return (
@@ -228,8 +243,12 @@ export const ProductArtwork: React.FC<ProductArtworkProps> = ({
         <DriveMediaImage
           src={product.artworkUrl}
           alt={`${product.name} artwork`}
+          width={dimensions.width}
+          height={dimensions.height}
           referrerPolicy="no-referrer"
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          decoding={priority ? 'sync' : 'async'}
+          fetchPriority={priority ? 'high' : undefined}
           onError={() => setImgError(true)}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />

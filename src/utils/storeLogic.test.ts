@@ -178,7 +178,7 @@ const sampleProducts: Product[] = [
 ];
 
 test('navigation visibility rules strictly follow primary vs secondary routes', () => {
-  assert.equal(shouldShowBottomNav('/', false, false), false);
+  assert.equal(shouldShowBottomNav('/', false, false), true);
   assert.equal(shouldShowBottomNav('/apps', false, false), true);
   assert.equal(shouldShowBottomNav('/games', false, false), true);
   assert.equal(shouldShowBottomNav('/books', false, false), true);
@@ -189,17 +189,17 @@ test('navigation visibility rules strictly follow primary vs secondary routes', 
   assert.equal(shouldShowBottomNav('/search', true, false), false);
   assert.equal(shouldShowBottomNav('/apps', false, true), false);
   assert.equal(shouldShowBottomNav('/search/results', false, false), false);
-  assert.equal(shouldShowBottomNav('/product/app-1', false, false), false);
+  assert.equal(shouldShowBottomNav('/apps/cadence-notes', false, false), false);
   assert.equal(shouldShowBottomNav('/account', false, false), false);
   assert.equal(shouldShowBottomNav('/settings', false, false), false);
   assert.equal(shouldShowBottomNav('/auth/verify', false, false), false);
-  assert.equal(shouldShowBottomNav('/admin', false, false), false);
+  assert.equal(shouldShowBottomNav('/security', false, false), false);
 
   assert.equal(shouldShowGlobalHeader('/apps'), true);
-  assert.equal(shouldShowGlobalHeader('/'), false);
+  assert.equal(shouldShowGlobalHeader('/'), true);
   assert.equal(shouldShowGlobalHeader('/search'), false);
   assert.equal(getActiveNavTab('/games'), 'games');
-  assert.equal(getActiveNavTab('/'), null);
+  assert.equal(getActiveNavTab('/'), 'apps');
 });
 
 test('centralized search searches across all categories, ignores drafts, and filters/sorts', () => {
@@ -635,24 +635,24 @@ import {
   ADMIN_NAV_ITEMS,
   getAdminPageTitle,
   isAdminNavActive,
-} from '../pages/admin/adminNav';
+} from '../views/admin/adminNav';
 
-test('admin panel navigation defines all 12 routes and isolates marketplace chrome', () => {
+test('admin panel navigation defines all 12 routes under /security and isolates marketplace chrome', () => {
   assert.equal(ADMIN_NAV_ITEMS.length, 12);
 
   const expectedPaths = [
-    '/admin/dashboard',
-    '/admin/products',
-    '/admin/categories',
-    '/admin/collections',
-    '/admin/files',
-    '/admin/versions',
-    '/admin/users',
-    '/admin/orders',
-    '/admin/analytics',
-    '/admin/reports',
-    '/admin/security',
-    '/admin/settings',
+    '/security/dashboard',
+    '/security/products',
+    '/security/categories',
+    '/security/collections',
+    '/security/files',
+    '/security/versions',
+    '/security/users',
+    '/security/orders',
+    '/security/analytics',
+    '/security/reports',
+    '/security/security',
+    '/security/settings',
   ];
 
   const actualPaths = ADMIN_NAV_ITEMS.map((item) => item.path);
@@ -662,15 +662,15 @@ test('admin panel navigation defines all 12 routes and isolates marketplace chro
     assert.equal(shouldShowGlobalHeader(path), false, `GlobalHeader must be hidden on ${path}`);
   }
 
-  assert.equal(shouldShowBottomNav('/admin/products/new', false, false), false);
-  assert.equal(shouldShowBottomNav('/admin/products/demo-id/edit', false, false), false);
+  assert.equal(shouldShowBottomNav('/security/products/new', false, false), false);
+  assert.equal(shouldShowBottomNav('/security/products/demo-id/edit', false, false), false);
 
   const productsNav = ADMIN_NAV_ITEMS.find((i) => i.id === 'products')!;
-  assert.equal(isAdminNavActive(productsNav, '/admin/products/new'), true);
-  assert.equal(isAdminNavActive(productsNav, '/admin/products/demo-id/edit'), true);
-  assert.equal(getAdminPageTitle('/admin/products/new'), 'New Product');
-  assert.equal(getAdminPageTitle('/admin/products/demo-id/edit'), 'Edit Product');
-  assert.equal(getAdminPageTitle('/admin/settings'), 'Settings');
+  assert.equal(isAdminNavActive(productsNav, '/security/products/new'), true);
+  assert.equal(isAdminNavActive(productsNav, '/security/products/demo-id/edit'), true);
+  assert.equal(getAdminPageTitle('/security/products/new'), 'New Product');
+  assert.equal(getAdminPageTitle('/security/products/demo-id/edit'), 'Edit Product');
+  assert.equal(getAdminPageTitle('/security/settings'), 'Settings');
 });
 
 import fs from 'node:fs';
@@ -681,8 +681,9 @@ import {
   SITE_SEO_CONFIG,
 } from '../config/siteSeo';
 
-test('SEO metadata resolver provides unique metadata for public/legal routes and blocks indexing of private/admin/draft routes', () => {
+test('SEO metadata resolver provides unique metadata for public/trust routes, isolates /security, and enforces clean robots/sitemap index', () => {
   assert.equal(SITE_SEO_CONFIG.websiteName, 'Cloud Store');
+  assert.equal(SITE_SEO_CONFIG.alternateWebsiteName, 'Cloud Store by HEAVEN');
   assert.equal(SITE_SEO_CONFIG.brandName, 'HEAVEN');
   assert.equal(SITE_SEO_CONFIG.siteBaseUrl, 'https://heavencloudstore.vercel.app');
 
@@ -690,12 +691,12 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
   const seenDescriptions = new Set<string>();
 
   for (const routePath of INDEXABLE_PUBLIC_PATHS) {
-    const seo = resolveRouteSeo(routePath, { origin: 'https://preview.local' });
+    const seo = resolveRouteSeo(routePath, { origin: 'https://heavencloudstore.vercel.app' });
     assert.equal(seo.robots, 'index, follow', `${routePath} must be indexable`);
     assert.equal(
       Boolean(seo.canonicalUrl),
       true,
-      `${routePath} must include canonicalUrl when origin is active`
+      `${routePath} must include canonicalUrl on production origin`
     );
     assert.equal(
       seenTitles.has(seo.title),
@@ -710,38 +711,51 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
     seenTitles.add(seo.title);
     seenDescriptions.add(seo.description);
     assert.ok(seo.schemaOrg, `${routePath} should include Schema.org structured data`);
+    const schemaJson = JSON.stringify(seo.schemaOrg);
+    assert.equal(schemaJson.includes('SearchAction'), false, `${routePath} must not emit SearchAction`);
+    assert.equal(schemaJson.includes('FAQPage'), false, `${routePath} must not emit FAQPage`);
   }
 
-  // Published product metadata & Schema.org
-  const publishedSeo = resolveRouteSeo('/product/app-1', {
+  // Published product metadata & Schema.org @graph
+  const publishedSeo = resolveRouteSeo('/apps/cadence-notes', {
     product: sampleProducts[0],
-    origin: 'https://preview.local',
+    origin: 'https://heavencloudstore.vercel.app',
   });
   assert.equal(publishedSeo.robots, 'index, follow');
   assert.equal(publishedSeo.ogType, 'product');
-  assert.equal(publishedSeo.title.includes('Cadence Notes'), true);
-  assert.equal(publishedSeo.schemaOrg?.['@type'], 'SoftwareApplication');
+  assert.equal(publishedSeo.canonicalUrl, 'https://heavencloudstore.vercel.app/apps/cadence-notes');
+  assert.equal(publishedSeo.title, 'Cadence Notes - Free Download for Android | Cloud Store');
+  const appGraph = (publishedSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
+  assert.equal(appGraph[0]?.['@type'], 'MobileApplication');
 
-  const assetSeo = resolveRouteSeo('/product/asset-1', {
+  const assetSeo = resolveRouteSeo('/assets/obsidian-vessel-glb', {
     product: sampleProducts[1],
-    origin: 'https://preview.local',
+    origin: 'https://heavencloudstore.vercel.app',
   });
-  assert.equal(assetSeo.schemaOrg?.['@type'], 'CreativeWork');
+  assert.equal(assetSeo.canonicalUrl, 'https://heavencloudstore.vercel.app/assets/obsidian-vessel-glb');
+  const assetGraph = (assetSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
+  assert.equal(assetGraph[0]?.['@type'], 'Product');
+
+  // Preview deployments must NOT be indexed
+  const previewSeo = resolveRouteSeo('/apps', { origin: 'https://cloud-store-git-branch.vercel.app' });
+  assert.equal(previewSeo.robots, 'noindex, nofollow');
 
   // Draft and unknown products must NOT be indexed or leak Schema.org data
-  const draftSeo = resolveRouteSeo('/product/book-draft', {
+  const draftSeo = resolveRouteSeo('/books/unpublished-guide', {
     product: sampleProducts[2],
-    origin: 'https://preview.local',
+    origin: 'https://heavencloudstore.vercel.app',
   });
   assert.equal(draftSeo.robots, 'noindex, nofollow');
   assert.equal(draftSeo.canonicalUrl, '');
   assert.equal(draftSeo.schemaOrg, null);
 
-  // Admin, auth, and private routes must strictly disallow indexing
+  // Admin (/security), legacy /admin, auth, and private routes must strictly disallow indexing
   const privateRoutes = [
+    '/security',
+    '/security/dashboard',
+    '/security/products',
     '/admin',
     '/admin/dashboard',
-    '/admin/products',
     '/auth',
     '/auth/verify',
     '/auth/getting-started',
@@ -753,39 +767,48 @@ test('SEO metadata resolver provides unique metadata for public/legal routes and
     '/wishlist',
   ];
   for (const route of privateRoutes) {
-    const seo = resolveRouteSeo(route, { origin: 'https://preview.local' });
+    const seo = resolveRouteSeo(route, { origin: 'https://heavencloudstore.vercel.app' });
     assert.equal(seo.robots, 'noindex, nofollow', `${route} must emit noindex, nofollow`);
     assert.equal(seo.canonicalUrl, '', `${route} must omit canonical URL`);
     assert.equal(seo.schemaOrg, null, `${route} must not emit JSON-LD`);
   }
 
-  // Legal, support, and FAQ pages hide marketplace header/bottom bar
-  for (const legalPath of ['/privacy-policy', '/terms-service', '/support', '/faq']) {
+  const secSeo = resolveRouteSeo('/security/dashboard', { origin: 'https://heavencloudstore.vercel.app' });
+  assert.equal(secSeo.isAdmin, true);
+  assert.equal(secSeo.noSocialTags, true);
+
+  // Legal, trust, support, and FAQ pages hide marketplace header/bottom bar
+  for (const legalPath of [
+    '/about',
+    '/contact',
+    '/refunds',
+    '/licensing',
+    '/copyright-takedown',
+    '/privacy-policy',
+    '/terms-service',
+    '/support',
+    '/faq',
+  ]) {
     assert.equal(shouldShowBottomNav(legalPath, false, false), false);
     assert.equal(shouldShowGlobalHeader(legalPath), false);
   }
 
-  // Verify robots.txt and sitemap.xml rules
-  const robotsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/robots.txt'), 'utf8');
-  assert.equal(robotsTxt.includes('Disallow: /admin'), true);
-  assert.equal(robotsTxt.includes('Disallow: /auth'), true);
-  assert.equal(robotsTxt.includes('Disallow: /account'), true);
-
-  const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
-  for (const pub of INDEXABLE_PUBLIC_PATHS) {
+  // Verify dynamic Next.js robots.txt route does NOT expose /security or /admin and allows search bots
+  const robotsRouteSource = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/seoServer.ts'), 'utf8');
+  assert.equal(robotsRouteSource.includes("'User-agent: Googlebot'"), true);
+  assert.equal(robotsRouteSource.includes("'User-agent: Bingbot'"), true);
+  assert.equal(robotsRouteSource.includes("'User-agent: OAI-SearchBot'"), true);
+  assert.equal(robotsRouteSource.includes("'User-agent: PerplexityBot'"), true);
+  assert.equal(robotsRouteSource.includes("Disallow: /security"), false);
+  assert.equal(robotsRouteSource.includes("Disallow: /admin"), false);
+  assert.equal(robotsRouteSource.includes("Sitemap: ${siteUrl}/sitemap.xml"), true);
+  for (const t of ['pages', 'apps', 'games', 'books', 'assets', 'categories']) {
     assert.equal(
-      sitemapXml.includes(`<loc>https://heavencloudstore.vercel.app${pub}</loc>`),
+      robotsRouteSource.includes(`'${t}'`),
       true,
-      `sitemap.xml missing ${pub}`
+      `sitemap types missing ${t}`
     );
   }
-  assert.equal(sitemapXml.includes('/admin'), false);
-  assert.equal(sitemapXml.includes('/auth'), false);
-  assert.equal(sitemapXml.includes('/account'), false);
-  assert.equal(sitemapXml.includes('/settings'), false);
-  assert.equal(sitemapXml.includes('/downloads'), false);
-  assert.equal(sitemapXml.includes('/purchases'), false);
-  assert.equal(sitemapXml.includes('/wishlist'), false);
 });
 
 test('smart in-app back navigation handles direct entries, fallbacks, preferTarget, and auth loops cleanly', () => {
@@ -806,7 +829,7 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
   const directLegal = createInitialHistory('/privacy-policy');
   assert.deepEqual(resolveBackAction(directLegal, '/privacy-policy'), {
     type: 'navigate',
-    target: '/apps',
+    target: '/',
     replace: true,
   });
 
@@ -833,37 +856,42 @@ test('smart in-app back navigation handles direct entries, fallbacks, preferTarg
   );
 
   // 4. Leaving /account after signing in skips /auth instead of bouncing back into OTP flow
-  let authFlow = createInitialHistory('/apps');
+  let authFlow = createInitialHistory('/');
   authFlow = pushHistoryEntry(authFlow, '/account').state;
   authFlow = pushHistoryEntry(authFlow, '/auth').state;
   authFlow = pushHistoryEntry(authFlow, '/auth/verify').state;
   authFlow = replaceHistoryEntry(authFlow, '/account');
   assert.deepEqual(resolveBackAction(authFlow, '/account'), {
     type: 'navigate',
-    target: '/apps',
+    target: '/',
     replace: true,
   });
 
   // 5. Legacy route redirects and safe internal return-path sanitization
-  assert.equal(resolveLegacyRedirect('/'), '/apps');
+  assert.equal(resolveLegacyRedirect('/'), null);
   assert.equal(resolveLegacyRedirect('/auth/login'), '/auth');
   assert.equal(resolveLegacyRedirect('/auth/signup'), '/auth');
   assert.equal(resolveLegacyRedirect('/auth/forgot-password'), '/auth');
   assert.equal(resolveLegacyRedirect('/auth/reset-password'), '/auth');
   assert.equal(resolveLegacyRedirect('/terms-of-service'), '/terms-service');
-  assert.equal(resolveLegacyRedirect('/contact'), '/support');
+  assert.equal(resolveLegacyRedirect('/contact'), null);
+  assert.equal(resolveLegacyRedirect('/dmca'), '/copyright-takedown');
+  assert.equal(resolveLegacyRedirect('/refund-policy'), '/refunds');
+  assert.equal(resolveLegacyRedirect('/license'), '/licensing');
+  assert.equal(resolveLegacyRedirect('/about-us'), '/about');
+  assert.equal(resolveLegacyRedirect('/apps/filter/gaming'), '/apps/category/gaming');
   assert.equal(resolveLegacyRedirect('/faq'), null);
 
-  assert.equal(sanitizeInternalPath('/product/app-1'), '/product/app-1');
-  assert.equal(sanitizeInternalPath('/'), '/apps');
-  assert.equal(sanitizeInternalPath('https://evil.example'), '/apps');
-  assert.equal(sanitizeInternalPath('//evil.example'), '/apps');
-  assert.equal(sanitizeInternalPath('/auth/verify'), '/apps');
+  assert.equal(sanitizeInternalPath('/apps/cadence-notes'), '/apps/cadence-notes');
+  assert.equal(sanitizeInternalPath('/'), '/');
+  assert.equal(sanitizeInternalPath('https://evil.example'), '/');
+  assert.equal(sanitizeInternalPath('//evil.example'), '/');
+  assert.equal(sanitizeInternalPath('/auth/verify'), '/');
 
   // 6. Pop synchronization restores exact stack index
   const popped = syncPopHistoryEntry(searchHist, '/search', 0);
   assert.equal(popped.index, 0);
-  assert.equal(getDefaultBackFallback('/admin/products/123/edit'), '/admin/products');
+  assert.equal(getDefaultBackFallback('/security/products/123/edit'), '/security/products');
 });
 
 test('supported platforms strictly normalize to Android, Windows, and macOS', () => {
@@ -884,36 +912,32 @@ test('supported platforms strictly normalize to Android, Windows, and macOS', ()
   ]);
 });
 
-test('app launch always redirects root to /apps while preserving explicit deep links', () => {
-  assert.equal(isRestorableActiveRoute('/'), false);
+test('root serves directly while preserving explicit deep links and legacy redirects', () => {
+  assert.equal(isRestorableActiveRoute('/'), true);
   assert.equal(isRestorableActiveRoute('/games'), true);
   assert.equal(isRestorableActiveRoute('/apps'), true);
   assert.equal(isRestorableActiveRoute('/books'), true);
   assert.equal(isRestorableActiveRoute('/assets'), true);
+  assert.equal(isRestorableActiveRoute('/about'), true);
+  assert.equal(isRestorableActiveRoute('/contact'), true);
+  assert.equal(isRestorableActiveRoute('/refunds'), true);
+  assert.equal(isRestorableActiveRoute('/licensing'), true);
+  assert.equal(isRestorableActiveRoute('/copyright-takedown'), true);
+  assert.equal(isRestorableActiveRoute('/developers/heaven'), true);
+  assert.equal(isRestorableActiveRoute('/authors/elena-vance'), true);
   assert.equal(isRestorableActiveRoute('/search'), true);
-  assert.equal(isRestorableActiveRoute('/product/game-1'), true);
+  assert.equal(isRestorableActiveRoute('/apps/cadence-notes'), true);
   assert.equal(isRestorableActiveRoute('/account'), true);
   assert.equal(isRestorableActiveRoute('/auth'), false);
   assert.equal(isRestorableActiveRoute('/auth/verify'), false);
   assert.equal(isRestorableActiveRoute('/auth/getting-started'), false);
-  assert.equal(isRestorableActiveRoute('/admin/dashboard'), false);
+  assert.equal(isRestorableActiveRoute('/security/dashboard'), false);
   assert.equal(isRestorableActiveRoute('/unknown-route'), false);
 
-  // First time and every launch at '/' always lands on '/apps'
-  assert.equal(resolveInitialActivePath('/', null), '/apps');
-  assert.equal(resolveInitialActivePath('/', '/games'), '/apps');
-  assert.equal(resolveInitialActivePath('/', '/books'), '/apps');
-  assert.equal(resolveInitialActivePath('/', '/product/app-1'), '/apps');
-  assert.equal(resolveInitialActivePath('/', '/auth/verify'), '/apps');
-  assert.equal(resolveInitialActivePath('/', '/admin/dashboard'), '/apps');
-  assert.equal(
-    resolveInitialActivePath('/', '/games', '#access_token=abc&type=recovery'),
-    '/apps'
-  );
-
-  // Explicit deep links remain accessible
+  assert.equal(resolveInitialActivePath('/', null), '/');
+  assert.equal(resolveInitialActivePath('/', '/games'), '/');
   assert.equal(resolveInitialActivePath('/apps', '/games'), '/apps');
-  assert.equal(resolveInitialActivePath('/product/book-1', '/games'), '/product/book-1');
+  assert.equal(resolveInitialActivePath('/books/my-book', '/games'), '/books/my-book');
   assert.equal(resolveInitialActivePath('/auth/login', null), '/auth');
 });
 

@@ -176,25 +176,26 @@ export function getCategoryFilterPath(category: ProductCategory, filterName: str
     return `/${category}`;
   }
   const slug = slugifyFilterName(clean) || encodeURIComponent(clean.toLowerCase());
-  return `/${category}/filter/${slug}`;
+  return `/${category}/category/${slug}`;
 }
 
 export function parseCategoryFilterRoute(
   pathname: string
-): { category: ProductCategory; filterSlug: string } | null {
+): { category: ProductCategory; filterSlug: string; isLegacy: boolean } | null {
   const cleaned = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '');
-  const match = cleaned.match(/^\/(apps|games|books|assets)\/filter\/([^/]+)$/);
+  const match = cleaned.match(/^\/(apps|games|books|assets)\/(category|filter)\/([^/]+)$/i);
   if (!match) return null;
-  const category = match[1] as ProductCategory;
+  const category = match[1].toLowerCase() as ProductCategory;
   if (!VALID_FILTER_CATEGORIES.has(category)) return null;
-  let filterSlug = match[2];
+  const isLegacy = match[2].toLowerCase() === 'filter';
+  let filterSlug = match[3];
   try {
     filterSlug = decodeURIComponent(filterSlug);
   } catch {
     // Keep raw segment if malformed percent encoding
   }
   if (!filterSlug.trim()) return null;
-  return { category, filterSlug: filterSlug.trim().toLowerCase() };
+  return { category, filterSlug: filterSlug.trim().toLowerCase(), isLegacy };
 }
 
 export function resolveFilterNameFromSlug(slug: string, options: string[]): string {

@@ -19,6 +19,7 @@ function jsonError(req: Request, status: number, error: string): Response {
     headers: {
       ...getCorsHeaders(req),
       'Content-Type': 'application/json',
+      'X-Robots-Tag': 'noindex, nofollow',
     },
   });
 }
@@ -173,6 +174,7 @@ Deno.serve(async (req: Request) => {
     headers.set('Content-Length', String(storedBlob.size));
     headers.set('Accept-Ranges', 'none');
     headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
     headers.set('X-Heaven-Filename', safeFilename);
     headers.set('X-Heaven-Version', versionRow.version);
 
@@ -198,6 +200,7 @@ Deno.serve(async (req: Request) => {
   headers.set('Content-Disposition', `attachment; filename="${safeFilename}"`);
   headers.set('Accept-Ranges', 'bytes');
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Robots-Tag', 'noindex, nofollow');
   headers.set('X-Heaven-Filename', safeFilename);
   headers.set('X-Heaven-Version', versionRow.version);
 

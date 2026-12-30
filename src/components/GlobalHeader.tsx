@@ -27,6 +27,11 @@ function resolvePrimaryPageTitle(pathname: string): string {
   if (pathname === '/faq') return 'FAQ';
   if (pathname === '/terms-service') return 'Terms of Service';
   if (pathname === '/privacy-policy') return 'Privacy Policy';
+  if (pathname === '/about') return 'About HEAVEN';
+  if (pathname === '/contact') return 'Contact';
+  if (pathname === '/refunds') return 'Refund Policy';
+  if (pathname === '/licensing') return 'Licensing';
+  if (pathname === '/copyright-takedown') return 'Copyright Takedown';
   return '';
 }
 
@@ -60,16 +65,20 @@ export const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               <ArrowLeft className="h-[20px] w-[20px]" strokeWidth={2.2} />
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => navigate('/apps')}
+            <a
+              href="/"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate('/');
+              }}
               aria-label="Cloud Store Home"
               className="flex min-h-[40px] shrink-0 items-center text-left transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
             >
               <span className="font-display text-[17px] font-bold leading-none tracking-[-0.03em] text-[#1D1D1F] dark:text-[#F5F5F7] whitespace-nowrap sm:text-[18px]">
                 Cloud Store
               </span>
-            </button>
+            </a>
           )}
         </div>
 

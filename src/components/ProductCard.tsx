@@ -252,7 +252,14 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
             : '-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-5 pt-1 no-scrollbar sm:-mx-6 sm:scroll-px-6 sm:px-6 md:mx-0 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:scroll-px-0 md:px-0 md:pb-1'
         }
       >
-        {visibleCards.map((product, idx) => (
+        {visibleCards.map((product, idx) => {
+          const href = getProductPath(product);
+          const onNav = (e: React.MouseEvent<HTMLAnchorElement>) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate(href);
+          };
+          return (
           <article
             key={product.id}
             className={`store-card-shadow group relative shrink-0 snap-start overflow-hidden rounded-[22px] transition-all duration-300 ease-out hover:-translate-y-1 ${
@@ -262,13 +269,13 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
             }`}
           >
             {/* Full-bleed Studio Artwork */}
-            <button
-              type="button"
-              onClick={() => navigate(getProductPath(product))}
+            <a
+              href={href}
+              onClick={onNav}
               aria-label={`Open ${product.name}`}
               className="relative block aspect-[4/3] w-full overflow-hidden text-left sm:aspect-[16/10] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
             >
-              <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
+              <ProductArtwork product={product} aspect="none" priority={idx === 0} className="h-full w-full" />
 
               {/* Cinematic editorial scrim for effortless contrast */}
               <div
@@ -290,17 +297,17 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
                   </p>
                 )}
               </div>
-            </button>
+            </a>
 
             {/* Iconic Frosted Glass Bottom Dock Bar */}
             <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2.5 bg-black/30 px-3.5 py-3 backdrop-blur-xl sm:gap-3 sm:px-5 sm:py-3.5">
-              <button
-                type="button"
-                onClick={() => navigate(getProductPath(product))}
+              <a
+                href={href}
+                onClick={onNav}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[11px] shadow-md ring-1 ring-white/25 sm:h-11 sm:w-11 sm:rounded-[12px]">
-                  <ProductArtwork product={product} aspect="square" compact className="h-full w-full" />
+                  <ProductArtwork product={product} aspect="square" compact priority={idx === 0} className="h-full w-full" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-[14px] font-semibold leading-tight text-white sm:text-[14.5px]">
@@ -312,12 +319,13 @@ export const EditorialHeroGrid: React.FC<EditorialHeroGridProps> = ({
                     <span className="font-mono-tabular">{product.downloadSize}</span>
                   </p>
                 </div>
-              </button>
+              </a>
 
               <ProductActionButton product={product} size="compact" tone="glass" />
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -332,14 +340,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const { navigate, activeDownloads } = useStore();
   const isDownloading = activeDownloads[product.id] !== undefined;
+  const href = getProductPath(product);
+  const handleProductLink = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigate(href);
+  };
 
   // Signature Apple App Store / Google Play Store List Row (no rank numbers)
   if (variant === 'app-row' || variant === 'ranked') {
     return (
       <div className="group relative flex items-center justify-between gap-2.5 py-2.5 sm:gap-3.5">
-        <button
-          type="button"
-          onClick={() => navigate(getProductPath(product))}
+        <a
+          href={href}
+          onClick={handleProductLink}
           className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
         >
           <div className="store-icon-shadow h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[15px] transition-transform duration-200 ease-out group-hover:scale-[1.04]">
@@ -356,7 +370,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="font-mono-tabular">{product.downloadSize}</span>
             </p>
           </div>
-        </button>
+        </a>
 
         <ProductActionButton
           product={product}
@@ -380,18 +394,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   if (variant === 'spotlight') {
     return (
       <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 hover:-translate-y-1 dark:bg-[#1C1C1E]">
-        <button
-          type="button"
-          onClick={() => navigate(getProductPath(product))}
+        <a
+          href={href}
+          onClick={handleProductLink}
           className="relative aspect-[16/9] w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
         >
-          <ProductArtwork product={product} aspect="wide" className="h-full w-full" />
-        </button>
+          <ProductArtwork product={product} aspect="none" className="h-full w-full" />
+        </a>
 
         <div className="flex flex-1 items-center justify-between gap-3 p-4">
-          <button
-            type="button"
-            onClick={() => navigate(getProductPath(product))}
+          <a
+            href={href}
+            onClick={handleProductLink}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
             <div className="store-icon-shadow h-11 w-11 shrink-0 overflow-hidden rounded-[11px]">
@@ -405,7 +419,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 {product.subCategory} · {product.downloadSize}
               </p>
             </div>
-          </button>
+          </a>
 
           <ProductActionButton product={product} size="compact" tone="tonal" onActionClick={onActionClick} />
         </div>
@@ -427,9 +441,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <article className="store-card-shadow group flex h-full flex-col overflow-hidden rounded-[20px] bg-white transition-all duration-300 ease-out hover:-translate-y-1 dark:bg-[#1C1C1E]">
-      <button
-        type="button"
-        onClick={() => navigate(getProductPath(product))}
+      <a
+        href={href}
+        onClick={handleProductLink}
         className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3]"
       >
         <div className="w-full overflow-hidden">
@@ -446,7 +460,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {product.developerOrAuthor}
           </p>
         </div>
-      </button>
+      </a>
 
       <div
         className={`mt-auto flex items-center justify-between gap-2 pt-2 ${

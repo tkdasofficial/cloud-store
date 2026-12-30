@@ -14,6 +14,20 @@ const PID_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const PID_DIGITS = '0123456789';
 const PID_STRICT_REGEX = /^[A-Z0-9]{12}$/;
 const CATEGORY_ID_ROUTE_REGEX = /^\/(apps|games|books|assets)\/id=([^/?#]+)$/i;
+const CATEGORY_SLUG_ROUTE_REGEX = /^\/(apps|games|books|assets)\/([^/?#]+)$/i;
+const RESERVED_CATEGORY_SEGMENTS = new Set(['category', 'filter']);
+
+/**
+ * Generates a clean URL slug from any title/name.
+ */
+export function slugifySegment(value: string | null | undefined): string {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 /**
  * Returns true if the candidate is a valid 12-character uppercase alphanumeric
@@ -96,7 +110,7 @@ export function deriveFallbackPid(seed: string): string {
 }
 
 /**
- * Returns the canonical 12-character uppercase PID for a product.
+ * Returns the canonical 12-character uppercase PID for a product (used for metadata/support IDs).
  */
 export function getProductPid(product: Pick<Product, 'id' | 'productCode'>): string {
   if (isValidProductPid(product.productCode)) {
@@ -106,19 +120,75 @@ export function getProductPid(product: Pick<Product, 'id' | 'productCode'>): str
 }
 
 /**
- * Returns the canonical category-scoped product URL:
- *   /apps/id=[PID]
- *   /games/id=[PID]
- *   /books/id=[PID]
- *   /assets/id=[PID]
+ * Returns the canonical SEO-friendly slug for a product.
+ */
+export function getProductSlug(product: Pick<Product, 'id' | 'slug' | 'name'>): string {
+  const fromSlug = slugifySegment(product.slug);
+  if (fromSlug && !RESERVED_CATEGORY_SEGMENTS.has(fromSlug)) return fromSlug;
+  const fromName = slugifySegment(product.name);
+  if (fromName && !RESERVED_CATEGORY_SEGMENTS.has(fromName)) return fromName;
+  return slugifySegment(product.id) || 'item';
+}
+
+/**
+ * Returns the canonical clean product URL:
+ *   /apps/{slug}
+ *   /games/{slug}
+ *   /books/{slug}
+ *   /assets/{slug}
  */
 export function getProductPath(
-  product: Pick<Product, 'id' | 'category' | 'productCode'>
+  product: Pick<Product, 'id' | 'category' | 'slug' | 'name' | 'productCode'>
 ): string {
   const category = PRODUCT_CATEGORIES.includes(product.category)
     ? product.category
     : 'apps';
-  return `/${category}/id=${getProductPid(product)}`;
+  return `/${category}/${getProductSlug(product)}`;
+}
+
+/**
+ * Returns canonical developer or author profile URLs.
+ */
+export function getDeveloperPath(developerName: string): string {
+  const slug = slugifySegment(developerName);
+  return slug ? `/developers/${slug}` : '/apps';
+}
+
+export function getAuthorPath(authorName: string): string {
+  const slug = slugifySegment(authorName);
+  return slug ? `/authors/${slug}` : '/books';
+}
+
+export function getCreatorPath(
+  product: Pick<Product, 'category' | 'developerOrAuthor'>
+): string {
+  return product.category === 'books'
+    ? getAuthorPath(product.developerOrAuthor)
+    : getDeveloperPath(product.developerOrAuthor);
+}
+
+export interface ParsedCreatorRoute {
+  kind: 'developer' | 'author';
+  slug: string;
+}
+
+export function parseCreatorRoute(pathname: string): ParsedCreatorRoute | null {
+  if (!pathname) return null;
+  const cleaned = pathname.split('?')[0].split('#')[0].replace(/\/+$/, '');
+  const match = cleaned.match(/^\/(developers|authors)\/([^/?#]+)$/i);
+  if (!match) return null;
+  let slug = match[2];
+  try {
+    slug = decodeURIComponent(slug);
+  } catch {
+    // keep raw segment
+  }
+  const cleanSlug = slugifySegment(slug);
+  if (!cleanSlug) return null;
+  return {
+    kind: match[1].toLowerCase() === 'authors' ? 'author' : 'developer',
+    slug: cleanSlug,
+  };
 }
 
 export interface ParsedProductRoute {
@@ -126,11 +196,14 @@ export interface ParsedProductRoute {
   category?: ProductCategory;
   isLegacy: boolean;
   isCanonicalShape: boolean;
+  legacyType?: 'pid' | 'product';
 }
 
 /**
- * Parses either a canonical product URL (`/(apps|games|books|assets)/id=[PID]`)
- * or a legacy URL (`/product/:idOrSlug`).
+ * Parses either:
+ *   - Canonical SEO URL: `/(apps|games|books|assets)/{slug}`
+ *   - Legacy PID URL:    `/(apps|games|books|assets)/id=[PID]`
+ *   - Legacy ID URL:     `/product/:idOrSlug`
  */
 export function parseProductRoute(pathname: string): ParsedProductRoute | null {
   if (!pathname) return null;
@@ -144,22 +217,22 @@ export function parseProductRoute(pathname: string): ParsedProductRoute | null {
     decoded = cleaned;
   }
 
-  const categoryMatch = decoded.match(CATEGORY_ID_ROUTE_REGEX);
-  if (categoryMatch) {
-    const rawCategory = categoryMatch[1].toLowerCase() as ProductCategory;
-    const rawPid = categoryMatch[2].trim();
+  // Legacy category PID format: /apps/id=ABC123DEF456
+  const pidMatch = decoded.match(CATEGORY_ID_ROUTE_REGEX);
+  if (pidMatch) {
+    const rawCategory = pidMatch[1].toLowerCase() as ProductCategory;
+    const rawPid = pidMatch[2].trim();
     if (!rawPid) return null;
-    const isExact =
-      decoded === `/${rawCategory}/id=${rawPid.toUpperCase()}` &&
-      isValidProductPid(rawPid.toUpperCase());
     return {
       identifier: rawPid.toUpperCase(),
       category: rawCategory,
-      isLegacy: false,
-      isCanonicalShape: isExact,
+      isLegacy: true,
+      isCanonicalShape: false,
+      legacyType: 'pid',
     };
   }
 
+  // Legacy /product/:idOrSlug
   if (cleaned.startsWith('/product/') && cleaned.length > '/product/'.length) {
     const rawId = cleaned.slice('/product/'.length).trim();
     if (!rawId) return null;
@@ -167,6 +240,26 @@ export function parseProductRoute(pathname: string): ParsedProductRoute | null {
       identifier: rawId,
       isLegacy: true,
       isCanonicalShape: false,
+      legacyType: 'product',
+    };
+  }
+
+  // Canonical clean slug format: /(apps|games|books|assets)/{slug}
+  const slugMatch = decoded.match(CATEGORY_SLUG_ROUTE_REGEX);
+  if (slugMatch) {
+    const rawCategory = slugMatch[1].toLowerCase() as ProductCategory;
+    const rawSegment = slugMatch[2].trim();
+    if (!rawSegment) return null;
+    const lowerSegment = rawSegment.toLowerCase();
+    if (RESERVED_CATEGORY_SEGMENTS.has(lowerSegment)) return null;
+    if (lowerSegment.startsWith('id=')) return null;
+    const cleanSlug = slugifySegment(lowerSegment);
+    if (!cleanSlug) return null;
+    return {
+      identifier: cleanSlug,
+      category: rawCategory,
+      isLegacy: false,
+      isCanonicalShape: decoded === `/${rawCategory}/${cleanSlug}`,
     };
   }
 

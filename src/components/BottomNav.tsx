@@ -35,11 +35,15 @@ export const BottomNav: React.FC = () => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
-                <motion.button
+                <motion.a
                   key={item.id}
-                  type="button"
+                  href={item.path}
                   whileTap={{ scale: 0.9 }}
-                  onClick={() => navigate(item.path)}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigate(item.path);
+                  }}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
                   className="group relative flex h-full flex-col items-center justify-center gap-0.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0071E3] dark:focus-visible:outline-[#0A84FF]"
@@ -77,7 +81,7 @@ export const BottomNav: React.FC = () => {
                   >
                     {item.label}
                   </span>
-                </motion.button>
+                </motion.a>
               );
             })}
           </div>

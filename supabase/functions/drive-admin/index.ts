@@ -41,8 +41,33 @@ function jsonResponse(req: Request, status: number, payload: Record<string, unkn
     headers: {
       ...getCorsHeaders(req),
       'Content-Type': 'application/json',
+      'X-Robots-Tag': 'noindex, nofollow',
     },
   });
+}
+
+async function pingIndexNow(urls: string[]): Promise<void> {
+  const indexNowKey = (Deno.env.get('INDEXNOW_KEY') ?? '').trim();
+  const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://heavencloudstore.vercel.app')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!indexNowKey || !siteUrl || urls.length === 0) return;
+
+  try {
+    const parsedHost = new URL(siteUrl).hostname;
+    await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        host: parsedHost,
+        key: indexNowKey,
+        keyLocation: `${siteUrl}/${indexNowKey}.txt`,
+        urlList: Array.from(new Set(urls)).slice(0, 100),
+      }),
+    });
+  } catch {
+    // Non-blocking best-effort notification
+  }
 }
 
 function decodeBase64Bytes(base64: string): Uint8Array {
@@ -746,12 +771,61 @@ Deno.serve(async (req: Request) => {
         updated_at: nowIso,
       };
 
-      const { error: upsertErr } = await supabaseAdmin
+      const seoExtensions: Record<string, unknown> = {
+        seo_title:
+          payload.seoTitle !== undefined
+            ? String(payload.seoTitle ?? '').trim() || null
+            : existingProduct?.seo_title ?? null,
+        seo_description:
+          payload.seoDescription !== undefined
+            ? String(payload.seoDescription ?? '').trim() || null
+            : existingProduct?.seo_description ?? null,
+        isbn:
+          payload.isbn !== undefined
+            ? String(payload.isbn ?? '').trim() || null
+            : existingProduct?.isbn ?? null,
+        trailer_url:
+          payload.trailerUrl !== undefined
+            ? String(payload.trailerUrl ?? '').trim() || null
+            : existingProduct?.trailer_url ?? null,
+        usage_rights:
+          payload.usageRights !== undefined
+            ? String(payload.usageRights ?? '').trim() || null
+            : existingProduct?.usage_rights ?? null,
+        compatibility:
+          payload.compatibility !== undefined
+            ? String(payload.compatibility ?? '').trim() || null
+            : existingProduct?.compatibility ?? null,
+        engine_or_tool:
+          payload.engineOrTool !== undefined
+            ? String(payload.engineOrTool ?? '').trim() || null
+            : existingProduct?.engine_or_tool ?? null,
+      };
+
+      let { error: upsertErr } = await supabaseAdmin
         .from('products')
-        .upsert(row, { onConflict: 'id' });
+        .upsert({ ...row, ...seoExtensions }, { onConflict: 'id' });
+
+      // Fallback cleanly if SEO columns migration has not yet been applied
+      if (upsertErr && /column .* does not exist/i.test(upsertErr.message || '')) {
+        const retry = await supabaseAdmin.from('products').upsert(row, { onConflict: 'id' });
+        upsertErr = retry.error;
+      }
 
       if (upsertErr) {
         return jsonResponse(req, 500, { ok: false, error: upsertErr.message });
+      }
+
+      if (status === 'published' || existingProduct?.status === 'published') {
+        const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://heavencloudstore.vercel.app')
+          .trim()
+          .replace(/\/+$/, '');
+        const subSlug = slugifyText(catInfo.normalizedName);
+        await pingIndexNow([
+          `${siteUrl}/${category}/${slug}`,
+          `${siteUrl}/${category}`,
+          ...(subSlug ? [`${siteUrl}/${category}/category/${subSlug}`] : []),
+        ]);
       }
 
       const syncResult = await syncProductJsonToDrive(supabaseAdmin, supabaseUrl, productId);
@@ -800,6 +874,16 @@ Deno.serve(async (req: Request) => {
         .eq('id', productId);
 
       await syncProductJsonToDrive(supabaseAdmin, supabaseUrl, productId);
+
+      if (status === 'published' || prod.status === 'published') {
+        const siteUrl = (Deno.env.get('SITE_URL') ?? 'https://heavencloudstore.vercel.app')
+          .trim()
+          .replace(/\/+$/, '');
+        await pingIndexNow([
+          `${siteUrl}/${prod.category}/${prod.slug}`,
+          `${siteUrl}/${prod.category}`,
+        ]);
+      }
 
       await supabaseAdmin.from('admin_logs').insert({
         id: `log-${Date.now()}-status`,

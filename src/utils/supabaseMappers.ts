@@ -64,6 +64,14 @@ export interface ProductRow {
   artwork_variant: Product['artworkVariant'];
   screenshots: string[];
   keywords: string[];
+  seo_title?: string | null;
+  seo_description?: string | null;
+  isbn?: string | null;
+  trailer_url?: string | null;
+  usage_rights?: string | null;
+  compatibility?: string | null;
+  engine_or_tool?: string | null;
+  malware_scan_status?: Product['malwareScanStatus'];
   featured: boolean;
   popular: boolean;
   collection_ids: string[];
@@ -211,6 +219,14 @@ export function mapRowToProduct(row: ProductRow): Product {
     artworkVariant: row.artwork_variant ?? 'image',
     screenshots: Array.isArray(row.screenshots) ? row.screenshots : [],
     keywords: Array.isArray(row.keywords) ? row.keywords : [],
+    seoTitle: row.seo_title?.trim() || undefined,
+    seoDescription: row.seo_description?.trim() || undefined,
+    isbn: row.isbn?.trim() || undefined,
+    trailerUrl: row.trailer_url?.trim() || undefined,
+    usageRights: row.usage_rights?.trim() || undefined,
+    compatibility: row.compatibility?.trim() || undefined,
+    engineOrTool: row.engine_or_tool?.trim() || undefined,
+    malwareScanStatus: row.malware_scan_status ?? null,
     featured: Boolean(row.featured),
     popular: Boolean(row.popular),
     collectionIds: Array.isArray(row.collection_ids) ? row.collection_ids : [],

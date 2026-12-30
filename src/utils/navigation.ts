@@ -1,12 +1,25 @@
-import { parseProductRoute } from './productUrl';
+import { parseCreatorRoute, parseProductRoute } from './productUrl';
 import { parseCategoryFilterRoute } from './catalogFilters';
 
 export type PrimaryNavTab = 'apps' | 'games' | 'search' | 'books' | 'assets';
 
 export const LAST_ACTIVE_PAGE_STORAGE_KEY = 'heaven_store_last_active_page_v1';
-export const DEFAULT_HOME_PATH = '/apps';
+export const DEFAULT_HOME_PATH = '/';
+export const ADMIN_BASE_PATH = '/security';
 
-const MAIN_BROWSING_PATHS = new Set(['/apps', '/games', '/books', '/assets']);
+const MAIN_BROWSING_PATHS = new Set(['/', '/apps', '/games', '/books', '/assets']);
+
+export const PUBLIC_TRUST_PATHS = new Set([
+  '/about',
+  '/contact',
+  '/privacy-policy',
+  '/terms-service',
+  '/refunds',
+  '/licensing',
+  '/copyright-takedown',
+  '/support',
+  '/faq',
+]);
 
 export function normalizePathname(pathname: string): string {
   if (!pathname) return '/';
@@ -14,9 +27,15 @@ export function normalizePathname(pathname: string): string {
   return cleaned === '' ? '/' : cleaned;
 }
 
+export function isAdminPath(pathname: string): boolean {
+  const clean = normalizePathname(pathname);
+  return clean === ADMIN_BASE_PATH || clean.startsWith(`${ADMIN_BASE_PATH}/`);
+}
+
 export function isRestorableActiveRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (
+    clean === '/' ||
     clean === '/apps' ||
     clean === '/games' ||
     clean === '/books' ||
@@ -28,14 +47,11 @@ export function isRestorableActiveRoute(pathname: string): boolean {
     clean === '/downloads' ||
     clean === '/purchases' ||
     clean === '/wishlist' ||
-    clean === '/privacy-policy' ||
-    clean === '/terms-service' ||
-    clean === '/support' ||
-    clean === '/faq'
+    PUBLIC_TRUST_PATHS.has(clean)
   ) {
     return true;
   }
-  if (parseProductRoute(clean) || parseCategoryFilterRoute(clean)) {
+  if (parseProductRoute(clean) || parseCategoryFilterRoute(clean) || parseCreatorRoute(clean)) {
     return true;
   }
   return false;
@@ -50,14 +66,12 @@ export function sanitizeInternalPath(
   if (!raw.startsWith('/') || raw.startsWith('//')) return fallback;
   if (/^[a-z]+:/i.test(raw) || raw.includes('\\')) return fallback;
   const normalized = normalizePathname(raw);
-  if (normalized === '/') return DEFAULT_HOME_PATH;
   if (isAuthPath(normalized)) return fallback;
   return normalized;
 }
 
 export function resolveLegacyRedirect(pathname: string): string | null {
   const clean = normalizePathname(pathname);
-  if (clean === '/') return DEFAULT_HOME_PATH;
   if (
     clean === '/auth/login' ||
     clean === '/auth/signup' ||
@@ -67,7 +81,17 @@ export function resolveLegacyRedirect(pathname: string): string | null {
     return '/auth';
   }
   if (clean === '/terms-of-service') return '/terms-service';
-  if (clean === '/contact') return '/support';
+  if (clean === '/dmca' || clean === '/copyright') return '/copyright-takedown';
+  if (clean === '/refund-policy') return '/refunds';
+  if (clean === '/license' || clean === '/licenses') return '/licensing';
+  if (clean === '/about-us') return '/about';
+
+  // Legacy category filter URL: /{type}/filter/{slug} -> /{type}/category/{slug}
+  const parsedFilter = parseCategoryFilterRoute(clean);
+  if (parsedFilter?.isLegacy) {
+    return `/${parsedFilter.category}/category/${parsedFilter.filterSlug}`;
+  }
+
   return null;
 }
 
@@ -77,9 +101,6 @@ export function resolveInitialActivePath(
   _locationHash?: string
 ): string {
   const browserClean = normalizePathname(browserPathname || '/');
-  if (browserClean === '/') {
-    return DEFAULT_HOME_PATH;
-  }
   const legacy = resolveLegacyRedirect(browserClean);
   if (legacy) {
     return legacy;
@@ -112,7 +133,7 @@ export function shouldShowGlobalHeader(pathname: string): boolean {
 
 export function getActiveNavTab(pathname: string): PrimaryNavTab | null {
   const normalized = normalizePathname(pathname);
-  if (normalized === '/apps') return 'apps';
+  if (normalized === '/' || normalized === '/apps') return 'apps';
   if (normalized === '/games') return 'games';
   if (normalized === '/search' || normalized === '/search/results') return 'search';
   if (normalized === '/books') return 'books';
@@ -131,6 +152,10 @@ export function getDefaultBackFallback(pathname: string, productCategory?: strin
   const parsedFilter = parseCategoryFilterRoute(normalized);
   if (parsedFilter) {
     return `/${parsedFilter.category}`;
+  }
+  const parsedCreator = parseCreatorRoute(normalized);
+  if (parsedCreator) {
+    return parsedCreator.kind === 'author' ? '/books' : '/apps';
   }
   const parsedProduct = parseProductRoute(normalized);
   if (parsedProduct) {
@@ -158,14 +183,13 @@ export function getDefaultBackFallback(pathname: string, productCategory?: strin
   if (normalized === '/auth/verify') return '/auth';
   if (normalized === '/auth/getting-started') return '/auth/verify';
   if (normalized === '/auth/security') return '/auth';
-  if (normalized.startsWith('/admin/products/')) return '/admin/products';
-  if (normalized.startsWith('/admin/')) return '/admin/dashboard';
-  if (
-    normalized === '/privacy-policy' ||
-    normalized === '/terms-service' ||
-    normalized === '/support' ||
-    normalized === '/faq'
-  ) {
+  if (normalized.startsWith(`${ADMIN_BASE_PATH}/products/`)) {
+    return `${ADMIN_BASE_PATH}/products`;
+  }
+  if (normalized.startsWith(`${ADMIN_BASE_PATH}/`)) {
+    return `${ADMIN_BASE_PATH}/dashboard`;
+  }
+  if (PUBLIC_TRUST_PATHS.has(normalized)) {
     return DEFAULT_HOME_PATH;
   }
   return DEFAULT_HOME_PATH;

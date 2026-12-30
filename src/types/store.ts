@@ -76,6 +76,14 @@ export interface Product {
   artworkVariant: 'image' | 'monolith' | 'grid' | 'waveform' | 'typography' | 'wireframe';
   screenshots: string[];
   keywords: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  isbn?: string;
+  trailerUrl?: string;
+  usageRights?: string;
+  compatibility?: string;
+  engineOrTool?: string;
+  malwareScanStatus?: 'pending' | 'clean' | 'flagged' | 'skipped' | null;
   featured: boolean;
   popular: boolean;
   collectionIds: string[];
