@@ -23,11 +23,14 @@
   - Removed `/product/:id` link flow from route parsing, `LibraryPages`, `productSync.ts`, comments, and unit tests.
 - [x] **Agent Memory Folder**:
   - Created `.AGENTS/` (`INDEX.md`, `DESIGN.md`, `RULES.md`, `BACKEND.md`, `ROUTES.md`, `BUILD.md`, `DEPLOYMENT.md`, `ROADMAP.md`).
-- [x] **Firebase Spark Static Hosting Ready**:
-  - Added `firebase.json` (SPA rewrite, security headers, `microphone=(self)`, immutable `/_static/**` caching, `X-Robots-Tag`), `.firebaserc.example`, `npm run build:static` → `artifacts/static/`, dynamic `outDir` asset copying in `vite.config.ts`, `.gitignore` entries (`artifacts/`, `.firebase/`), and `*.web.app` / `*.firebaseapp.com` in `supabase/config.jsonc` (already allowed in `cors.ts`).
+- [x] **Firebase Spark Static Hosting Live & Deployment Rules Saved**:
+  - Deployed `artifacts/static/` (54 files) to **https://heavencloudstore.web.app** (project `heavencloudstore`).
+  - Secured uploaded Admin SDK JSON outside `public/` into gitignored `.secrets/`, hardened `.gitignore` and `firebase.json` ignore rules, added `npm run build:static` & `npm run deploy:firebase`, and saved full rules in `.AGENTS/DEPLOYMENT.md` & `.AGENTS/RULES.md`.
 
 ## Pending / Needs Confirmation
 
+- [ ] **Rotate Exposed Firebase Key**: Revoke & delete key `4b3b20ec2a` in *Firebase Console → Project Settings → Service accounts* (since it was shared in chat and initially uploaded under `public/`).
+- [ ] **Supabase Dashboard Redirect URL**: Confirm `https://heavencloudstore.web.app/**` is listed in *Supabase Dashboard → Authentication → URL Configuration*.
 - [ ] **Push SEO Migration**: Local migration `supabase/migrations/20261230000000_seo_fields.sql` is not yet applied to production `HEAVEN`. Run `npx supabase db push --remote` only after explicit user approval.
 - [ ] **Deploy Updated Edge Functions**: If `supabase/functions/_shared/productSync.ts` changes should go live, deploy via `npx supabase functions deploy` after user approval.
 

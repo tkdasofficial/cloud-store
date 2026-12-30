@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://heavencloudstore.vercel.app/sitemap.xml
+Sitemap: https://heavencloudstore.web.app/sitemap.xml

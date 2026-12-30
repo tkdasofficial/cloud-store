@@ -1,163 +1,78 @@
-# Firebase Hosting Website Deployment Guide
+# Firebase Hosting Website Deployment Rules & Flow
 
-This document describes the complete setup, configuration, security headers, caching strategy, and deployment flow for serving **Cloud Store by HEAVEN**'s static bundle (`artifacts/static/`) on **Firebase Hosting**.
+Live deployment details and mandatory rules for **Cloud Store by HEAVEN** on **Firebase Hosting (Spark plan)** backed by **Supabase**.
 
-> **Architecture Note**: Firebase Hosting serves the **static frontend** (`HTML + JS + CSS`). All backend logic, authentication, database (Postgres + RLS), and Google Drive file proxies remain on **Supabase** (`HEAVEN` — `dmefngokavfhliyzxqjm`, `ap-northeast-1`). Do **not** migrate or overwrite Supabase config unless explicitly requested.
+## 1. Live Deployment Targets
 
-## 1. Prerequisites
+| Setting | Value |
+| --- | --- |
+| Firebase Project ID | `heavencloudstore` |
+| Live Hosting URL | `https://heavencloudstore.web.app` |
+| Console URL | `https://console.firebase.google.com/project/heavencloudstore/overview` |
+| Firebase Plan | **Spark (Free)** — static Hosting only (no Cloud Functions / SSR) |
+| Static Public Folder | `artifacts/static` (built by `npm run build:static`) |
+| Hosting Config | `firebase.json` |
+| Local Project Binding | `.firebaserc` (gitignored; template in `.firebaserc.example`) |
+| Backend (Unchanged) | Supabase `HEAVEN` (`dmefngokavfhliyzxqjm`, `ap-northeast-1`) |
 
-- Node.js 20+ and `npm`
-- Clean static build in `artifacts/static/` (follow **[BUILD.md](./BUILD.md)**)
-- Firebase project created in the Firebase Console
-- Firebase CLI installed (locally or via `npx firebase-tools`)
-- No secrets committed to Git (`FIREBASE_TOKEN`, `.env.local`, service account JSONs must stay ignored)
+## 2. Mandatory Deployment Rules
 
-## 2. Firebase Configuration (`firebase.json`)
+1. **Always Build Fresh to `artifacts/static/`**: Run `npm run lint`, `npx tsx --test src/utils/storeLogic.test.ts`, and `npm run build:static` before every deploy. Never deploy stale files or `dist/`.
+2. **Never Store Secrets in `public/`, `src/`, or `artifacts/static/`**:
+   - Service account JSONs (`*-firebase-adminsdk-*.json`), `.env.local`, and Supabase PATs (`sbp_*`) must **never** live inside `public/` (Vite copies `public/` directly into the public web root!).
+   - Keep local credentials strictly in `.secrets/` (`chmod 700` dir, `chmod 600` file) or `.env.local`. Both paths are gitignored and excluded by `firebase.json`.
+   - Always run the secret scan before deploying:
+     ```sh
+     grep -rnE 'firebase-adminsdk|PRIVATE KEY|SERVICE_ROLE|sbp_' public/ artifacts/static/ && echo "ABORT: secret found" || echo "CLEAN"
+     ```
+3. **Never Commit Credentials or Local Configs**: `.env*`, `.secrets/`, `*-firebase-adminsdk-*.json`, `.firebaserc`, `.firebase/`, `artifacts/`, and `dist/` must remain in `.gitignore`.
+4. **Never Deploy Without User Approval**: Only execute `firebase deploy` (or push Supabase migrations / run `git push`) when explicitly asked by the user.
+5. **Preserve SPA & Voice Search Headers (`firebase.json`)**:
+   - Rewrite `**` → `/index.html` so deep links like `/apps/id=<12-CHAR-PID>` return HTTP 200.
+   - Keep `Permissions-Policy: camera=(), microphone=(self), geolocation=()` so the search bar Mic voice search works over HTTPS.
+   - Keep `Cache-Control: no-cache, no-store, must-revalidate` on `/index.html` and `public, max-age=31536000, immutable` on `/_static/**`.
+   - Keep `X-Robots-Tag: noindex, nofollow` on `/security{,/**}`, `/admin{,/**}`, `/auth{,/**}`, `/{account,settings,downloads,purchases,wishlist}`, and `noindex, follow` on `/search/results`.
+6. **Zero Secret Echoing**: Never print, log, or paste private keys or access tokens in chat, docs, or build output.
+7. **Key Rotation**: If any service account key is ever pasted in chat or placed under `public/`, immediately revoke and delete it in *Firebase Console → Project Settings → Service accounts*.
 
-Recommended `firebase.json` for serving `artifacts/static/` with SPA routing, security headers, SEO `X-Robots-Tag` rules (mirroring `vercel.json`), and immutable caching for hashed assets:
+## 3. Standard Release Pipeline
 
-```json
-{
-  "hosting": {
-    "public": "artifacts/static",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "X-Frame-Options", "value": "DENY" },
-          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-          { "key": "Permissions-Policy", "value": "camera=(), microphone=(self), geolocation=()" }
-        ]
-      },
-      {
-        "source": "/index.html",
-        "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-        ]
-      },
-      {
-        "source": "/_static/**",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-        ]
-      },
-      {
-        "source": "/manifest.webmanifest",
-        "headers": [
-          { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
-          { "key": "Cache-Control", "value": "public, max-age=3600" }
-        ]
-      },
-      {
-        "source": "/{cloud-store-icon.png,og-default.jpg}",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
-        ]
-      },
-      {
-        "source": "/{sitemap.xml,robots.txt}",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=3600" }
-        ]
-      },
-      {
-        "source": "/security{,/**}",
-        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-      },
-      {
-        "source": "/admin{,/**}",
-        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-      },
-      {
-        "source": "/auth{,/**}",
-        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-      },
-      {
-        "source": "/{account,settings,downloads,purchases,wishlist}",
-        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
-      },
-      {
-        "source": "/search/results",
-        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
-      }
-    ]
-  }
-}
+```sh
+# 1. Verify code & tests
+npm run lint
+npx tsx --test src/utils/storeLogic.test.ts
+
+# 2. Build clean static bundle (artifacts/static/)
+npm run build:static
+
+# 3. Audit public/ and artifacts/static/ for secrets (must print CLEAN)
+grep -rnE 'firebase-adminsdk|PRIVATE KEY|SERVICE_ROLE|sbp_' public/ artifacts/static/ && exit 1 || echo "CLEAN"
+
+# 4. Deploy to Firebase Hosting (interactive login OR GOOGLE_APPLICATION_CREDENTIALS set)
+#    Option A (local CLI login):
+npm run deploy:firebase
+#    Option B (service account kept in .secrets/):
+GOOGLE_APPLICATION_CREDENTIALS="$PWD/.secrets/firebase-adminsdk.json" \
+  npx --yes firebase-tools deploy --only hosting --project heavencloudstore --non-interactive
 ```
 
-> **Note on `Permissions-Policy`**: Set `microphone=(self)` (instead of `microphone=()`) so the in-app voice search Mic button works properly on Firebase Hosting!
-
-## 3. Project Binding (`.firebaserc`)
-
-Bind the target Firebase project ID (replace placeholder with the real project ID; never hardcode credentials):
-
-```json
-{
-  "projects": {
-    "default": "<your-firebase-project-id>"
-  }
-}
+### Preview Channel Before Production (Recommended for Major Changes)
+```sh
+npx --yes firebase-tools hosting:channel:deploy preview --expires 7d --project heavencloudstore
 ```
 
-## 4. Step-by-Step Deployment Flow
+## 4. Post-Deploy Smoke Checklist
 
-```text
-1. Pre-Flight Checks
-   ├── npm run lint
-   ├── npx tsx --test src/utils/storeLogic.test.ts
-   └── Confirm Supabase backend & Edge Functions are healthy
+1. Root `/` returns HTTP `200` and renders cleanly (light & dark mode, desktop & mobile).
+2. Deep link `/apps/id=<12-CHAR-PID>` returns HTTP `200` via SPA rewrite and loads the product from Supabase.
+3. Legacy slug `/apps/<slug>` redirects to `/apps/id=<12-CHAR-PID>`; `/product/:id` is not routed.
+4. Search bar expands cleanly with circular Back (left), clean input without X (center), and circular Mic (right).
+5. Admin `/security` enforces 2FA and returns `X-Robots-Tag: noindex, nofollow`.
+6. A request to any bogus `*.json` path returns `Content-Type: text/html` (SPA fallback, no leaked files).
 
-2. Build Static Artifact
-   └── npx vite build --outDir artifacts/static --emptyOutDir
-       (verify artifacts/static/index.html, _static/, and zero leaked secrets)
+## 5. Rollback & Backend Origin Notes
 
-3. Authenticate Firebase CLI (first time / CI)
-   └── npx firebase-tools login
-       (CI alternative: store FIREBASE_TOKEN or Workload Identity secret in CI only — never in repo or client bundle)
-
-4. Test Preview Channel (Recommended)
-   └── npx firebase-tools hosting:channel:deploy preview --expires 7d
-       Verify:
-       ├── Home (/), /apps, /games, /books, /assets load cleanly
-       ├── Direct deep links (/apps/id=<12-CHAR-PID>) resolve via SPA rewrite
-       ├── Legacy slug URLs (/apps/<slug>) redirect to /apps/id=<12-CHAR-PID>
-       ├── /product/:id is NOT routed as a valid product link
-       ├── Search bar (Back circle + input without X + Mic circle) works
-       ├── Voice search permission prompt works over HTTPS
-       ├── Supabase catalog, auth OTP, reviews, and Drive downloads work
-       └── /security admin panel requires 2FA and returns X-Robots-Tag: noindex, nofollow
-
-5. Production Deploy
-   └── npx firebase-tools deploy --only hosting
-
-6. Post-Deploy Verification & Rollback
-   ├── Smoke-test live HTTPS domain (desktop + mobile viewport)
-   ├── Check browser console for missing assets (404 on /_static/* or /src/assets/*)
-   └── If an issue occurs: rollback instantly from Firebase Console → Hosting → Release History → Rollback
-```
-
-## 5. Supabase Auth Redirect Allow-List
-
-When attaching a Firebase Hosting domain (`https://<project>.web.app`, `https://<project>.firebaseapp.com`, or custom domain):
-1. Update `supabase/config.jsonc` (`auth.site_url` / `auth.additional_redirect_urls`) and the Supabase Dashboard Auth URL Configuration to include the Firebase Hosting origin(s).
-2. Verify CORS headers in `supabase/functions/_shared/cors.ts` allow requests from the Firebase Hosting domain.
-3. Because Firebase Hosting is purely static (no Vercel `/api/render.ts`, `/api/sitemap.ts`, or `/api/robots.ts`), SEO tags update dynamically on the client via `RouteSeoManager.tsx`, and `public/sitemap.xml` / `public/robots.txt` are served statically. For dynamic SSR HTML injection on crawlers, keep Vercel `/api/*` or attach a Cloud Run / Cloud Function rewrite later.
-
-## 6. Deployment Rules
-
-- **No `git push`** unless explicitly instructed by the user.
-- **No secrets in `firebase.json`, `.firebaserc`, `artifacts/static/`, or `src/`.**
-- **Always validate on a preview channel** before promoting to the live Hosting channel when shipping major routing or backend changes.
-- **Never deploy unbuilt or stale files** — always regenerate `artifacts/static/` directly before `firebase deploy --only hosting`.
+- **Instant Rollback**: *Firebase Console → Hosting → Release History → Rollback* on `heavencloudstore`.
+- **Supabase CORS**: `supabase/functions/_shared/cors.ts` already allows `*.web.app` and `*.firebaseapp.com`.
+- **Supabase Auth Redirects**: `supabase/config.jsonc` includes `https://*.web.app/**` and `https://*.firebaseapp.com/**`. Ensure `https://heavencloudstore.web.app/**` is also added in *Supabase Dashboard → Authentication → URL Configuration* if redirect/magic-link flows are used.
+- **Static SEO Behavior**: Because Spark Hosting serves static HTML without Vercel `/api/render.ts`, client-side meta tags update via `RouteSeoManager.tsx` while `public/sitemap.xml` and `public/robots.txt` are served statically.

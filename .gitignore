@@ -3,6 +3,8 @@ build/
 dist/
 artifacts/
 .firebase/
+.secrets/
+*-firebase-adminsdk-*.json
 coverage/
 .DS_Store
 *.log

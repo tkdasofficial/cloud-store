@@ -32,7 +32,7 @@ function readEnv(key: string): string {
   return '';
 }
 
-const DEFAULT_PRODUCTION_SITE_URL = 'https://heavencloudstore.vercel.app';
+const DEFAULT_PRODUCTION_SITE_URL = 'https://heavencloudstore.web.app';
 
 export function getConfiguredSiteUrl(): string {
   const fromServer = readEnv('SITE_URL');
@@ -66,11 +66,18 @@ export function isPreviewHost(hostOrOrigin?: string | null): boolean {
     try {
       return new URL(getConfiguredSiteUrl()).hostname.toLowerCase();
     } catch {
-      return 'heavencloudstore.vercel.app';
+      return 'heavencloudstore.web.app';
     }
   })();
   if (cleanHost === prodHost) return false;
-  if (cleanHost.endsWith('.vercel.app') && cleanHost !== prodHost) return true;
+  if (
+    (cleanHost.endsWith('.vercel.app') ||
+      cleanHost.endsWith('.web.app') ||
+      cleanHost.endsWith('.firebaseapp.com')) &&
+    cleanHost !== prodHost
+  ) {
+    return true;
+  }
   if (cleanHost.includes('-pre-') || cleanHost.includes('-dev-')) return true;
   return false;
 }

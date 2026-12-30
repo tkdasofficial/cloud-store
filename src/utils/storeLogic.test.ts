@@ -686,13 +686,13 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
   assert.equal(SITE_SEO_CONFIG.websiteName, 'Cloud Store');
   assert.equal(SITE_SEO_CONFIG.alternateWebsiteName, 'Cloud Store by HEAVEN');
   assert.equal(SITE_SEO_CONFIG.brandName, 'HEAVEN');
-  assert.equal(SITE_SEO_CONFIG.siteBaseUrl, 'https://heavencloudstore.vercel.app');
+  assert.equal(SITE_SEO_CONFIG.siteBaseUrl, 'https://heavencloudstore.web.app');
 
   const seenTitles = new Set<string>();
   const seenDescriptions = new Set<string>();
 
   for (const routePath of INDEXABLE_PUBLIC_PATHS) {
-    const seo = resolveRouteSeo(routePath, { origin: 'https://heavencloudstore.vercel.app' });
+    const seo = resolveRouteSeo(routePath, { origin: 'https://heavencloudstore.web.app' });
     assert.equal(seo.robots, 'index, follow', `${routePath} must be indexable`);
     assert.equal(
       Boolean(seo.canonicalUrl),
@@ -725,11 +725,11 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
   assert.equal(parseProductRoute('/apps/cadence-notes')?.isLegacy, true);
   const publishedSeo = resolveRouteSeo(appPath, {
     product: sampleProducts[0],
-    origin: 'https://heavencloudstore.vercel.app',
+    origin: 'https://heavencloudstore.web.app',
   });
   assert.equal(publishedSeo.robots, 'index, follow');
   assert.equal(publishedSeo.ogType, 'product');
-  assert.equal(publishedSeo.canonicalUrl, `https://heavencloudstore.vercel.app${appPath}`);
+  assert.equal(publishedSeo.canonicalUrl, `https://heavencloudstore.web.app${appPath}`);
   assert.equal(publishedSeo.title, 'Cadence Notes - Free Download for Android | Cloud Store');
   const appGraph = (publishedSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
   assert.equal(appGraph[0]?.['@type'], 'MobileApplication');
@@ -738,9 +738,9 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
   assert.match(assetPath, /^\/assets\/id=[A-Z0-9]{12}$/);
   const assetSeo = resolveRouteSeo(assetPath, {
     product: sampleProducts[1],
-    origin: 'https://heavencloudstore.vercel.app',
+    origin: 'https://heavencloudstore.web.app',
   });
-  assert.equal(assetSeo.canonicalUrl, `https://heavencloudstore.vercel.app${assetPath}`);
+  assert.equal(assetSeo.canonicalUrl, `https://heavencloudstore.web.app${assetPath}`);
   const assetGraph = (assetSeo.schemaOrg?.['@graph'] ?? []) as Array<Record<string, unknown>>;
   assert.equal(assetGraph[0]?.['@type'], 'Product');
 
@@ -760,7 +760,7 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
   // Draft and unknown products must NOT be indexed or leak Schema.org data
   const draftSeo = resolveRouteSeo('/books/unpublished-guide', {
     product: sampleProducts[2],
-    origin: 'https://heavencloudstore.vercel.app',
+    origin: 'https://heavencloudstore.web.app',
   });
   assert.equal(draftSeo.robots, 'noindex, nofollow');
   assert.equal(draftSeo.canonicalUrl, '');
@@ -784,13 +784,13 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
     '/wishlist',
   ];
   for (const route of privateRoutes) {
-    const seo = resolveRouteSeo(route, { origin: 'https://heavencloudstore.vercel.app' });
+    const seo = resolveRouteSeo(route, { origin: 'https://heavencloudstore.web.app' });
     assert.equal(seo.robots, 'noindex, nofollow', `${route} must emit noindex, nofollow`);
     assert.equal(seo.canonicalUrl, '', `${route} must omit canonical URL`);
     assert.equal(seo.schemaOrg, null, `${route} must not emit JSON-LD`);
   }
 
-  const secSeo = resolveRouteSeo('/security/dashboard', { origin: 'https://heavencloudstore.vercel.app' });
+  const secSeo = resolveRouteSeo('/security/dashboard', { origin: 'https://heavencloudstore.web.app' });
   assert.equal(secSeo.isAdmin, true);
   assert.equal(secSeo.noSocialTags, true);
 
@@ -821,17 +821,27 @@ test('SEO metadata resolver provides unique metadata for public/trust routes, is
   assert.equal(robotsTxt.includes('Disallow: /_static'), false);
   assert.equal(robotsTxt.includes('Disallow: /auth'), false);
   assert.equal(robotsTxt.includes('Disallow: /account'), false);
-  assert.equal(robotsTxt.includes('Sitemap: https://heavencloudstore.vercel.app/sitemap.xml'), true);
+  assert.equal(robotsTxt.includes('Sitemap: https://heavencloudstore.web.app/sitemap.xml'), true);
 
-  // Verify sitemap.xml is a type-split sitemap index with no admin/auth/private paths
+  // Verify sitemap.xml is a type-split sitemap index with real XML child files and zero private routes
   const sitemapXml = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
   assert.equal(sitemapXml.includes('<sitemapindex'), true);
   for (const t of ['pages', 'apps', 'games', 'books', 'assets', 'categories']) {
     assert.equal(
-      sitemapXml.includes(`<loc>https://heavencloudstore.vercel.app/sitemaps/${t}.xml</loc>`),
+      sitemapXml.includes(`<loc>https://heavencloudstore.web.app/sitemaps/${t}.xml</loc>`),
       true,
       `sitemap index missing ${t}.xml`
     );
+    const childXml = fs.readFileSync(
+      path.resolve(process.cwd(), `public/sitemaps/${t}.xml`),
+      'utf8'
+    );
+    assert.equal(childXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), true);
+    assert.equal(childXml.includes('<urlset'), true);
+    assert.equal(childXml.includes('/security'), false);
+    assert.equal(childXml.includes('/admin'), false);
+    assert.equal(childXml.includes('/auth'), false);
+    assert.equal(childXml.includes('/product/'), false);
   }
   assert.equal(sitemapXml.includes('/security'), false);
   assert.equal(sitemapXml.includes('/admin'), false);

@@ -29,9 +29,13 @@ Follow every rule below on all future changes.
 - All privileged mutations must go through verified Supabase Edge Functions with server-side authorization and RLS enforcement.
 - Validate inputs strictly, use safe framework bindings (no raw HTML injection), and sanitize URLs via `sanitizeInternalPath()`.
 
-## 4. Git & Deployment Discipline
+## 4. Git & Deployment Rules
 - **No `git push`** unless the user explicitly asks for it in the current turn.
-- Do not modify or push migrations to the live production Supabase database without explicit user approval.
+- **Never** deploy to Firebase or push migrations to production Supabase without explicit user approval.
+- Live Firebase Spark target is `heavencloudstore` (`https://heavencloudstore.web.app`), serving **`artifacts/static/`** only (see **[BUILD.md](./BUILD.md)** & **[DEPLOYMENT.md](./DEPLOYMENT.md)**).
+- **NEVER** place service account JSONs (`*-firebase-adminsdk-*.json`) or `.env*` files inside `public/` or `src/`. Keep local credentials only in `.secrets/` or `.env.local` (both gitignored and ignored by `firebase.json`).
+- Always scan `public/` and `artifacts/static/` for secrets (`firebase-adminsdk`, `PRIVATE KEY`, `SERVICE_ROLE`, `sbp_`) before every deployment.
+- Keep `Permissions-Policy: microphone=(self)` in `firebase.json` so voice search works over HTTPS.
 - Do not touch `api/` (Vercel SSR SEO handlers) or `supabase/functions/` (Deno Edge Functions) unless the task specifically requires it.
 
 ## 5. Quality Verification

@@ -42,7 +42,7 @@ export const EmailTemplatesPreview: React.FC<{ adminEmail: string }> = ({ adminE
     () =>
       renderEmailTemplateForPreview(selectedId, {
         otp: previewOtp,
-        confirmationUrl: `${activeOrigin || 'https://heavencloudstore.vercel.app'}/auth`,
+        confirmationUrl: `${activeOrigin || 'https://heavencloudstore.web.app'}/auth`,
         email: adminEmail || 'member@heaven.cloud',
         newEmail: 'updated@heaven.cloud',
         oldEmail: adminEmail || 'member@heaven.cloud',
