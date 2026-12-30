@@ -22,7 +22,9 @@
   - Verified live `public.products` enforces `NOT NULL`, `UNIQUE`, `CHECK` format constraint, and `DEFAULT public.generate_product_pid()`.
   - Removed `/product/:id` link flow from route parsing, `LibraryPages`, `productSync.ts`, comments, and unit tests.
 - [x] **Agent Memory Folder**:
-  - Created `.AGENTS/` (`INDEX.md`, `DESIGN.md`, `RULES.md`, `BACKEND.md`, `ROUTES.md`, `ROADMAP.md`).
+  - Created `.AGENTS/` (`INDEX.md`, `DESIGN.md`, `RULES.md`, `BACKEND.md`, `ROUTES.md`, `BUILD.md`, `DEPLOYMENT.md`, `ROADMAP.md`).
+- [x] **Firebase Spark Static Hosting Ready**:
+  - Added `firebase.json` (SPA rewrite, security headers, `microphone=(self)`, immutable `/_static/**` caching, `X-Robots-Tag`), `.firebaserc.example`, `npm run build:static` → `artifacts/static/`, dynamic `outDir` asset copying in `vite.config.ts`, `.gitignore` entries (`artifacts/`, `.firebase/`), and `*.web.app` / `*.firebaseapp.com` in `supabase/config.jsonc` (already allowed in `cors.ts`).
 
 ## Pending / Needs Confirmation
 

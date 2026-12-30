@@ -1,6 +1,8 @@
 node_modules/
 build/
 dist/
+artifacts/
+.firebase/
 coverage/
 .DS_Store
 *.log

@@ -8,7 +8,9 @@ Read this folder before modifying code so architecture, design standards, URL ru
 2. **[DESIGN.md](./DESIGN.md)** — Monochrome/App Store design tokens, typography, global button specs, page layouts, and copy minimalism rules.
 3. **[ROUTES.md](./ROUTES.md)** — Canonical URL structure (`/{category}/id=[12-CHAR-PID]`), search flow, account/auth/admin routes, and back-navigation rules.
 4. **[BACKEND.md](./BACKEND.md)** — Supabase project reference, tables, migrations, Edge Functions, Product ID enforcement, Google Drive sync, and Vercel SEO API handlers.
-5. **[ROADMAP.md](./ROADMAP.md)** — Completed upgrades, pending operational items, and upcoming priorities.
+5. **[BUILD.md](./BUILD.md)** — Rules, regulations, and system flow for building TypeScript + React into static HTML + JS + CSS under `artifacts/static/`.
+6. **[DEPLOYMENT.md](./DEPLOYMENT.md)** — Firebase Hosting website deployment config, SPA rewrites, security/SEO headers, and release flow.
+7. **[ROADMAP.md](./ROADMAP.md)** — Completed upgrades, pending operational items, and upcoming priorities.
 
 ## Quick Stack Snapshot
 
